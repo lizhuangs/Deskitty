@@ -1,0 +1,15 @@
+module deskitty
+
+go 1.26.0
+
+require (
+	github.com/vivaui/viva v0.0.0
+	golang.org/x/sys v0.50.0
+)
+
+require (
+	github.com/ebitengine/purego v0.11.1 // indirect
+	golang.org/x/image v0.48.0
+)
+
+replace github.com/vivaui/viva => ../viva
