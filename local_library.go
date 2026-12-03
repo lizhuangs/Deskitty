@@ -1,0 +1,315 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"sort"
+	"sync"
+	"time"
+)
+
+type libraryEntry struct {
+	Path     string `json:"path"`
+	Size     int64  `json:"size"`
+	Modified int64  `json:"modified"`
+	Video    bool   `json:"video"`
+}
+
+type localLibrary struct {
+	mu              sync.Mutex
+	scanMu          sync.Mutex
+	persistMu       sync.Mutex
+	configDir       string
+	settings        appSettings
+	entries         map[string][]libraryEntry
+	onChange        func()
+	lastError       error
+	cancel          context.CancelFunc
+	watchError      error
+	directoryErrors map[string]error
+	wake            chan struct{}
+	ctx             context.Context
+	refreshPending  map[string]bool
+	refreshing      bool
+}
+
+func openLocalLibrary(configDir string, onChange func()) (*localLibrary, error) {
+	if configDir == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			return nil, err
+		}
+		configDir = filepath.Join(base, "Deskitty")
+	}
+	l := &localLibrary{configDir: configDir, onChange: onChange, entries: make(map[string][]libraryEntry), directoryErrors: make(map[string]error), wake: make(chan struct{}, 1), ctx: context.Background()}
+	l.settings = appSettings{Version: 1, CardSize: 60}
+	settingsErr := readLibraryJSON(filepath.Join(configDir, "settings.json"), &l.settings)
+	if settingsErr != nil {
+		l.settings = appSettings{Version: 1, CardSize: 60}
+	}
+	indexErr := readLibraryJSON(filepath.Join(configDir, "library.json"), &l.entries)
+	if l.entries == nil {
+		l.entries = make(map[string][]libraryEntry)
+	}
+	l.lastError = errors.Join(settingsErr, indexErr)
+	return l, nil
+}
+
+func (l *localLibrary) Settings() appSettings {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	result := l.settings
+	result.Directories = append([]libraryDirectory(nil), result.Directories...)
+	return result
+}
+
+func (l *localLibrary) LastError() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	all := []error{l.lastError, l.watchError}
+	for _, err := range l.directoryErrors {
+		all = append(all, err)
+	}
+	return errors.Join(all...)
+}
+func (l *localLibrary) notify() {
+	if l.onChange != nil {
+		l.onChange()
+	}
+}
+func (l *localLibrary) signal() {
+	select {
+	case l.wake <- struct{}{}:
+	default:
+	}
+}
+func (l *localLibrary) saveSettings() error {
+	snapshot := l.settings
+	snapshot.Directories = append([]libraryDirectory(nil), snapshot.Directories...)
+	l.mu.Unlock()
+	err := writeLibraryJSON(filepath.Join(l.configDir, "settings.json"), snapshot)
+	l.mu.Lock()
+	return err
+}
+func (l *localLibrary) saveIndex() error {
+	snapshot := make(map[string][]libraryEntry, len(l.entries))
+	for owner, entries := range l.entries {
+		snapshot[owner] = append([]libraryEntry(nil), entries...)
+	}
+	l.mu.Unlock()
+	err := writeLibraryJSON(filepath.Join(l.configDir, "library.json"), snapshot)
+	l.mu.Lock()
+	return err
+}
+
+// 所有写入者先持有 persistMu，再持有 mu；磁盘写入期间释放 mu，UI 只读不等待磁盘。
+func (l *localLibrary) UpdatePreferences(update func(*appSettings)) error {
+	l.persistMu.Lock()
+	defer l.persistMu.Unlock()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	previous := l.settings
+	l.settings.Directories = append([]libraryDirectory(nil), previous.Directories...)
+	update(&l.settings)
+	if err := l.saveSettings(); err != nil {
+		l.settings = previous
+		return err
+	}
+	return nil
+}
+
+func (l *localLibrary) SelectDirectory(path string) error {
+	l.persistMu.Lock()
+	defer l.persistMu.Unlock()
+	path, err := canonicalLibraryPath(path)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return errors.New("selected path is not a directory")
+	}
+	l.mu.Lock()
+	previous := l.settings
+	l.settings.Directories = append([]libraryDirectory(nil), previous.Directories...)
+	found := false
+	for i := range l.settings.Directories {
+		if l.settings.Directories[i].Path == path {
+			l.settings.Directories[i].SelectedAt = time.Now()
+			found = true
+		}
+	}
+	if !found {
+		l.settings.Directories = append(l.settings.Directories, libraryDirectory{Path: path, SelectedAt: time.Now()})
+	}
+	l.settings.LatestDirectory = path
+	err = l.saveSettings()
+	if err != nil {
+		l.settings = previous
+	}
+	l.mu.Unlock()
+	if err == nil {
+		l.signal()
+		l.Refresh(path)
+		l.notify()
+	}
+	return err
+}
+
+func (l *localLibrary) RemoveDirectory(path string) error {
+	l.persistMu.Lock()
+	defer l.persistMu.Unlock()
+	path, err := canonicalLibraryPath(path)
+	if err != nil {
+		return err
+	}
+	l.mu.Lock()
+	previous := l.settings
+	dirs := make([]libraryDirectory, 0)
+	for _, dir := range l.settings.Directories {
+		if dir.Path != path {
+			dirs = append(dirs, dir)
+		}
+	}
+	l.settings.Directories = dirs
+	if l.settings.LatestDirectory == path {
+		l.settings.LatestDirectory = ""
+		var latest time.Time
+		for _, dir := range dirs {
+			if dir.SelectedAt.After(latest) {
+				latest = dir.SelectedAt
+				l.settings.LatestDirectory = dir.Path
+			}
+		}
+	}
+	if l.settings.LocalScope == path {
+		l.settings.LocalScope = ""
+	}
+	err = l.saveSettings()
+	if err != nil {
+		l.settings = previous
+	} else {
+		delete(l.directoryErrors, path)
+		delete(l.entries, path)
+		err = l.saveIndex()
+	}
+	l.mu.Unlock()
+	l.signal()
+	l.notify()
+	return err
+}
+
+func (l *localLibrary) Snapshot(scope string) []picture {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	seen := make(map[string]bool)
+	result := make([]picture, 0)
+	for owner, entries := range l.entries {
+		if scope == "@downloads" && owner != "" {
+			continue
+		}
+		if scope != "" && scope != "@downloads" && owner != scope {
+			continue
+		}
+		for _, entry := range entries {
+			if seen[entry.Path] {
+				continue
+			}
+			seen[entry.Path] = true
+			result = append(result, picture{path: entry.Path, name: filepath.Base(entry.Path), size: entry.Size, modified: entry.Modified, isVideo: entry.Video})
+		}
+	}
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].size == result[j].size {
+			return result[i].path < result[j].path
+		}
+		return result[i].size > result[j].size
+	})
+	return result
+}
+
+func (l *localLibrary) RegisterFile(path string) error {
+	l.persistMu.Lock()
+	defer l.persistMu.Unlock()
+	path, err := canonicalLibraryPath(path)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New("media is not a regular file")
+	}
+	entry := libraryEntry{Path: path, Size: info.Size(), Modified: info.ModTime().UnixNano(), Video: filepath.Ext(path) == ".mp4"}
+	l.mu.Lock()
+	found := false
+	for i, old := range l.entries[""] {
+		if old.Path == path {
+			l.entries[""][i] = entry
+			found = true
+		}
+	}
+	if !found {
+		l.entries[""] = append(l.entries[""], entry)
+	}
+	err = l.saveIndex()
+	l.mu.Unlock()
+	l.notify()
+	return err
+}
+
+// ForgetFile 只同步已成功删除的文件，不触碰磁盘内容。
+func (l *localLibrary) ForgetFile(path string) error {
+	path, err := canonicalLibraryPath(path)
+	if err != nil {
+		return err
+	}
+	l.scanMu.Lock()
+	defer l.scanMu.Unlock()
+	l.persistMu.Lock()
+	defer l.persistMu.Unlock()
+	l.mu.Lock()
+	for owner, entries := range l.entries {
+		kept := make([]libraryEntry, 0, len(entries))
+		for _, entry := range entries {
+			if entry.Path != path {
+				kept = append(kept, entry)
+			}
+		}
+		l.entries[owner] = kept
+	}
+	err = l.saveIndex()
+	l.mu.Unlock()
+	l.notify()
+	return err
+}
+
+func (l *localLibrary) Start(parent context.Context) {
+	l.mu.Lock()
+	if l.cancel != nil {
+		l.mu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithCancel(parent)
+	l.ctx = ctx
+	l.cancel = cancel
+	l.mu.Unlock()
+	go l.watch(ctx)
+}
+
+func (l *localLibrary) Close() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.cancel != nil {
+		l.cancel()
+	}
+}
+
+func (l *localLibrary) ConfigDir() string { return l.configDir }

@@ -19,10 +19,11 @@ import (
 )
 
 type picture struct {
-	path    string
-	name    string
-	size    int64
-	isVideo bool
+	path     string
+	name     string
+	size     int64
+	modified int64
+	isVideo  bool
 }
 
 func scanMedia(ctx context.Context, root string) ([]picture, error) {
@@ -47,7 +48,7 @@ func scanMedia(ctx context.Context, root string) ([]picture, error) {
 			if err != nil {
 				return err
 			}
-			pictures = append(pictures, picture{path: path, name: entry.Name(), size: info.Size(), isVideo: extension == ".mp4"})
+			pictures = append(pictures, picture{path: path, name: entry.Name(), size: info.Size(), modified: info.ModTime().UnixNano(), isVideo: extension == ".mp4"})
 		}
 		return nil
 	})
