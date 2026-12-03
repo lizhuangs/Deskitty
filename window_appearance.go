@@ -10,7 +10,10 @@ const windowTitlebarHeight = 44
 
 type windowTheme string
 
-var windowThemes = []windowTheme{"light", "dark", "ocean", "forest"}
+var windowThemes = []windowTheme{
+	"light", "dark", "ocean", "forest",
+	"lavender", "sakura", "amber", "terracotta", "graphite",
+}
 
 func (theme windowTheme) label() string {
 	switch theme {
@@ -20,6 +23,16 @@ func (theme windowTheme) label() string {
 		return "海蓝"
 	case "forest":
 		return "森林"
+	case "lavender":
+		return "薰衣草"
+	case "sakura":
+		return "樱花"
+	case "amber":
+		return "琥珀"
+	case "terracotta":
+		return "赤陶"
+	case "graphite":
+		return "石墨"
 	default:
 		return "浅色"
 	}
@@ -40,6 +53,33 @@ func (theme windowTheme) palette() gfx.Theme {
 		palette.Card = gfx.RGB24(0xf6fbf4)
 		palette.Muted = gfx.RGB24(0xdcebd8)
 		palette.Primary = gfx.RGB24(0x29633f)
+	case "lavender":
+		palette.Background = gfx.RGB24(0xf0ebfa)
+		palette.Card = gfx.RGB24(0xfcf8ff)
+		palette.Muted = gfx.RGB24(0xe5dcf6)
+		palette.Primary = gfx.RGB24(0x604093)
+	case "sakura":
+		palette.Background = gfx.RGB24(0xfcecf2)
+		palette.Card = gfx.RGB24(0xfff7fa)
+		palette.Muted = gfx.RGB24(0xf5dae6)
+		palette.Primary = gfx.RGB24(0x943d68)
+	case "amber":
+		palette.Background = gfx.RGB24(0xfff4dc)
+		palette.Card = gfx.RGB24(0xfffbef)
+		palette.Muted = gfx.RGB24(0xf9e7bd)
+		palette.Primary = gfx.RGB24(0x825407)
+	case "terracotta":
+		palette.Background = gfx.RGB24(0xf8e9e2)
+		palette.Card = gfx.RGB24(0xfff7f2)
+		palette.Muted = gfx.RGB24(0xf1d9cb)
+		palette.Primary = gfx.RGB24(0x984630)
+	case "graphite":
+		palette = gfx.DarkTheme()
+		palette.Background = gfx.RGB24(0x222831)
+		palette.Card = gfx.RGB24(0x2a323d)
+		palette.Muted = gfx.RGB24(0x343e4b)
+		palette.Primary = gfx.RGB24(0xaac7e5)
+		palette.PrimaryForeground = gfx.RGB24(0x1c2430)
 	default:
 		return palette
 	}
