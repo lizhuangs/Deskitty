@@ -2,8 +2,17 @@ package main
 
 import (
 	"fmt"
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
+
+var backToTopIcon = gfx.Icon{
+	ViewBox: 24, Stroke: 2, Cap: gfx.CapRound, Join: gfx.JoinRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(12, 19), gfx.LineTo(12, 5),
+		gfx.MoveTo(5, 12), gfx.LineTo(12, 5), gfx.LineTo(19, 12),
+	},
+}
 
 func (g *gallery) cardIndex(key string) int {
 	if g.cardIDs == nil {
@@ -40,7 +49,7 @@ func (g *gallery) grid(c ui.C, state *ui.ListState, count int, render func(ui.C,
 			g.scrollOffsets[state] = area.ScrollState().Offset
 		}
 		if area.ScrollState().Offset > 0 {
-			if ui.Button(c, "↑").Label("回到顶部").Tooltip("回到顶部").Size(42, 42).Radius(21).Absolute().Right(22).Bottom(16).Clicked() {
+			if ui.Button(c, "回到顶部").IconOnly().Icon(backToTopIcon).Tooltip("回到顶部").Size(42, 42).Radius(21).Absolute().Right(22).Bottom(16).Clicked() {
 				state.ScrollTo(0, ui.ListStart)
 				area.ScrollState().ScrollTo(0)
 				g.scrollOffsets[state] = 0

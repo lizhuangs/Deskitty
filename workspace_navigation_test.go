@@ -51,6 +51,11 @@ func TestWorkspaceScrollbarAndBackToTop(t *testing.T) {
 			if first, _ := state.Visible(); first <= 0 {
 				t.Fatal("dragging scrollbar did not move list")
 			}
+			for _, text := range driver.Snapshot().Texts {
+				if text.Value == "回到顶部" {
+					t.Fatal("back-to-top button must paint an icon, not its accessible label")
+				}
+			}
 			clickGalleryControl(t, driver, "回到顶部", gfx.PointerButtonPrimary)
 			for range 2 {
 				if err := driver.Paint(); err != nil {
