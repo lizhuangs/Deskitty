@@ -225,6 +225,60 @@ func TestWorkspaceLocalDeleteConfirmation(t *testing.T) {
 	}
 }
 
+func TestWorkspaceLocalToolbarKeepsDirectoryActionsInPopover(t *testing.T) {
+	g := workspaceTestGallery(t)
+	library, err := openLocalLibrary(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.library = library
+	directory := t.TempDir()
+	if err := library.SelectDirectory(directory); err != nil {
+		t.Fatal(err)
+	}
+	g.syncLocal()
+	driver, err := app.NewDriver(ui.Configure(ui.NewPage(ui.PageConfig{View: g.page}), app.Config{
+		Width: 460, Height: 420, Invalidator: &g.wake,
+	}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer driver.Close()
+	if err := driver.Paint(); err != nil {
+		t.Fatal(err)
+	}
+	toolbar := map[string]bool{"全部目录 ▾": true, "刷新": true, "全部": true, "图片": true, "视频": true, "显示 ▾": true}
+	var top float32
+	for _, hit := range driver.Snapshot().Hits {
+		if hit.Label == "移除目录" || hit.Label == "卡片大小" {
+			t.Fatalf("secondary control visible in toolbar: %s", hit.Label)
+		}
+		if toolbar[hit.Label] && !hit.IsLabel && !hit.Backdrop {
+			if top == 0 {
+				top = hit.Bounds.Y
+			}
+			if hit.Bounds.Y != top || hit.Bounds.X+hit.Bounds.Width > 460 {
+				t.Fatalf("toolbar control outside its row: %s %+v", hit.Label, hit.Bounds)
+			}
+			delete(toolbar, hit.Label)
+		}
+	}
+	if len(toolbar) != 0 {
+		t.Fatalf("missing toolbar controls: %v", toolbar)
+	}
+	clickGalleryControl(t, driver, "全部目录 ▾", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "在线下载", gfx.PointerButtonPrimary)
+	if g.localScope != "@downloads" {
+		t.Fatal("directory popover did not change the library scope")
+	}
+	clickGalleryControl(t, driver, "在线下载 ▾", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "移除目录", gfx.PointerButtonPrimary)
+	waitWorkspace(t, driver, func() bool { return g.directory == "" && len(library.Settings().Directories) == 0 })
+	if _, err := os.Stat(directory); err != nil {
+		t.Fatalf("removing the library directory touched the filesystem: %v", err)
+	}
+}
+
 func TestWorkspaceVirtualGridPaintsVisibleCards(t *testing.T) {
 	g := workspaceTestGallery(t)
 	const total = 10000

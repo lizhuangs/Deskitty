@@ -56,7 +56,7 @@ type workspaceState struct {
 	localScope                            string
 	localList                             ui.ListState
 	feeds                                 [3]onlineFeed
-	directoryManager                      bool
+	directoryPickerOpen, localDisplayOpen bool
 	deleteOpen, permanentDelete, deleting bool
 	deleteTarget                          picture
 	deleteError                           string
@@ -91,6 +91,7 @@ func (g *gallery) switchTab(tab int) {
 		old.loading = false
 	}
 	g.lastGrid = nil
+	g.directoryPickerOpen, g.localDisplayOpen = false, false
 	g.tab = tab
 	g.persistPreferences()
 	if tab != 0 && !g.feeds[tab].loaded {

@@ -48,6 +48,7 @@ func TestGalleryActions(t *testing.T) {
 	if g.directory != root || len(g.pictures) != 1 {
 		t.Fatal("canceling directory picker removed the current gallery")
 	}
+	clickGalleryControl(t, driver, "显示 ▾", gfx.PointerButtonPrimary)
 	clickGalleryControl(t, driver, "大小：从大到小", gfx.PointerButtonPrimary)
 	if !g.ascending {
 		t.Fatal("click did not change ordering")
