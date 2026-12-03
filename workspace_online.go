@@ -55,6 +55,9 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 				feed.items = nil
 				feed.emptyPages = 0
 				feed.lists[0].ScrollTo(0, ui.ListStart)
+				if g.scrollOffsets != nil {
+					g.scrollOffsets[&feed.lists[0]] = 0
+				}
 			}
 			seen := make(map[string]bool, len(feed.items))
 			for _, item := range feed.items {
@@ -84,12 +87,18 @@ func (g *gallery) onlineToolbar(c ui.C) {
 	feed := &g.feeds[g.tab]
 	ui.Row(c).Gap(8).Children(func() {
 		if ui.Button(c, "推荐").Clicked() {
+			if feed.favoritesOnly {
+				g.lastGrid = nil
+			}
 			feed.favoritesOnly = false
 			if !feed.loaded {
 				g.loadOnline(g.tab, false)
 			}
 		}
 		if ui.Button(c, "收藏").Clicked() {
+			if !feed.favoritesOnly {
+				g.lastGrid = nil
+			}
 			feed.favoritesOnly = true
 		}
 		if ui.Button(c, "刷新").Disabled(feed.loading).Clicked() {

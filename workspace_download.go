@@ -18,7 +18,7 @@ func (g *gallery) startOnlineDownload(item OnlineItem, apply bool) {
 	if g.downloadsState == nil {
 		g.downloadsState = make(map[string]downloadStatus)
 	}
-	g.downloadsState[item.ID] = downloadStatus{"排队下载", true}
+	g.downloadsState[item.ID] = downloadStatus{message: "排队下载", busy: true}
 	manager := g.downloads
 	go func() {
 		last := time.Time{}
@@ -31,18 +31,18 @@ func (g *gallery) startOnlineDownload(item OnlineItem, apply bool) {
 			if total > 0 {
 				text = fmt.Sprintf("下载 %d%%", done*100/total)
 			}
-			g.post(func() { g.downloadsState[item.ID] = downloadStatus{text, true} })
+			g.post(func() { g.downloadsState[item.ID] = downloadStatus{message: text, busy: true} })
 		})
 		if err == nil && g.library != nil {
 			err = g.library.RegisterFile(path)
 		}
 		g.post(func() {
 			if err != nil {
-				g.downloadsState[item.ID] = downloadStatus{"下载失败，可重试", false}
+				g.downloadsState[item.ID] = downloadStatus{message: "下载失败，可重试"}
 				g.status = err.Error()
 				return
 			}
-			g.downloadsState[item.ID] = downloadStatus{"已下载", false}
+			g.downloadsState[item.ID] = downloadStatus{message: "已下载", path: path}
 			g.syncLocal()
 			if apply {
 				g.requestSet(path, item.Type == 1, token)
@@ -72,6 +72,10 @@ func (g *gallery) chooseDownloadDirectory() {
 	g.wake.Post(func() {
 		path, err := app.OpenDirectory(app.OpenDirectoryOptions{Title: "选择下载根目录", InitialDirectory: g.downloads.DownloadDir})
 		if err != nil {
+			return
+		}
+		if err := ValidateDownloadDirectory(g.downloads.CacheDir, path); err != nil {
+			g.status = "下载目录无效：" + err.Error()
 			return
 		}
 		g.downloads = g.downloads.WithDownloadDirectory(path)

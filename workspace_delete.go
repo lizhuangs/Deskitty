@@ -2,7 +2,6 @@ package main
 
 import (
 	"github.com/vivaui/viva/ui"
-	"strings"
 	"time"
 )
 
@@ -23,11 +22,11 @@ func (g *gallery) deleteDialog(c ui.C) {
 		g.deletionTarget = g.deleteTarget
 		g.deletionPermanent = g.permanentDelete
 		g.intent++
-		g.previewIntent++
-		if g.previewCancel != nil {
-			g.previewCancel()
-		}
 		if g.preview != nil && g.previewPath == g.deleteTarget.path {
+			g.previewIntent++
+			if g.previewCancel != nil {
+				g.previewCancel()
+			}
 			g.deletingWindow = g.preview
 			g.preview.Close()
 			g.preview = nil
@@ -87,12 +86,11 @@ func (g *gallery) performDelete() {
 					}
 				}
 			}
-			// 只清除目标文件对应的在线下载标记。
-			for _, feed := range g.feeds {
-				for _, item := range feed.items {
-					if strings.Contains(target.name, item.ID) {
-						delete(g.downloadsState, item.ID)
-					}
+			for id, status := range g.downloadsState {
+				key, _ := canonicalLibraryPath(status.path)
+				targetKey, _ := canonicalLibraryPath(target.path)
+				if status.path != "" && key == targetKey {
+					delete(g.downloadsState, id)
 				}
 			}
 			g.status = "已删除：" + target.name

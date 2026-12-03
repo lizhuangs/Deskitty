@@ -209,3 +209,59 @@ func TestWorkspaceVirtualGridPaintsVisibleCards(t *testing.T) {
 		t.Fatalf("end paint: cards=%d last=%d", painted, last)
 	}
 }
+
+func TestWorkspaceKeepsIndependentScrollPositions(t *testing.T) {
+	g := workspaceTestGallery(t)
+	g.tab = 1
+	g.feeds[1].loaded, g.feeds[2].loaded = true, true
+	g.favorites = &FavoritesStore{records: make(map[string]FavoriteRecord)}
+	for i := range 250 {
+		item := OnlineItem{ID: fmt.Sprint(i + 1), Title: fmt.Sprintf("dynamic %d", i), Type: 1}
+		g.feeds[1].items = append(g.feeds[1].items, item)
+		g.favorites.records[item.ID] = FavoriteRecord{Item: item, AddedAt: time.Unix(int64(i), 0)}
+		g.feeds[2].items = append(g.feeds[2].items, OnlineItem{ID: fmt.Sprint(i + 501), Title: fmt.Sprintf("static %d", i), Type: 2})
+	}
+	driver := workspaceTestDriver(t, g)
+	paint := func() {
+		t.Helper()
+		for range 2 {
+			if err := driver.Paint(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	g.feeds[1].lists[0].ScrollTo(20, ui.ListStart)
+	paint()
+	recommendFirst, _ := g.feeds[1].lists[0].Visible()
+	if recommendFirst <= 0 {
+		t.Fatal("recommendation did not scroll")
+	}
+	clickGalleryControl(t, driver, "静态壁纸", gfx.PointerButtonPrimary)
+	paint()
+	if first, _ := g.feeds[2].lists[0].Visible(); first != 0 {
+		t.Fatalf("new static tab inherited row %d", first)
+	}
+	clickGalleryControl(t, driver, "动态壁纸", gfx.PointerButtonPrimary)
+	paint()
+	if first, _ := g.feeds[1].lists[0].Visible(); first != recommendFirst {
+		t.Fatalf("recommendation returned to row %d, want %d", first, recommendFirst)
+	}
+	clickGalleryControl(t, driver, "收藏", gfx.PointerButtonPrimary)
+	paint()
+	if first, _ := g.feeds[1].lists[1].Visible(); first != 0 {
+		t.Fatalf("new favorites view inherited row %d", first)
+	}
+	g.feeds[1].lists[1].ScrollTo(35, ui.ListStart)
+	paint()
+	favoriteFirst, _ := g.feeds[1].lists[1].Visible()
+	clickGalleryControl(t, driver, "推荐", gfx.PointerButtonPrimary)
+	paint()
+	if first, _ := g.feeds[1].lists[0].Visible(); first != recommendFirst {
+		t.Fatalf("recommendation inherited favorites row %d", first)
+	}
+	clickGalleryControl(t, driver, "收藏", gfx.PointerButtonPrimary)
+	paint()
+	if first, _ := g.feeds[1].lists[1].Visible(); first != favoriteFirst || first <= 0 {
+		t.Fatalf("favorites returned to row %d, want %d", first, favoriteFirst)
+	}
+}

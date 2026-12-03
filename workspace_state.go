@@ -28,11 +28,14 @@ type thumbnailJob struct {
 	manager   *DownloadManager
 }
 type downloadStatus struct {
+	path    string
 	message string
 	busy    bool
 }
 
 type workspaceState struct {
+	scrollOffsets                         map[*ui.ListState]float32
+	lastGrid                              *ui.ListState
 	previewPath                           string
 	deletionTarget                        picture
 	deletionPermanent                     bool
@@ -85,6 +88,7 @@ func (g *gallery) switchTab(tab int) {
 		old.generation++
 		old.loading = false
 	}
+	g.lastGrid = nil
 	g.tab = tab
 	g.persistPreferences()
 	if tab != 0 && !g.feeds[tab].loaded {

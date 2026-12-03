@@ -32,6 +32,7 @@ func (g *gallery) selectLocalDirectory(path string) {
 			}
 			g.status = ""
 			g.syncLocal()
+			g.persistPreferences()
 		})
 	}()
 }
@@ -81,6 +82,7 @@ func (g *gallery) directoryControls(c ui.C) {
 		if ui.Button(c, "在线下载").Clicked() {
 			g.localScope = "@downloads"
 			g.syncLocal()
+			g.persistPreferences()
 		}
 	})
 	ui.Scroll(c).Height(110).FillWidth().Children(func() {

@@ -21,13 +21,25 @@ func (g *gallery) grid(c ui.C, state *ui.ListState, count int, render func(ui.C,
 	width := min(140+(g.cardSize.Value-30)*420/70, max(1, c.Bounds().Width-56))
 	columns := max(1, int((c.Bounds().Width-40)/(width+10)))
 	rows := (count + columns - 1) / columns
-	ui.List(c, state, rows, func(row ui.ListRow) {
-		row.Element.Gap(10).PadBottom(10).Children(func() {
-			for i := row.Index * columns; i < min(count, (row.Index+1)*columns); i++ {
-				render(row.C, i, width)
-			}
-		})
-	}).Grow(1).FillWidth()
+	ui.Column(c.Key(fmt.Sprintf("gallery-grid-%d-%t", g.tab, g.feeds[g.tab].favoritesOnly))).Grow(1).FillWidth().Children(func() {
+		area := ui.List(c, state, rows, func(row ui.ListRow) {
+			row.Element.Gap(10).PadBottom(10).Children(func() {
+				for i := row.Index * columns; i < min(count, (row.Index+1)*columns); i++ {
+					render(row.C, i, width)
+				}
+			})
+		}).Grow(1).FillWidth()
+		if g.scrollOffsets == nil {
+			g.scrollOffsets = make(map[*ui.ListState]float32)
+		}
+		if g.lastGrid != state {
+			area.ScrollState().ScrollTo(g.scrollOffsets[state])
+			g.lastGrid = state
+			g.post(func() {})
+		} else {
+			g.scrollOffsets[state] = area.ScrollState().Offset
+		}
+	})
 	return rows
 }
 

@@ -95,6 +95,11 @@ func (m *DownloadManager) existing(item OnlineItem, purpose string) string {
 }
 func (m *DownloadManager) FullPath(item OnlineItem) string { return m.existing(item, "full") }
 func (m *DownloadManager) Fetch(ctx context.Context, item OnlineItem, purpose string, progress func(int64, int64)) (string, error) {
+	if purpose == "full" {
+		if err := ValidateDownloadDirectory(m.CacheDir, m.DownloadDir); err != nil {
+			return "", err
+		}
+	}
 	if purpose != "full" && purpose != "preview" && purpose != "cover" {
 		return "", fmt.Errorf("unknown media purpose %q", purpose)
 	}

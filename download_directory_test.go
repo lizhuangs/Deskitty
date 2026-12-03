@@ -36,3 +36,16 @@ func TestDownloadDirectoryChangePreservesCachePins(t *testing.T) {
 		t.Fatal("released cache was not trimmed")
 	}
 }
+
+func TestDownloadDirectoryProtectsPermanentFilesFromCache(t *testing.T) {
+	root := t.TempDir()
+	cache, permanent := filepath.Join(root, "cache"), filepath.Join(root, "wallpapers")
+	if err := ValidateDownloadDirectory(cache, permanent); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{cache, filepath.Join(cache, "preview"), root} {
+		if err := ValidateDownloadDirectory(cache, dir); err == nil {
+			t.Fatalf("overlapping download directory accepted: %s", dir)
+		}
+	}
+}

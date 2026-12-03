@@ -67,12 +67,13 @@ func (m *DownloadManager) TrimCache(limit int64) {
 		}
 		m.mu.Lock()
 		pinned := m.pins[entry.path] > 0
-		m.mu.Unlock()
 		if pinned {
+			m.mu.Unlock()
 			continue
 		}
 		if os.Remove(entry.path) == nil {
 			total -= entry.size
 		}
+		m.mu.Unlock()
 	}
 }

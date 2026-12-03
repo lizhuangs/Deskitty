@@ -1,6 +1,6 @@
 package main
 
-var version = "0.2.2-dev"
+var version = "0.3.0-dev"
 
 func (g *gallery) stopDynamicWallpaper() {
 	g.dynamic.close()

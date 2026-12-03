@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 022
 cd "$(dirname "$0")/.."
-version="${1:-0.2.2}"
+version="${1:-0.3.0}"
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+~.-][a-zA-Z0-9.+~-]+)?$ ]]; then
   echo "Invalid Debian version: $version" >&2
   exit 1
@@ -44,10 +44,10 @@ Priority: optional
 Architecture: amd64
 Maintainer: Deskitty Maintainers <noreply@localhost>
 Installed-Size: $size
-Depends: libc6, libxcb1, libxcb-cursor0, libxcb-randr0, libxcb-render0, libxcb-shape0, libxcb-xfixes0, libxcb-xinput0, libxcb-sync1, libpango-1.0-0, libpangocairo-1.0-0, libpangoft2-1.0-0, libfontconfig1, libcairo2, libglib2.0-0, libvulkan1, ffmpeg, systemd, xdg-desktop-portal, xdg-desktop-portal-dde
+Depends: libc6, libxcb1, libxcb-cursor0, libxcb-randr0, libxcb-render0, libxcb-shape0, libxcb-xfixes0, libxcb-xinput0, libxcb-sync1, libpango-1.0-0, libpangocairo-1.0-0, libpangoft2-1.0-0, libfontconfig1, libcairo2, libglib2.0-0, libglib2.0-bin, libvulkan1, ffmpeg, systemd, xdg-desktop-portal, xdg-desktop-portal-dde
 Recommends: mesa-vulkan-drivers
-Description: Local wallpaper gallery for Deepin X11
- Browse local images and videos, preview media, and set static or
+Description: Local and online wallpaper gallery for Deepin X11
+ Browse local and online media, keep favorites, and set static or
  animated wallpapers on the primary display of Deepin 25 X11.
 EOF
 {

@@ -39,6 +39,16 @@ func validateMediaFile(path string, video bool) error {
 	}
 	defer f.Close()
 	if !video {
+		config, _, err := image.DecodeConfig(f)
+		if err != nil {
+			return err
+		}
+		if config.Width <= 0 || config.Height <= 0 || int64(config.Width) > 40_000_000/int64(config.Height) {
+			return fmt.Errorf("image dimensions exceed supported limit")
+		}
+		if _, err = f.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
 		decoded, _, err := image.Decode(f)
 		if err != nil {
 			return err
