@@ -54,6 +54,8 @@ func (l *localLibrary) watch(ctx context.Context) {
 	l.Refresh("")
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
+	cleanup := time.NewTicker(5 * time.Second)
+	defer cleanup.Stop()
 	var pending time.Time
 	lastReconcile := time.Now()
 	for {
@@ -83,6 +85,8 @@ func (l *localLibrary) watch(ctx context.Context) {
 			l.mu.Unlock()
 			l.notify()
 			pending = time.Now()
+		case <-cleanup.C:
+			l.pruneMissing("")
 		case now := <-ticker.C:
 			if watchedRoot == "" {
 				continue

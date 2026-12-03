@@ -9,9 +9,9 @@ func (g *gallery) syncLocal() {
 		return
 	}
 	settings := g.library.Settings()
-	g.libraryStatus = g.library.Status()
 	g.directory = settings.LatestDirectory
 	g.pictures = g.library.Snapshot(g.localScope)
+	g.libraryStatus = g.library.Status()
 	g.scanning = false
 }
 

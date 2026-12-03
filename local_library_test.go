@@ -276,3 +276,60 @@ func TestLocalLibrarySQLiteSharesMD5AcrossPaths(t *testing.T) {
 		t.Fatal("second path must survive removal of the first")
 	}
 }
+
+func TestLocalLibrarySnapshotPrunesMissingSQLitePaths(t *testing.T) {
+	config, directory := t.TempDir(), t.TempDir()
+	missingDirectory := filepath.Join(directory, "removed")
+	missing := filepath.Join(missingDirectory, "missing.png")
+	survivor := filepath.Join(directory, "kept.png")
+	writeLibraryTestPNG(t, missing)
+	writeLibraryTestPNG(t, survivor)
+	library, err := openLocalLibrary(config, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := library.SelectDirectory(missingDirectory); err != nil {
+		t.Fatal(err)
+	}
+	awaitLibraryCount(t, library, 1)
+	for _, path := range []string{missing, survivor} {
+		if err := library.RegisterFile(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Remove(missing); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(missingDirectory); err != nil {
+		t.Fatal(err)
+	}
+	items := library.Snapshot(libraryTestPath(t, missingDirectory))
+	if len(items) != 0 {
+		t.Fatal("snapshot includes a deleted file")
+	}
+	index, err := loadLibraryIndex(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(index) != 1 || len(index[""]) != 1 || index[""][0].Path != libraryTestPath(t, survivor) {
+		t.Fatalf("expected only the surviving path in SQLite, got %v", index)
+	}
+	if err := os.Remove(survivor); err != nil {
+		t.Fatal(err)
+	}
+	if items := library.Snapshot("@downloads"); len(items) != 0 {
+		t.Fatal("downloads snapshot includes a deleted file")
+	}
+	db, err := openLibraryIndex(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var count int
+	if err := db.QueryRow("SELECT count(*) FROM media").Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("expected orphaned media record to be removed, got %d records", count)
+	}
+}

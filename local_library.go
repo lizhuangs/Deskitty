@@ -207,6 +207,7 @@ func (l *localLibrary) RemoveDirectory(path string) error {
 }
 
 func (l *localLibrary) Snapshot(scope string) []picture {
+	missing := l.pruneMissing(scope)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	seen := make(map[string]bool)
@@ -219,7 +220,7 @@ func (l *localLibrary) Snapshot(scope string) []picture {
 			continue
 		}
 		for _, entry := range entries {
-			if seen[entry.Path] {
+			if missing[entry.Path] || seen[entry.Path] {
 				continue
 			}
 			seen[entry.Path] = true
@@ -281,23 +282,29 @@ func (l *localLibrary) ForgetFile(path string) error {
 	l.persistMu.Lock()
 	defer l.persistMu.Unlock()
 	l.mu.Lock()
+	err = l.removeIndexedPathsLocked(map[string]bool{path: true})
+	l.mu.Unlock()
+	l.notify()
+	return err
+}
+
+// 调用方持有 persistMu 和 mu。删除路径后，SQLite 事务同时清理无引用的媒体记录。
+func (l *localLibrary) removeIndexedPathsLocked(paths map[string]bool) error {
 	previous := l.entries
 	l.entries = make(map[string][]libraryEntry, len(previous))
 	for owner, entries := range previous {
 		kept := make([]libraryEntry, 0, len(entries))
 		for _, entry := range entries {
-			if entry.Path != path {
+			if !paths[entry.Path] {
 				kept = append(kept, entry)
 			}
 		}
 		l.entries[owner] = kept
 	}
-	err = l.saveIndex()
+	err := l.saveIndex()
 	if err != nil {
 		l.entries = previous
 	}
-	l.mu.Unlock()
-	l.notify()
 	return err
 }
 

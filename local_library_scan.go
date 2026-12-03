@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"image"
 	"io"
 	"os"
@@ -99,7 +100,7 @@ func (l *localLibrary) refresh(ctx context.Context, scope string) {
 			p.path = canonical
 			info, statErr := os.Stat(p.path)
 			if statErr != nil {
-				if old, exists := previous[p.path]; exists {
+				if old, exists := previous[p.path]; exists && !errors.Is(statErr, os.ErrNotExist) {
 					entries = append(entries, old)
 				}
 				continue
