@@ -122,6 +122,9 @@ func (g *gallery) windowPage(config *app.Config, saved *windowState) ui.PageConf
 				ui.Row(c).Grow(1).Height(windowTitlebarHeight).Items(ui.Center).MovesWindow().Children(func() {
 					ui.Text(c, config.Title).Ellipsis().Shrink(1)
 				})
+				if g.openSettings != nil && ui.Button(c, "设置").Outline().Clicked() {
+					g.application.Post(g.openSettings)
+				}
 				previous := selected
 				ui.Select(c, &selected, windowThemes, windowTheme.label).Width(96).Label("主题")
 				if selected != previous {

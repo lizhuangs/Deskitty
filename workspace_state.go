@@ -73,11 +73,17 @@ type workspaceState struct {
 }
 
 func (g *gallery) post(fn func()) {
-	g.wake.Post(func() {
+	update := func() {
 		if !g.stopped {
 			fn()
 		}
-	})
+	}
+	if !g.wake.Post(update) && g.application != nil {
+		g.application.Post(func() {
+			update()
+			g.wake.Invalidate()
+		})
+	}
 }
 
 func (g *gallery) switchTab(tab int) {

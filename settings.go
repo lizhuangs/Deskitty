@@ -16,15 +16,16 @@ type libraryDirectory struct {
 }
 
 type appSettings struct {
-	Version           int                `json:"version"`
-	Directories       []libraryDirectory `json:"directories"`
-	LatestDirectory   string             `json:"latest_directory"`
-	LastTab           int                `json:"last_tab"`
-	Filter            int                `json:"filter"`
-	Ascending         bool               `json:"ascending"`
-	LocalScope        string             `json:"local_scope"`
-	CardSize          float32            `json:"card_size"`
-	DownloadDirectory string             `json:"download_directory"`
+	Version           int                  `json:"version"`
+	Directories       []libraryDirectory   `json:"directories"`
+	LatestDirectory   string               `json:"latest_directory"`
+	LastTab           int                  `json:"last_tab"`
+	Filter            int                  `json:"filter"`
+	Ascending         bool                 `json:"ascending"`
+	LocalScope        string               `json:"local_scope"`
+	CardSize          float32              `json:"card_size"`
+	DownloadDirectory string               `json:"download_directory"`
+	Wallpaper         wallpaperPreferences `json:"wallpaper"`
 }
 
 func canonicalLibraryPath(path string) (string, error) {

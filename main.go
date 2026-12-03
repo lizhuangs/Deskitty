@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/vivaui/viva/app"
@@ -31,6 +32,7 @@ type gallery struct {
 	preview      *app.Window
 	previewImage func(string)
 	previewVideo func(string)
+	openSettings func()
 	filter       int
 	dynamic      *desktopVideo
 	pending      *desktopVideo
@@ -336,6 +338,39 @@ func main() {
 		fmt.Println("Deskitty " + version)
 		return
 	}
+	var showRequested atomic.Pointer[string]
+	var activeApplication atomic.Pointer[app.Application]
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		log.Print(err)
+		return
+	}
+	if *directory != "" {
+		if absolute, err := filepath.Abs(*directory); err == nil {
+			*directory = absolute
+		}
+	}
+	var reopen atomic.Pointer[func(string)]
+	release, err := holdDesktopInstance(filepath.Join(configDir, "Deskitty"), *directory, func(path string) {
+		showRequested.Store(&path)
+		if application := activeApplication.Load(); application != nil {
+			application.Post(func() {
+				if show := reopen.Load(); show != nil {
+					if request := showRequested.Swap(nil); request != nil {
+						(*show)(*request)
+					}
+				}
+			})
+		}
+	})
+	if err != nil {
+		log.Print(err)
+		return
+	}
+	if release == nil {
+		return
+	}
+	defer release()
 	cleanup, err := initializePlatform()
 	if err != nil {
 		log.Print(err)
@@ -343,21 +378,23 @@ func main() {
 	}
 	defer cleanup()
 	g := &gallery{cardSize: ui.SliderState{Value: 60}, apply: applyStaticWallpaper}
+	tray := &desktopTray{gallery: g}
+	defer func() {
+		g.stopped = true
+		tray.schedule.stop()
+		g.closeWorkspace()
+		g.dynamic.close()
+		g.pending.close()
+		if g.cancel != nil {
+			g.cancel()
+		}
+		if g.preview != nil {
+			g.preview.Close()
+		}
+	}()
 	config := app.Config{
 		Title: "Deskitty — 壁纸", Class: "deskitty", Width: 920, Height: 640,
 		MinWidth: 460, MinHeight: 420, Invalidator: &g.wake,
-		OnClosed: func() {
-			g.stopped = true
-			g.closeWorkspace()
-			g.dynamic.close()
-			g.pending.close()
-			if g.cancel != nil {
-				g.cancel()
-			}
-			if g.preview != nil {
-				g.preview.Close()
-			}
-		},
 	}
 	windowState, stateErr := openWindowState("")
 	if stateErr != nil {
@@ -405,16 +442,71 @@ func main() {
 			})
 		}
 		g.previewVideo = func(path string) { openPreview(path, openVideoPreview) }
-		page := g.windowPage(&config, windowState)
-		_, err := ui.OpenWindow(application, config, page)
-		if err == nil {
-			g.initializeWorkspace()
-			g.wake.Invalidate()
-			if *directory != "" {
-				g.selectLocalDirectory(*directory)
+		g.openSettings = tray.openSettings
+		g.initializeWorkspace()
+		if g.library != nil {
+			tray.schedule.preferences = g.library.Settings().Wallpaper
+		}
+		tray.register()
+		config.OnCloseRequest = func(allow func()) {
+			if tray.item != nil {
+				tray.main.Hide()
+			} else {
+				application.Quit()
 			}
 		}
-		return err
+		mainWake := &app.Invalidator{}
+		tray.showMain = func() error {
+			page := g.windowPage(&config, windowState)
+			window, err := ui.OpenWindow(application, config, page)
+			if err == nil {
+				tray.main = window
+			}
+			return err
+		}
+		launch := tray.schedule.preferences.Launch
+		if launch == "tray" && tray.item != nil {
+			// 使用透明的预览窗口维持事件循环，主窗口按需创建。
+			keeper, err := application.OpenWindow(app.Config{
+				Title: "Deskitty background", Class: "deskitty", Width: 1, Height: 1,
+				WindowMode: app.WindowNotification - 1, Transparent: true,
+				Invalidator: &g.wake, OnWake: func() { mainWake.Invalidate() },
+			}, new(gfx.Canvas))
+			if err == nil {
+				keeper.Hide()
+				config.Invalidator = mainWake
+			} else {
+				log.Printf("Start tray-only mode: %v", err)
+				launch = ""
+			}
+		} else if launch == "tray" {
+			launch = ""
+		}
+		if launch != "tray" {
+			if err := tray.showMain(); err != nil {
+				return err
+			}
+			if launch == "minimized" {
+				application.Post(func() { tray.minimizeAtStartup(config.Title, 8) })
+			}
+		}
+		if *directory != "" {
+			g.selectLocalDirectory(*directory)
+		}
+		tray.schedule.start(g, true)
+		show := func(directory string) {
+			tray.openMain()
+			if directory != "" {
+				g.selectLocalDirectory(directory)
+			}
+		}
+		reopen.Store(&show)
+		activeApplication.Store(application)
+		if request := showRequested.Swap(nil); request != nil {
+			show(*request)
+		}
+		g.wake.Invalidate()
+		return nil
 	}); err != nil {
 		log.Print(err)
 	}
