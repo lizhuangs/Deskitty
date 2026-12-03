@@ -244,28 +244,44 @@ func TestWorkspaceLocalToolbarKeepsDirectoryActionsInPopover(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer driver.Close()
-	if err := driver.Paint(); err != nil {
+	for _, width := range []int{920, 460} {
+		if err := driver.Resize(width, 420); err != nil {
+			t.Fatal(err)
+		}
+		if err := driver.Paint(); err != nil {
+			t.Fatal(err)
+		}
+		toolbar := map[string]bool{"全部目录 ▾": true, "添加目录": true, "刷新": true, "全部": true, "图片": true, "视频": true, "显示 ▾": true}
+		var top float32
+		for _, hit := range driver.Snapshot().Hits {
+			if hit.Label == "移除目录" || hit.Label == "卡片大小" {
+				t.Fatalf("secondary control visible in toolbar: %s", hit.Label)
+			}
+			if toolbar[hit.Label] && !hit.IsLabel && !hit.Backdrop {
+				if top == 0 {
+					top = hit.Bounds.Y
+				}
+				if hit.Bounds.Y != top || hit.Bounds.X+hit.Bounds.Width > float32(width) {
+					t.Fatalf("toolbar control outside its row: %s %+v", hit.Label, hit.Bounds)
+				}
+				if hit.Label == "全部目录 ▾" && hit.Bounds.Width > 110 {
+					t.Fatalf("directory picker stretched to %.0f px", hit.Bounds.Width)
+				}
+				delete(toolbar, hit.Label)
+			}
+		}
+		if len(toolbar) != 0 {
+			t.Fatalf("missing toolbar controls: %v", toolbar)
+		}
+	}
+	if err := driver.QueueOpenDirectory("", app.ErrCanceled); err != nil {
 		t.Fatal(err)
 	}
-	toolbar := map[string]bool{"全部目录 ▾": true, "刷新": true, "全部": true, "图片": true, "视频": true, "显示 ▾": true}
-	var top float32
-	for _, hit := range driver.Snapshot().Hits {
-		if hit.Label == "移除目录" || hit.Label == "卡片大小" {
-			t.Fatalf("secondary control visible in toolbar: %s", hit.Label)
-		}
-		if toolbar[hit.Label] && !hit.IsLabel && !hit.Backdrop {
-			if top == 0 {
-				top = hit.Bounds.Y
-			}
-			if hit.Bounds.Y != top || hit.Bounds.X+hit.Bounds.Width > 460 {
-				t.Fatalf("toolbar control outside its row: %s %+v", hit.Label, hit.Bounds)
-			}
-			delete(toolbar, hit.Label)
-		}
-	}
-	if len(toolbar) != 0 {
-		t.Fatalf("missing toolbar controls: %v", toolbar)
-	}
+	clickGalleryControl(t, driver, "添加目录", gfx.PointerButtonPrimary)
+	waitWorkspace(t, driver, func() bool {
+		_, opened := driver.LastOpenDirectoryRequest()
+		return opened
+	})
 	clickGalleryControl(t, driver, "全部目录 ▾", gfx.PointerButtonPrimary)
 	clickGalleryControl(t, driver, "在线下载", gfx.PointerButtonPrimary)
 	if g.localScope != "@downloads" {

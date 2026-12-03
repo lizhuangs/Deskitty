@@ -4,8 +4,17 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
+
+var addDirectoryIcon = gfx.Icon{
+	ViewBox: 24, Stroke: 2, Cap: gfx.CapRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(5, 12), gfx.LineTo(19, 12),
+		gfx.MoveTo(12, 5), gfx.LineTo(12, 19),
+	},
+}
 
 func (g *gallery) syncLocal() {
 	if g.library == nil {
@@ -73,15 +82,19 @@ func (g *gallery) persistPreferences() {
 }
 
 func (g *gallery) localToolbar(c ui.C) {
-	ui.Row(c).Items(ui.Center).Gap(8).Children(func() {
+	ui.Row(c).Items(ui.Center).Gap(6).Children(func() {
 		if g.library == nil {
-			if ui.Button(c, "选择目录…").Grow(1).Clicked() {
+			if ui.Button(c, "选择目录…").Clicked() {
 				g.requestDirectory()
 			}
 		} else {
 			g.directoryPicker(c)
+			if ui.Button(c, "添加目录").IconOnly().Icon(addDirectoryIcon).Width(36).Tooltip("添加目录").Clicked() {
+				g.directoryPickerOpen = false
+				g.requestDirectory()
+			}
 		}
-		refresh := ui.Button(c, "刷新").Outline()
+		refresh := ui.Button(c, "刷新").Outline().Width(48)
 		if g.library != nil && g.directory != "" {
 			refresh.Tooltip("自动刷新：" + g.directory)
 		}
@@ -90,7 +103,7 @@ func (g *gallery) localToolbar(c ui.C) {
 		}
 		ui.Row(c).Gap(2).Children(func() {
 			for i, label := range []string{"全部", "图片", "视频"} {
-				button := ui.Button(c, label)
+				button := ui.Button(c, label).Width(42)
 				if i != g.filter {
 					button.Ghost()
 				}
@@ -108,7 +121,7 @@ func (g *gallery) localToolbar(c ui.C) {
 }
 
 func (g *gallery) localDisplayOptions(c ui.C) {
-	button := ui.Button(c, "显示 ▾").Outline()
+	button := ui.Button(c, "显示 ▾").Outline().Width(66)
 	if button.Clicked() {
 		g.localDisplayOpen = !g.localDisplayOpen
 	}
@@ -137,14 +150,14 @@ func (g *gallery) directoryPicker(c ui.C) {
 	default:
 		label = filepath.Base(g.localScope)
 	}
-	button := ui.Button(c.Key("library-scope"), label+" ▾").Outline().Grow(1).Ellipsis()
+	button := ui.Button(c.Key("library-scope"), label+" ▾").Outline().Width(106).Ellipsis()
 	if g.localScope != "" && g.localScope != "@downloads" {
 		button.Tooltip(g.localScope)
 	}
 	if button.Clicked() {
 		g.directoryPickerOpen = !g.directoryPickerOpen
 	}
-	ui.Popover(c, button, &g.directoryPickerOpen, ui.PopoverSpec{Width: 350, Align: ui.Start}, func() {
+	ui.Popover(c, button, &g.directoryPickerOpen, ui.PopoverSpec{Width: 242, Padding: 8, Align: ui.Start}, func() {
 		ui.Row(c).Gap(4).Children(func() {
 			if ui.Button(c, "全部目录").Ghost().Clicked() {
 				g.setLocalScope("")
@@ -155,11 +168,11 @@ func (g *gallery) directoryPicker(c ui.C) {
 		})
 		directories := g.library.Settings().Directories
 		if len(directories) > 0 {
-			ui.Scroll(c).Height(float32(min(160, 44*len(directories)))).FillWidth().Children(func() {
+			ui.Scroll(c).Height(float32(min(152, 38*len(directories)))).FillWidth().Children(func() {
 				for _, entry := range directories {
 					path := entry.Path
 					ui.Row(c.Key(path)).Gap(4).Children(func() {
-						if ui.Button(c, path).Ghost().Width(205).Ellipsis().Tooltip(path).Clicked() {
+						if ui.Button(c, filepath.Base(path)).Ghost().Width(134).Ellipsis().Tooltip(path).Clicked() {
 							g.setLocalScope(path)
 						}
 						if ui.Button(c, "移除目录").Ghost().Clicked() {
@@ -168,10 +181,6 @@ func (g *gallery) directoryPicker(c ui.C) {
 					})
 				}
 			})
-		}
-		if ui.Button(c, "选择目录…").Outline().FillWidth().Clicked() {
-			g.directoryPickerOpen = false
-			g.requestDirectory()
 		}
 	})
 }
