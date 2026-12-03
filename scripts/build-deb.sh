@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 022
 cd "$(dirname "$0")/.."
-version="${1:-0.2.1}"
+version="${1:-0.2.2}"
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+~.-][a-zA-Z0-9.+~-]+)?$ ]]; then
   echo "Invalid Debian version: $version" >&2
   exit 1
