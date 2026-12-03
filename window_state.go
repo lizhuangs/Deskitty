@@ -11,13 +11,14 @@ import (
 )
 
 type windowGeometry struct {
-	Scale      float32 `json:"scale,omitempty"`
-	X          float32 `json:"x"`
-	Y          float32 `json:"y"`
-	Width      int     `json:"width"`
-	Height     int     `json:"height"`
-	Positioned bool    `json:"positioned"`
-	Maximized  bool    `json:"maximized"`
+	Theme      windowTheme `json:"theme,omitempty"`
+	Scale      float32     `json:"scale,omitempty"`
+	X          float32     `json:"x"`
+	Y          float32     `json:"y"`
+	Width      int         `json:"width"`
+	Height     int         `json:"height"`
+	Positioned bool        `json:"positioned"`
+	Maximized  bool        `json:"maximized"`
 }
 
 type windowState struct {

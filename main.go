@@ -405,7 +405,8 @@ func main() {
 			})
 		}
 		g.previewVideo = func(path string) { openPreview(path, openVideoPreview) }
-		_, err := ui.OpenWindow(application, config, ui.PageConfig{View: g.page})
+		page := g.windowPage(&config, windowState)
+		_, err := ui.OpenWindow(application, config, page)
 		if err == nil {
 			g.initializeWorkspace()
 			g.wake.Invalidate()
