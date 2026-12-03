@@ -18,6 +18,10 @@ func (g *gallery) requestOnlinePreview(item OnlineItem) {
 	ctx, cancel := context.WithCancel(g.lifetime)
 	g.previewCancel = cancel
 	manager := g.downloads
+	if item.Type != 1 {
+		g.openOnlineImagePreview(ctx, cancel, token, item, manager)
+		return
+	}
 	g.application.Post(func() {
 		if g.stopped || token != g.previewIntent {
 			return
@@ -53,12 +57,7 @@ func (g *gallery) requestOnlinePreview(item OnlineItem) {
 				}
 				release := manager.Pin(path)
 				loading.Close()
-				var window *app.Window
-				if item.Type == 1 {
-					window, err = openVideoPreview(g.application, path, release)
-				} else {
-					window, err = openImagePreview(g.application, path, release)
-				}
+				window, err := openVideoPreview(g.application, path, release)
 				if err != nil {
 					release()
 					g.status = err.Error()

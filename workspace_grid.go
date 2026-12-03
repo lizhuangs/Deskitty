@@ -28,7 +28,7 @@ func (g *gallery) grid(c ui.C, state *ui.ListState, count int, render func(ui.C,
 					render(row.C, i, width)
 				}
 			})
-		}).Grow(1).FillWidth()
+		}).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(12).ScrollbarLabels("素材列表滚动条", "")
 		if g.scrollOffsets == nil {
 			g.scrollOffsets = make(map[*ui.ListState]float32)
 		}
@@ -38,6 +38,14 @@ func (g *gallery) grid(c ui.C, state *ui.ListState, count int, render func(ui.C,
 			g.post(func() {})
 		} else {
 			g.scrollOffsets[state] = area.ScrollState().Offset
+		}
+		if area.ScrollState().Offset > 0 {
+			if ui.Button(c, "↑").Label("回到顶部").Tooltip("回到顶部").Size(42, 42).Radius(21).Absolute().Right(22).Bottom(16).Clicked() {
+				state.ScrollTo(0, ui.ListStart)
+				area.ScrollState().ScrollTo(0)
+				g.scrollOffsets[state] = 0
+				g.post(func() {})
+			}
 		}
 	})
 	return rows

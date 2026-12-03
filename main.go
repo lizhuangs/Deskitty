@@ -395,7 +395,12 @@ func main() {
 				g.preview = window
 			})
 		}
-		g.previewImage = func(path string) { openPreview(path, openImagePreview) }
+		g.previewImage = func(path string) {
+			seed := g.thumbnails[path]
+			openPreview(path, func(application *app.Application, path string, onClose ...func()) (*app.Window, error) {
+				return openImagePreviewSeed(application, path, seed, onClose...)
+			})
+		}
 		g.previewVideo = func(path string) { openPreview(path, openVideoPreview) }
 		_, err := ui.OpenWindow(application, config, ui.PageConfig{View: g.page})
 		if err == nil {

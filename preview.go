@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/vivaui/viva/app"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 	"github.com/vivaui/viva/ui/video"
 )
@@ -83,52 +82,6 @@ func (task *previewTask) loaded(cleanup func()) bool {
 func registerPreviewTask(window *app.Window, task *previewTask) {
 	previewTasks.Store(window, task)
 	go func() { <-task.done; previewTasks.Delete(window) }()
-}
-
-func openImagePreview(application *app.Application, path string, onClose ...func()) (*app.Window, error) {
-	task := newPreviewTask(onClose)
-	var wake app.Invalidator
-	var bitmap gfx.Bitmap
-	var window *app.Window
-	status := "正在读取图片…"
-	view := func(c ui.C) {
-		if ui.Shortcut(c, 0, "escape") && window != nil {
-			application.Post(window.Close)
-		}
-		bounds := c.Bounds()
-		ui.Column(c).Fill().Center().Pad(16).Background(ui.RGB(20, 22, 25)).Children(func() {
-			if bitmap.Pix == nil {
-				ui.Wrap(c, status).Color(ui.RGB(224, 226, 231))
-				return
-			}
-			showImage(c, bitmap, max(1, bounds.Width-32), max(1, bounds.Height-32))
-		})
-	}
-	var err error
-	window, err = ui.OpenWindow(application, app.Config{
-		Title: filepath.Base(path) + " — 图片预览", Width: 1180, Height: 780,
-		MinWidth: 360, MinHeight: 280, Invalidator: &wake, OnClosed: task.close,
-	}, ui.PageConfig{View: view})
-	if err != nil {
-		return nil, err
-	}
-	registerPreviewTask(window, task)
-	go func() {
-		decoded, err := loadBitmap(path, 3840)
-		if !task.loaded(nil) {
-			return
-		}
-		wake.Post(func() {
-			if task.isClosed() {
-				return
-			}
-			bitmap = decoded
-			if err != nil {
-				status = "无法读取图片。文件可能已移动、损坏或超出尺寸限制。"
-			}
-		})
-	}()
-	return window, nil
 }
 
 func openVideoPreview(application *app.Application, path string, onClose ...func()) (*app.Window, error) {
