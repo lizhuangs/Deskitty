@@ -1,7 +1,6 @@
 package main
 
 import (
-	"sync"
 	"bytes"
 	"encoding/json"
 	"image"
@@ -11,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -26,17 +26,23 @@ func workspaceDownloadPNG(t *testing.T, shade uint8) []byte {
 	return b.Bytes()
 }
 
-func TestWorkspaceDownloadAppliesOriginalAndRegistersLocal(t *testing.T) {
-	original, preview := workspaceDownloadPNG(t, 200), workspaceDownloadPNG(t, 10)
+func TestWorkspaceDownloadApplies4KAndRegistersLocal(t *testing.T) {
+	highResolution, preview := workspaceDownloadPNG(t, 200), workspaceDownloadPNG(t, 10)
 	var previewHits atomic.Int32
 	var server *httptest.Server
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/4668":
-			_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"detail": map[string]string{"cos_url": server.URL + "/original", "preview_url": server.URL + "/preview"}}})
-		case "/original":
-			_, _ = w.Write(original)
-		case "/preview":
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"detail": map[string]any{
+				"cos_url": server.URL + "/original", "preview_url": server.URL + "/preview",
+				"resolutions": map[string]string{"url_4k": server.URL + "/4k?token=keep"},
+			}}})
+		case "/4k":
+			if r.URL.RawQuery != "token=keep" {
+				t.Error("query was lost")
+			}
+			_, _ = w.Write(highResolution)
+		case "/original", "/preview":
 			previewHits.Add(1)
 			_, _ = w.Write(preview)
 		default:
@@ -67,17 +73,25 @@ func TestWorkspaceDownloadAppliesOriginalAndRegistersLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(contents, original) || bytes.Equal(contents, preview) || previewHits.Load() != 0 {
-		t.Fatal("wallpaper did not use original content")
+	if !bytes.Equal(contents, highResolution) || previewHits.Load() != 0 {
+		t.Fatal("wallpaper did not use 4K content")
 	}
 	if filepath.Ext(path) != ".png" {
 		t.Fatal("original format not retained")
 	}
 	registered := g.library.Snapshot("@downloads")
-	if len(registered) != 1 || registered[0].path != path || len(g.pictures) != 1 {
+	canonicalPath, err := canonicalLibraryPath(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(registered) != 1 || registered[0].path != canonicalPath || len(g.pictures) != 1 {
 		t.Fatal("download not registered in local gallery")
 	}
-	if g.library.Settings().LatestDirectory != latest {
+	canonicalLatest, err := canonicalLibraryPath(latest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.library.Settings().LatestDirectory != canonicalLatest {
 		t.Fatal("download changed latest watched directory")
 	}
 }

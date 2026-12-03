@@ -152,18 +152,18 @@ func (m *DownloadManager) fetch(ctx context.Context, item OnlineItem, purpose st
 			return "", err
 		}
 		url = detail.CosURL
-		if item.Type == 1 {
+		if purpose == "full" {
+			url = fullWallpaperURL(detail, item)
+		} else if item.Type == 1 {
 			if u := detail.Resolutions["url_1080p"]; u != "" {
 				url = u
 			} else if u = item.Resolutions["url_1080p"]; u != "" {
 				url = u
 			}
-			if purpose == "preview" {
-				for _, u := range []string{detail.PreviewURL, detail.Resolutions["url_preview"], item.PreviewURL, item.Resolutions["url_preview"]} {
-					if u != "" {
-						url = u
-						break
-					}
+			for _, u := range []string{detail.PreviewURL, detail.Resolutions["url_preview"], item.PreviewURL, item.Resolutions["url_preview"]} {
+				if u != "" {
+					url = u
+					break
 				}
 			}
 		}
@@ -174,4 +174,19 @@ func (m *DownloadManager) fetch(ctx context.Context, item OnlineItem, purpose st
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	return downloadMedia(ctx, m.client.HTTP, url, m.folder(item, purpose), onlineFileName(item), item.Type == 1 && purpose != "cover", progress)
+}
+
+func fullWallpaperURL(detail, item OnlineItem) string {
+	resolutions := []string{"url_4k", "url_2k"}
+	if item.Type == 1 {
+		resolutions = append(resolutions, "url_1080p")
+	}
+	for _, quality := range resolutions {
+		for _, url := range []string{detail.Resolutions[quality], item.Resolutions[quality]} {
+			if strings.TrimSpace(url) != "" {
+				return url
+			}
+		}
+	}
+	return detail.CosURL
 }

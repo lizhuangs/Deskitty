@@ -142,8 +142,10 @@ def download_category(root, video, count, guid):
             attempted.add(content_id)
             try:
                 detail = request_json("4668", {"content_id": content_id}, guid)["detail"]
-                resolutions = detail.get("resolutions") or item.get("resolutions") or {}
-                url = (resolutions.get("url_1080p") if video else None) or detail.get("cos_url")
+                qualities = ("url_4k", "url_2k", "url_1080p") if video else ("url_4k", "url_2k")
+                variants = (detail.get("resolutions") or {}, item.get("resolutions") or {})
+                url = next((variant[quality] for quality in qualities for variant in variants
+                            if (variant.get(quality) or "").strip()), detail.get("cos_url"))
                 if not url:
                     raise ValueError("No download URL")
                 name = safe_name(item.get("title", "wallpaper"), content_id)

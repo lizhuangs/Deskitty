@@ -13,10 +13,11 @@ spec.loader.exec_module(downloader)
 
 class DownloaderTests(unittest.TestCase):
     def test_linux_system_pictures(self):
-        result = types.SimpleNamespace(stdout="/home/example/图片\n")
+        pictures = Path(tempfile.gettempdir()) / "图片"
+        result = types.SimpleNamespace(stdout=f"{pictures}\n")
         with patch.object(downloader.sys, "platform", "linux"), patch.object(
                 downloader.subprocess, "run", return_value=result):
-            self.assertEqual(downloader.pictures_directory(), Path("/home/example/图片"))
+            self.assertEqual(downloader.pictures_directory(), pictures)
 
     def test_windows_redirected_pictures(self):
         def resolve(hwnd, folder, token, flags, buffer):
@@ -58,6 +59,18 @@ class DownloaderTests(unittest.TestCase):
             self.assertEqual(len(saved), 5)
             self.assertEqual(pages, ["", "next"])
             self.assertEqual(original.read_bytes(), b"original")
+
+    def test_download_prefers_4k_for_both_categories(self):
+        item = {"id": "1", "resolutions": {"url_4k": "https://example.com/4k"}}
+        detail = {"cos_url": "https://example.com/original",
+                  "resolutions": {"url_1080p": "https://example.com/1080p"}}
+        for video in (False, True):
+            with self.subTest(video=video), tempfile.TemporaryDirectory() as directory:
+                with patch.object(downloader, "request_json", side_effect=[
+                        {"items": [item]}, {"detail": detail}]), patch.object(
+                            downloader, "download_file", return_value=Path("wallpaper")) as download:
+                    downloader.download_category(Path(directory), video, 1, "guid")
+                self.assertEqual(download.call_args.args[0], "https://example.com/4k")
 
 
 if __name__ == "__main__":

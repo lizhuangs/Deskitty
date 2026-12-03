@@ -124,7 +124,7 @@ func TestOnlineVideoUsesPreviewAndFullResolution(t *testing.T) {
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/4668":
-			_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"detail": map[string]any{"cos_url": server.URL + "/original", "preview_url": server.URL + "/preview", "resolutions": map[string]string{"url_1080p": server.URL + "/full"}}}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"detail": map[string]any{"cos_url": server.URL + "/original", "preview_url": server.URL + "/preview", "resolutions": map[string]string{"url_1080p": server.URL + "/1080p"}}}})
 		case "/preview":
 			previewHits.Add(1)
 			_, _ = w.Write(media)
@@ -139,7 +139,7 @@ func TestOnlineVideoUsesPreviewAndFullResolution(t *testing.T) {
 	c := NewOnlineClient()
 	c.BaseURL = server.URL + "/"
 	m := NewDownloadManager(c, filepath.Join(t.TempDir(), "cache"), filepath.Join(t.TempDir(), "download"))
-	item := OnlineItem{ID: "99", Type: 1}
+	item := OnlineItem{ID: "99", Type: 1, Resolutions: map[string]string{"url_4k": server.URL + "/full"}}
 	for _, purpose := range []string{"preview", "full", "full"} {
 		if _, err := m.Fetch(context.Background(), item, purpose, nil); err != nil {
 			t.Fatal(err)
@@ -147,5 +147,29 @@ func TestOnlineVideoUsesPreviewAndFullResolution(t *testing.T) {
 	}
 	if previewHits.Load() != 1 || fullHits.Load() != 1 {
 		t.Fatal("incorrect video variants")
+	}
+}
+
+func TestFullWallpaperURLFallback(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		kind    int
+		detail  map[string]string
+		listing map[string]string
+		want    string
+	}{
+		{"prefer detail at same quality", 1, map[string]string{"url_4k": "detail-4k"}, map[string]string{"url_4k": "listing-4k"}, "detail-4k"},
+		{"fall back to 2K for images", 2, map[string]string{"url_4k": " "}, map[string]string{"url_2k": "listing-2k"}, "listing-2k"},
+		{"fall back to 1080p for videos", 1, map[string]string{"url_1080p": "detail-1080p"}, nil, "detail-1080p"},
+		{"fall back to original for images", 2, nil, nil, "original"},
+		{"fall back to original for videos", 1, nil, nil, "original"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			detail := OnlineItem{CosURL: "original", Resolutions: tc.detail}
+			item := OnlineItem{Type: tc.kind, Resolutions: tc.listing}
+			if got := fullWallpaperURL(detail, item); got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
