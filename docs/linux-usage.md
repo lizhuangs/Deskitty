@@ -13,7 +13,7 @@
 在安装包所在目录运行：
 
 ```bash
-sudo apt install ./deskitty_0.2.0_amd64.deb
+sudo apt install ./deskitty_0.2.1_amd64.deb
 deskitty
 ```
 
@@ -55,8 +55,8 @@ sudo apt remove deskitty
 `go.mod` 固定 Viva 来源及提交，无需相邻的 `../viva` 目录。
 
 ```bash
-go test ./...
-bash scripts/build-deb.sh 0.2.0
+scripts/go-linux.sh test ./...
+bash scripts/build-deb.sh 0.2.1
 ```
 
 可通过 `GO_BIN=/path/to/go` 指定 Go。输出在 `dist/`，包含 `.deb`、SHA-256 和构建记录。
@@ -65,9 +65,11 @@ bash scripts/build-deb.sh 0.2.0
 
 ## 验证与排查
 
-常规 `go test ./...` 不改系统背景。原生桌面测试需显式设置环境开关并在可交互的 DDE/X11 会话运行。
-`DESKITTY_TEST_DESKTOP=1 go test -run '^TestNative' -v .` 会短暂更改并恢复背景。
+常规 `scripts/go-linux.sh test ./...` 不改系统背景。原生桌面测试需显式设置环境开关并在可交互的 DDE/X11 会话运行。
+`DESKITTY_TEST_DESKTOP=1 scripts/go-linux.sh test -run '^TestNative' -v .` 会短暂更改并恢复背景。
 追加 `DESKITTY_TEST_DESKTOP_VISUAL=1` 可截图验证视频、图标和任务栏层级，需系统 `import`（ImageMagick）命令；测试会临时切换到显示桌面并恢复原状态。
 启动失败时从终端运行 `deskitty` 查看日志；先检查 Vulkan 驱动、桌面合成以及会话 D-Bus。
 视频失败时检查文件是否可由 `ffprobe` 读取和 `ffmpeg` 解码。
 本版本面向上述 Deepin 环境，Debian 包格式不代表所有 Debian/Ubuntu 桌面均已适配。
+
+Linux 源码运行请使用 `scripts/go-linux.sh run .`。该入口在 `.build/` 中为固定的 Viva 依赖应用事件调度补丁，避免持续视频帧阻塞其他窗口输入；打包脚本自动使用相同补丁。直接 `go run .` 不包含此修复。

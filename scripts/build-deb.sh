@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 022
 cd "$(dirname "$0")/.."
-version="${1:-0.2.0}"
+version="${1:-0.2.1}"
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+~.-][a-zA-Z0-9.+~-]+)?$ ]]; then
   echo "Invalid Debian version: $version" >&2
   exit 1
@@ -15,6 +15,9 @@ if [[ "$("$go_bin" env GOHOSTOS)/$("$go_bin" env GOHOSTARCH)" != linux/amd64 ]];
   echo "Build this package on Linux amd64." >&2
   exit 1
 fi
+export GO_BIN="$go_bin"
+./scripts/go-linux.sh version
+export GOFLAGS="${GOFLAGS:-} -modfile=$PWD/.build/linux.mod"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 root="$stage/root"
@@ -53,6 +56,8 @@ EOF
   echo "Tracked changes: $(git status --porcelain --untracked-files=no | wc -l)"
   "$go_bin" version
   "$go_bin" list -m github.com/vivaui/viva
+  sed -n '/^replace github.com\/vivaui\/viva =>/p' go.mod
+  echo "Linux event fairness patch: scripts/go-linux.sh"
   cat /etc/os-release
 } > "$root/usr/share/doc/deskitty/build-info.txt"
 dpkg-deb --root-owner-group --build "$root" "dist/deskitty_${version}_amd64.deb"
