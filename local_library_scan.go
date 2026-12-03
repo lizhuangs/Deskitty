@@ -104,15 +104,24 @@ func (l *localLibrary) refresh(ctx context.Context, scope string) {
 				}
 				continue
 			}
-			entry := libraryEntry{Path: p.path, Size: info.Size(), Modified: info.ModTime().UnixNano(), Video: p.isVideo}
 			old, existed := previous[p.path]
-			if p.size != entry.Size || p.modified != entry.Modified || ((!existed || old != entry) && !readableLibraryMedia(p.path, p.isVideo)) {
-				if existed {
+			size, modified := info.Size(), info.ModTime().UnixNano()
+			if p.size == size && p.modified == modified {
+				if existed && old.Size == size && old.Modified == modified && old.Video == p.isVideo {
 					entries = append(entries, old)
+					continue
 				}
-				continue
+				if readableLibraryMedia(p.path, p.isVideo) {
+					entry, err := hashLibraryEntry(ctx, p.path, p.isVideo)
+					if err == nil && entry.Size == size && entry.Modified == modified {
+						entries = append(entries, entry)
+						continue
+					}
+				}
 			}
-			entries = append(entries, entry)
+			if existed {
+				entries = append(entries, old)
+			}
 		}
 		l.persistMu.Lock()
 		l.mu.Lock()
@@ -126,8 +135,12 @@ func (l *localLibrary) refresh(ctx context.Context, scope string) {
 		delete(l.directoryErrors, dir.Path)
 		changed := registered && !reflect.DeepEqual(l.entries[dir.Path], entries)
 		if changed && ctx.Err() == nil {
+			old := l.entries[dir.Path]
 			l.entries[dir.Path] = entries
 			l.lastError = l.saveIndex()
+			if l.lastError != nil {
+				l.entries[dir.Path] = old
+			}
 		}
 		l.mu.Unlock()
 		l.persistMu.Unlock()

@@ -12,6 +12,7 @@ import (
 
 type libraryEntry struct {
 	Path     string `json:"path"`
+	MD5      string `json:"-"`
 	Size     int64  `json:"size"`
 	Modified int64  `json:"modified"`
 	Video    bool   `json:"video"`
@@ -49,11 +50,12 @@ func openLocalLibrary(configDir string, onChange func()) (*localLibrary, error) 
 	if settingsErr != nil {
 		l.settings = appSettings{Version: 1, CardSize: 60}
 	}
-	indexErr := readLibraryJSON(filepath.Join(configDir, "library.json"), &l.entries)
-	if l.entries == nil {
-		l.entries = make(map[string][]libraryEntry)
+	entries, err := loadLibraryIndex(configDir)
+	if err != nil {
+		return nil, err
 	}
-	l.lastError = errors.Join(settingsErr, indexErr)
+	l.entries = entries
+	l.lastError = settingsErr
 	return l, nil
 }
 
@@ -99,7 +101,7 @@ func (l *localLibrary) saveIndex() error {
 		snapshot[owner] = append([]libraryEntry(nil), entries...)
 	}
 	l.mu.Unlock()
-	err := writeLibraryJSON(filepath.Join(l.configDir, "library.json"), snapshot)
+	err := writeLibraryIndex(l.configDir, snapshot)
 	l.mu.Lock()
 	return err
 }
@@ -240,15 +242,15 @@ func (l *localLibrary) RegisterFile(path string) error {
 	if err != nil {
 		return err
 	}
-	info, err := os.Stat(path)
+	l.mu.Lock()
+	ctx := l.ctx
+	l.mu.Unlock()
+	entry, err := hashLibraryEntry(ctx, path, filepath.Ext(path) == ".mp4")
 	if err != nil {
 		return err
 	}
-	if !info.Mode().IsRegular() {
-		return errors.New("media is not a regular file")
-	}
-	entry := libraryEntry{Path: path, Size: info.Size(), Modified: info.ModTime().UnixNano(), Video: filepath.Ext(path) == ".mp4"}
 	l.mu.Lock()
+	previous := append([]libraryEntry(nil), l.entries[""]...)
 	found := false
 	for i, old := range l.entries[""] {
 		if old.Path == path {
@@ -260,6 +262,9 @@ func (l *localLibrary) RegisterFile(path string) error {
 		l.entries[""] = append(l.entries[""], entry)
 	}
 	err = l.saveIndex()
+	if err != nil {
+		l.entries[""] = previous
+	}
 	l.mu.Unlock()
 	l.notify()
 	return err
@@ -276,7 +281,9 @@ func (l *localLibrary) ForgetFile(path string) error {
 	l.persistMu.Lock()
 	defer l.persistMu.Unlock()
 	l.mu.Lock()
-	for owner, entries := range l.entries {
+	previous := l.entries
+	l.entries = make(map[string][]libraryEntry, len(previous))
+	for owner, entries := range previous {
 		kept := make([]libraryEntry, 0, len(entries))
 		for _, entry := range entries {
 			if entry.Path != path {
@@ -286,6 +293,9 @@ func (l *localLibrary) ForgetFile(path string) error {
 		l.entries[owner] = kept
 	}
 	err = l.saveIndex()
+	if err != nil {
+		l.entries = previous
+	}
 	l.mu.Unlock()
 	l.notify()
 	return err

@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/md5"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -10,6 +12,15 @@ import (
 	"testing"
 	"time"
 )
+
+func libraryTestPath(t *testing.T, path string) string {
+	t.Helper()
+	path, err := canonicalLibraryPath(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
 
 func writeLibraryTestPNG(t *testing.T, path string) {
 	t.Helper()
@@ -61,6 +72,7 @@ func TestLocalLibraryMergeAndRestore(t *testing.T) {
 	if err := l.SelectDirectory(child); err != nil {
 		t.Fatal(err)
 	}
+	child = libraryTestPath(t, child)
 	l.refresh(context.Background(), child)
 	if len(l.Snapshot("")) != 2 {
 		t.Fatal("overlapping directories must deduplicate")
@@ -110,7 +122,7 @@ func TestLocalLibraryLatestWatchAndExplicitRegistration(t *testing.T) {
 	if err := l.RegisterFile(extra); err != nil {
 		t.Fatal(err)
 	}
-	if len(l.Snapshot("")) != 4 || l.Settings().LatestDirectory != latest {
+	if len(l.Snapshot("")) != 4 || l.Settings().LatestDirectory != libraryTestPath(t, latest) {
 		t.Fatal("download must join library without changing watcher")
 	}
 	if err := os.Remove(extra); err != nil {
@@ -145,7 +157,7 @@ func TestLocalLibraryRefreshDownloads(t *testing.T) {
 	}
 	l.refresh(context.Background(), "@downloads")
 	items := l.Snapshot("@downloads")
-	if len(items) != 1 || items[0].path != second {
+	if len(items) != 1 || items[0].path != libraryTestPath(t, second) {
 		t.Fatal("refresh must reconcile downloaded media")
 	}
 	restored, err := openLocalLibrary(l.ConfigDir(), nil)
@@ -177,5 +189,90 @@ func TestLocalLibraryConcurrentPreferenceUpdates(t *testing.T) {
 	}
 	if restored.Settings().CardSize != 72 {
 		t.Fatal("concurrent successful updates must persist in sequence")
+	}
+}
+
+func TestLocalLibraryMigratesJSONToSQLite(t *testing.T) {
+	config, media := t.TempDir(), t.TempDir()
+	path := filepath.Join(media, "wallpaper.png")
+	writeLibraryTestPNG(t, path)
+	legacy := filepath.Join(config, "library.json")
+	if err := writeLibraryJSON(legacy, map[string][]libraryEntry{
+		"": {{Path: path}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	library, err := openLocalLibrary(config, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(library.Snapshot("@downloads")) != 1 {
+		t.Fatal("expected migrated download")
+	}
+	if _, err := os.Stat(filepath.Join(config, "library.sqlite")); err != nil {
+		t.Fatal(err)
+	}
+	if err := library.ForgetFile(path); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := openLocalLibrary(config, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(restored.Snapshot("")) != 0 {
+		t.Fatal("legacy JSON was imported again")
+	}
+}
+
+func TestLocalLibrarySQLiteSharesMD5AcrossPaths(t *testing.T) {
+	config, directory := t.TempDir(), t.TempDir()
+	first := filepath.Join(directory, "first.png")
+	second := filepath.Join(directory, "second.png")
+	writeLibraryTestPNG(t, first)
+	writeLibraryTestPNG(t, second)
+	library, err := openLocalLibrary(config, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := library.SelectDirectory(directory); err != nil {
+		t.Fatal(err)
+	}
+	awaitLibraryCount(t, library, 2)
+	if err := library.RegisterFile(first); err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := openLibraryIndex(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var digest string
+	if err := db.QueryRow("SELECT md5 FROM media").Scan(&digest); err != nil {
+		t.Fatal(err)
+	}
+	if digest != fmt.Sprintf("%x", md5.Sum(content)) {
+		t.Fatalf("unexpected file digest: %s", digest)
+	}
+	var media, paths int
+	if err := db.QueryRow("SELECT (SELECT count(*) FROM media), (SELECT count(*) FROM media_paths)").Scan(&media, &paths); err != nil {
+		t.Fatal(err)
+	}
+	if media != 1 || paths != 3 {
+		t.Fatalf("expected 1 media row and 3 path records, got %d and %d", media, paths)
+	}
+	if err := library.ForgetFile(first); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := openLocalLibrary(config, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := restored.Snapshot("")
+	if len(items) != 1 || items[0].path != libraryTestPath(t, second) {
+		t.Fatal("second path must survive removal of the first")
 	}
 }

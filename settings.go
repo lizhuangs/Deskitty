@@ -33,8 +33,19 @@ func canonicalLibraryPath(path string) (string, error) {
 		return "", err
 	}
 	absolute = filepath.Clean(absolute)
-	if resolved, err := filepath.EvalSymlinks(absolute); err == nil {
-		absolute = resolved
+	// 文件删除后仍可通过现存的父目录恢复与索引相同的路径。
+	for candidate := absolute; ; candidate = filepath.Dir(candidate) {
+		resolved, resolveErr := filepath.EvalSymlinks(candidate)
+		if resolveErr == nil {
+			suffix, err := filepath.Rel(candidate, absolute)
+			if err == nil {
+				absolute = filepath.Join(resolved, suffix)
+			}
+			break
+		}
+		if !errors.Is(resolveErr, os.ErrNotExist) || filepath.Dir(candidate) == candidate {
+			break
+		}
 	}
 	if runtime.GOOS == "windows" {
 		absolute = strings.ToLower(absolute)
