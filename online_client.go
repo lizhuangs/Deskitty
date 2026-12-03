@@ -141,6 +141,32 @@ func (c *OnlineClient) Detail(ctx context.Context, id string) (OnlineItem, error
 	data.Detail.ID = id
 	return data.Detail, err
 }
+
+func (c *OnlineClient) downloadSize(ctx context.Context, item OnlineItem) int64 {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	url := fullWallpaperURL(item, item)
+	if url == "" {
+		detail, err := c.Detail(ctx, item.ID)
+		if err != nil {
+			return 0
+		}
+		url = fullWallpaperURL(detail, item)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
+	if err != nil {
+		return 0
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return 0
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.ContentLength <= 0 {
+		return 0
+	}
+	return resp.ContentLength
+}
 func AppendOnlineItems(existing, incoming []OnlineItem) []OnlineItem {
 	seen := make(map[string]bool, len(existing))
 	for _, i := range existing {

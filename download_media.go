@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
 	_ "golang.org/x/image/webp"
 	"image"
@@ -66,35 +65,17 @@ func validateMediaFile(path string, video bool) error {
 	var offset int64
 	var moov, mdat bool
 	for offset < size {
-		var h [16]byte
-		if _, err = io.ReadFull(f, h[:8]); err != nil {
+		box, err := readMP4Box(f, offset, size)
+		if err != nil {
 			return err
 		}
-		n := int64(binary.BigEndian.Uint32(h[:4]))
-		header := int64(8)
-		if n == 1 {
-			if _, err = io.ReadFull(f, h[8:]); err != nil {
-				return err
-			}
-			n = int64(binary.BigEndian.Uint64(h[8:]))
-			header = 16
-		}
-		if n == 0 {
-			n = size - offset
-		}
-		if n < header || n > size-offset {
-			return fmt.Errorf("invalid MP4 box")
-		}
-		switch string(h[4:8]) {
+		switch box.kind {
 		case "moov":
-			moov = n > header
+			moov = box.end > box.payload
 		case "mdat":
-			mdat = n > header
+			mdat = box.end > box.payload
 		}
-		offset += n
-		if _, err = f.Seek(offset, io.SeekStart); err != nil {
-			return err
-		}
+		offset = box.end
 	}
 	if !moov || !mdat {
 		return fmt.Errorf("incomplete MP4 media")

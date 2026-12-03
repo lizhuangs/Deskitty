@@ -63,6 +63,7 @@ type workspaceState struct {
 	thumbJobs                             chan thumbnailJob
 	thumbPending                          map[string]bool
 	thumbKeys                             map[string]string
+	mediaLabels                           map[string]string
 	thumbOrder                            []string
 	thumbCancel                           context.CancelFunc
 	downloadsState                        map[string]downloadStatus

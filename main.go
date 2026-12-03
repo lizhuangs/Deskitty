@@ -293,14 +293,17 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 		if ui.Button(c, picture.name).Ghost().FillWidth().Clicked() {
 			preview(picture.path)
 		}
-		label := fmt.Sprintf("%.2f MB", float64(picture.size)/1_000_000)
+		label := mediaSizeLabel(picture.size)
+		if resolution := g.mediaLabels[picture.path]; resolution != "" {
+			label = resolution + " · " + label
+		}
 		if picture.isVideo {
 			label = "▶ 视频 · " + label
 		}
 		if picture.path == g.active {
 			label += " · 当前壁纸"
 		}
-		ui.Text(c, label).Muted()
+		ui.Wrap(c, label).Muted()
 	})
 	if card.Clicked() {
 		preview(picture.path)

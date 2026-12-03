@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -90,6 +91,51 @@ func TestWorkspaceOnlineContextFavorite(t *testing.T) {
 	waitWorkspace(t, driver, func() bool { return g.favorites.Contains("42") && g.status != "" })
 	if g.previewIntent != 0 || g.preview != nil {
 		t.Fatal("context menu favorite unexpectedly requested a preview")
+	}
+}
+
+func TestWorkspaceShowsMediaMetadata(t *testing.T) {
+	cover := workspaceDownloadPNG(t, 60)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/cover":
+			_, _ = w.Write(cover)
+		case r.Method == http.MethodHead && r.URL.Path == "/4k":
+			w.Header().Set("Content-Length", "2137763")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	path := filepath.Join(t.TempDir(), "local.png")
+	writeLibraryTestPNG(t, path)
+	g := workspaceTestGallery(t)
+	g.pictures = []picture{{path: path, name: "local sample"}}
+	g.feeds[1].loaded = true
+	g.feeds[1].items = []OnlineItem{{
+		ID: "1", Title: "online sample", Type: 1, Width: 3840, Height: 2160,
+		CoverURL: server.URL + "/cover", Resolutions: map[string]string{"url_4k": server.URL + "/4k"},
+	}}
+	g.downloads = NewDownloadManager(NewOnlineClient(), t.TempDir(), t.TempDir())
+	g.startThumbnails()
+	driver := workspaceTestDriver(t, g)
+	hasText := func(want string) bool {
+		for _, text := range driver.Snapshot().Texts {
+			if strings.Contains(text.Value, want) {
+				return true
+			}
+		}
+		return false
+	}
+	waitWorkspace(t, driver, func() bool { return hasText("4×4") })
+	clickGalleryControl(t, driver, "动态壁纸", gfx.PointerButtonPrimary)
+	waitWorkspace(t, driver, func() bool { return g.mediaLabels["online:1"] == "2.14 MB" })
+	if err := driver.Paint(); err != nil {
+		t.Fatal(err)
+	}
+	if !hasText("3840×2160") || !hasText("2.14") {
+		t.Fatalf("missing online media metadata: %v", driver.Snapshot().Texts)
 	}
 }
 

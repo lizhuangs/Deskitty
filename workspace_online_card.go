@@ -33,6 +33,12 @@ func (g *gallery) onlineCard(c ui.C, item OnlineItem, width float32) {
 			label += " · " + status.message
 		}
 		ui.Text(c, label).Ellipsis().Muted()
+		resolution, size := resolutionLabel(item.Width, item.Height), g.mediaLabels[key]
+		if resolution != "" && size != "" {
+			ui.Wrap(c, resolution+" · "+size).Muted()
+		} else if resolution != "" || size != "" {
+			ui.Wrap(c, resolution+size).Muted()
+		}
 	})
 	if card.Clicked() {
 		g.requestOnlinePreview(item)

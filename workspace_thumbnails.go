@@ -11,6 +11,7 @@ func (g *gallery) startThumbnails() {
 	g.thumbBusy = make(map[string]int)
 	g.thumbFailed = make(map[string]bool)
 	g.thumbKeys = make(map[string]string)
+	g.mediaLabels = make(map[string]string)
 	g.thumbJobs = make(chan thumbnailJob, 128)
 	ctx, cancel := context.WithCancel(g.lifetime)
 	g.thumbCancel = cancel
@@ -27,6 +28,10 @@ func (g *gallery) startThumbnails() {
 						path, err = job.manager.Fetch(ctx, *job.item, "cover", nil)
 					}
 					var bitmap gfx.Bitmap
+					var resolution string
+					if job.item == nil {
+						resolution = localMediaResolution(path, job.video)
+					}
 					if err == nil {
 						if job.video {
 							bitmap, err = videoThumbnail(path, 640)
@@ -40,12 +45,12 @@ func (g *gallery) startThumbnails() {
 						if g.thumbKeys[job.path] != job.key {
 							return
 						}
-						delete(g.thumbPending, job.key)
+						g.mediaLabels[job.path] = resolution
 						if err != nil {
 							g.thumbFailed[job.key] = true
-							return
+						} else {
+							g.thumbnails[job.path] = bitmap
 						}
-						g.thumbnails[job.path] = bitmap
 						g.thumbOrder = append(g.thumbOrder, job.path)
 						for len(g.thumbOrder) > 96 {
 							old := g.thumbOrder[0]
@@ -53,9 +58,20 @@ func (g *gallery) startThumbnails() {
 							if old != job.path {
 								delete(g.thumbnails, old)
 								delete(g.thumbKeys, old)
+								delete(g.mediaLabels, old)
 							}
 						}
 					})
+					if job.item != nil {
+						size := job.manager.client.downloadSize(ctx, *job.item)
+						if size > 0 {
+							g.post(func() {
+								if g.thumbKeys[job.path] == job.key {
+									g.mediaLabels[job.path] = mediaSizeLabel(size)
+								}
+							})
+						}
+					}
 				}
 			}
 		}()
@@ -72,6 +88,7 @@ func (g *gallery) enqueueThumbnail(job thumbnailJob) {
 	job.manager = g.downloads
 	select {
 	case g.thumbJobs <- job:
+		delete(g.mediaLabels, job.path)
 		g.thumbBusy[job.path]++
 		g.thumbPending[job.key] = true
 		g.thumbKeys[job.path] = job.key

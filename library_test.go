@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
@@ -10,6 +11,26 @@ import (
 	"path/filepath"
 	"testing"
 )
+
+func TestMP4ResolutionReadsTrackHeader(t *testing.T) {
+	box := func(name string, payload []byte) []byte {
+		out := make([]byte, 8, 8+len(payload))
+		binary.BigEndian.PutUint32(out, uint32(8+len(payload)))
+		copy(out[4:], name)
+		return append(out, payload...)
+	}
+	track := make([]byte, 84)
+	binary.BigEndian.PutUint32(track[76:], 3840<<16)
+	binary.BigEndian.PutUint32(track[80:], 2160<<16)
+	path := filepath.Join(t.TempDir(), "wallpaper.mp4")
+	data := append(box("mdat", []byte{1}), box("moov", box("trak", box("tkhd", track)))...)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := localMediaResolution(path, true); got != "3840×2160" {
+		t.Fatalf("unexpected resolution: %q", got)
+	}
+}
 
 func TestScanMedia(t *testing.T) {
 	root := t.TempDir()

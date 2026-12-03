@@ -125,7 +125,7 @@ func TestOnlineVideoUsesPreviewAndFullResolution(t *testing.T) {
 		switch r.URL.Path {
 		case "/4668":
 			_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"detail": map[string]any{"cos_url": server.URL + "/original", "preview_url": server.URL + "/preview", "resolutions": map[string]string{"url_1080p": server.URL + "/1080p"}}}})
-		case "/preview":
+		case "/1080p":
 			previewHits.Add(1)
 			_, _ = w.Write(media)
 		case "/full":
@@ -147,6 +147,25 @@ func TestOnlineVideoUsesPreviewAndFullResolution(t *testing.T) {
 	}
 	if previewHits.Load() != 1 || fullHits.Load() != 1 {
 		t.Fatal("incorrect video variants")
+	}
+}
+
+func TestOnlineDownloadSizeUsesFullVariant(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead || r.URL.Path != "/4k" || r.URL.RawQuery != "token=keep" {
+			t.Errorf("unexpected media request: %s %s", r.Method, r.URL)
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Length", "2137763")
+	}))
+	defer server.Close()
+	client := NewOnlineClient()
+	item := OnlineItem{Type: 1, Resolutions: map[string]string{
+		"url_4k": server.URL + "/4k?token=keep", "url_1080p": server.URL + "/1080p",
+	}}
+	if size := client.downloadSize(context.Background(), item); size != 2137763 {
+		t.Fatalf("unexpected size: %d", size)
 	}
 }
 

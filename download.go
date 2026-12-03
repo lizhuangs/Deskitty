@@ -58,6 +58,9 @@ func (m *DownloadManager) folder(item OnlineItem, purpose string) string {
 	if purpose == "full" {
 		return filepath.Join(m.DownloadDir, kind)
 	}
+	if purpose == "preview" && item.Type == 1 {
+		purpose = "preview-hd"
+	}
 	return filepath.Join(m.CacheDir, purpose, kind)
 }
 func onlineFileName(item OnlineItem) string {
@@ -155,13 +158,11 @@ func (m *DownloadManager) fetch(ctx context.Context, item OnlineItem, purpose st
 		if purpose == "full" {
 			url = fullWallpaperURL(detail, item)
 		} else if item.Type == 1 {
-			if u := detail.Resolutions["url_1080p"]; u != "" {
-				url = u
-			} else if u = item.Resolutions["url_1080p"]; u != "" {
-				url = u
-			}
-			for _, u := range []string{detail.PreviewURL, detail.Resolutions["url_preview"], item.PreviewURL, item.Resolutions["url_preview"]} {
-				if u != "" {
+			for _, u := range []string{
+				detail.Resolutions["url_1080p"], item.Resolutions["url_1080p"],
+				detail.PreviewURL, detail.Resolutions["url_preview"], item.PreviewURL, item.Resolutions["url_preview"],
+			} {
+				if strings.TrimSpace(u) != "" {
 					url = u
 					break
 				}
