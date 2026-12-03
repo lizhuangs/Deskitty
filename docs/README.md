@@ -62,14 +62,16 @@ for ($page = 0; $page -lt 2; $page++) {
 
 向 `https://jprx.m.qq.com/api/v1/4668` 发送 JSON POST，请求体包含字符串形式的 `content_id`。以上两个样本的原始文件地址在 `data.detail.cos_url`。可从 `data.detail.resolutions` 选择 `url_4k`、`url_2k` 或 `url_1080p`。实测静态样本的三个档位指向同一个 PNG，动态样本返回不同版本。下载时对完整地址发送 GET，保留已有的查询参数。
 
-在上面的 PowerShell 示例之后，可以继续运行以下命令下载动态样本：
+在上面的 PowerShell 示例之后，可以继续运行以下命令下载动态样本。优先使用 `url_4k`，该字段缺失或为空时使用原始视频地址 `cos_url`。
 
 ```powershell
 $response = Invoke-RestMethod 'https://jprx.m.qq.com/api/v1/4668' `
     -Method Post -Headers $headers -ContentType 'application/json' `
     -Body '{"content_id":"904419046670592"}'
 if ($response.code -ne 0) { throw $response.msg }
-$url = $response.data.detail.cos_url
+$detail = $response.data.detail
+$url = $detail.resolutions.url_4k
+if ([string]::IsNullOrWhiteSpace($url)) { $url = $detail.cos_url }
 New-Item -ItemType Directory -Force 'E:\images\wallpaper\dynamic' | Out-Null
 curl.exe --fail --location --output 'E:\images\wallpaper\dynamic\904419046670592.mp4' $url
 ```
