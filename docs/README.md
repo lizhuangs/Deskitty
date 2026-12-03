@@ -73,3 +73,44 @@ $url = $response.data.detail.cos_url
 New-Item -ItemType Directory -Force 'E:\images\wallpaper\dynamic' | Out-Null
 curl.exe --fail --location --output 'E:\images\wallpaper\dynamic\904419046670592.mp4' $url
 ```
+
+## Linux / Windows 一键下载
+
+仓库提供独立脚本 [download_wallpapers.py](../scripts/download_wallpapers.py)，
+需要 Python 3.9 或更新版本，无需安装第三方包。
+每次运行下载 **5 张原始图片和 5 个动态视频**；视频优先使用 1080p。
+
+Linux：
+
+```bash
+python3 scripts/download_wallpapers.py
+```
+
+Windows（在仓库根目录打开终端）：
+
+```powershell
+py -3 scripts/download_wallpapers.py
+```
+
+也可以只复制该 Python 文件到其他机器运行。
+Windows 使用系统 Pictures 文件夹（支持中文名称、OneDrive 重定向）；
+Linux 优先使用 XDG 图片目录。无法识别系统目录时，使用家目录下已有的
+`Pictures` 或 `图片`，都不存在则创建 `Pictures`。
+素材分别放在该目录下的 `Wallpapers/static`、`Wallpapers/dynamic`。
+
+自定义保存根目录：
+
+```bash
+python3 scripts/download_wallpapers.py --output ~/Pictures/Wallpapers
+```
+
+```powershell
+py -3 scripts/download_wallpapers.py --output "D:\Wallpapers"
+```
+
+脚本按文件名中的素材 ID 跳过已有文件，自动翻页补足数量，不覆盖已有素材。
+图片根据文件头保存为 PNG/JPEG/WebP；视频保存为 MP4。
+下载校验文件头和服务器提供的 Content-Length，不依赖 FFmpeg。
+网络失败或可用素材不足时保留已完成文件、清理临时文件，并以非零状态退出。
+重新运行会跳过已保存的素材，并重新尝试下载本次要求的 5 张图片和 5 个视频。
+单类最多检查 100 页，以免服务端重复返回数据导致无限请求。
