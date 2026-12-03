@@ -356,7 +356,21 @@ func main() {
 			}
 		},
 	}
+	windowState, stateErr := openWindowState("")
+	if stateErr != nil {
+		log.Printf("Load window state: %v", stateErr)
+	}
+	if windowState != nil {
+		defer func() {
+			if err := windowState.Save(); err != nil {
+				log.Printf("Save window state: %v", err)
+			}
+		}()
+	}
 	if err := app.RunApplication(func(application *app.Application) error {
+		if windowState != nil {
+			windowState.Configure(&config)
+		}
 		g.application = application
 		openPreview := func(path string, open func(*app.Application, string, ...func()) (*app.Window, error)) {
 			g.previewPath = path

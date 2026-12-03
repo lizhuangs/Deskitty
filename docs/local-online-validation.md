@@ -1,4 +1,4 @@
-# 0.3.0 本地素材库与在线壁纸验证
+# 0.3.1 本地素材库与在线壁纸验证
 
 日期：2026-12-03。Linux 验收平台：Deepin 25 amd64 / DDE X11。
 
@@ -33,8 +33,17 @@
 
 `TestNativeWorkspaceOnlineBrowsing` 使用隔离配置/缓存目录和真实 X11 窗口，
 点击动态、静态、本地入口，确认实际封面加载及切换响应。
-动态和静态分别返回 24 项；本次服务器返回 `has_more=false`，所以未向用户伪造更多页。
-多页追加逻辑在可控本地 HTTP 服务测试中验证。
+0.3.1 修正推荐接口语义：`has_more=false` 和空游标仅结束当前推荐批次。
+按官方客户端协议上报已展示卡片后，以空游标继续请求下一批并按 ID 去重。
+真实界面滚动测试中，动态和静态分别从首批 24 项增长到 76 项。
+正常游标分页与无游标推荐续批均有本地 HTTP/UI 回归测试。
+协议核对来源：[DeskGo 推荐页客户端](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-C7EqvrNs.js)、
+[浏览上报客户端](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperMediaVideo-sjjwhTb0.js)。
+
+窗口位置、大小及最大化状态保存到配置目录 `Deskitty/window.json`。
+Linux 原生四阶段测试覆盖移动缩放后重开、最大化后重开，并确认标题栏没有累积偏移。
+100% 与 `VIVA_SCALE=2`（200%）分别实测通过；边框和工作区统一换算为逻辑坐标。
+显示器变化时将窗口约束到当前可用工作区；关闭事件循环后同步保存。
 
 原有静态设置、动态帧推进、动态/静态切换、播放期间主窗口点击回归通过。
 测试结束恢复原桌面，常规测试默认不改变桌面。

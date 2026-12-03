@@ -38,8 +38,18 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 	feed.retryRefresh = refresh
 	feed.loading = true
 	feed.err = ""
+	var viewed []string
+	for id := range feed.viewed {
+		if !feed.reported[id] {
+			viewed = append(viewed, id)
+		}
+	}
 	go func() {
-		page, err := g.client.List(ctx, tab, cursor)
+		err := g.client.ReportExposures(ctx, viewed)
+		var page OnlinePage
+		if err == nil {
+			page, err = g.client.List(ctx, tab, cursor)
+		}
 		g.post(func() {
 			if generation != feed.generation {
 				return
@@ -51,8 +61,16 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 				}
 				return
 			}
+			if feed.reported == nil {
+				feed.reported = make(map[string]bool)
+			}
+			for _, id := range viewed {
+				feed.reported[id] = true
+			}
 			if refresh {
 				feed.items = nil
+				feed.viewed = nil
+				feed.reported = nil
 				feed.emptyPages = 0
 				feed.lists[0].ScrollTo(0, ui.ListStart)
 				if g.scrollOffsets != nil {
@@ -77,8 +95,12 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 				feed.emptyPages = 0
 			}
 			feed.loaded = true
-			feed.cursor = page.NextCursor
-			feed.hasMore = page.HasMore && page.NextCursor != "" && page.NextCursor != cursor && feed.emptyPages < 3
+			feed.cursor = ""
+			if page.HasMore && page.NextCursor != cursor {
+				feed.cursor = page.NextCursor
+			}
+			// 推荐流的空游标仅表示当前批次结束，仍可请求下一批推荐。
+			feed.hasMore = len(page.Items) > 0 && feed.emptyPages < 3
 		})
 	}()
 }
@@ -121,7 +143,15 @@ func (g *gallery) onlineCards(c ui.C) {
 	state := &feed.lists[listIndex]
 	rows := 0
 	if len(items) > 0 {
-		rows = g.grid(c, state, len(items), func(c ui.C, i int, w float32) { g.onlineCard(c, items[i], w) })
+		rows = g.grid(c, state, len(items), func(c ui.C, i int, w float32) {
+			if !feed.favoritesOnly {
+				if feed.viewed == nil {
+					feed.viewed = make(map[string]bool)
+				}
+				feed.viewed[items[i].ID] = true
+			}
+			g.onlineCard(c, items[i], w)
+		})
 	} else {
 		text := "暂无素材"
 		if feed.loading {

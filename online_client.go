@@ -115,6 +115,9 @@ func (c *OnlineClient) request(ctx context.Context, endpoint string, payload any
 	if envelope.Code != 0 {
 		return fmt.Errorf("API %d: %s", envelope.Code, envelope.Msg)
 	}
+	if out == nil {
+		return nil
+	}
 	return json.Unmarshal(envelope.Data, out)
 }
 

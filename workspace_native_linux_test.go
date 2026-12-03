@@ -44,7 +44,7 @@ func TestNativeWorkspaceOnlineBrowsing(t *testing.T) {
 			g.closeWorkspace()
 			application.Quit()
 		}
-		deadline := time.Now().Add(35 * time.Second)
+		deadline := time.Now().Add(65 * time.Second)
 		phase := 0
 		var check func()
 		check = func() {
@@ -67,6 +67,11 @@ func TestNativeWorkspaceOnlineBrowsing(t *testing.T) {
 					return
 				}
 				if len(feed.items) > 0 && len(canvas.Images()) > 0 {
+					if len(feed.items) < 72 {
+						feed.lists[0].ScrollToEnd()
+						g.wake.Invalidate()
+						break
+					}
 					t.Logf("dynamic items=%d, visible images=%d", len(feed.items), len(canvas.Images()))
 					if err := nativeTestClick(x, window, &canvas, "静态壁纸"); err != nil {
 						finish(err)
@@ -81,6 +86,11 @@ func TestNativeWorkspaceOnlineBrowsing(t *testing.T) {
 					return
 				}
 				if len(feed.items) > 0 && len(canvas.Images()) > 0 {
+					if len(feed.items) < 72 {
+						feed.lists[0].ScrollToEnd()
+						g.wake.Invalidate()
+						break
+					}
 					t.Logf("static items=%d, visible images=%d", len(feed.items), len(canvas.Images()))
 					if err := nativeTestClick(x, window, &canvas, "本地目录"); err != nil {
 						finish(err)

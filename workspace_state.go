@@ -10,6 +10,7 @@ import (
 )
 
 type onlineFeed struct {
+	viewed, reported                        map[string]bool
 	retryRefresh                            bool
 	items                                   []OnlineItem
 	cursor                                  string
