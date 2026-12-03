@@ -103,7 +103,7 @@ func (g *gallery) localToolbar(c ui.C) {
 		}
 		ui.Row(c).Gap(2).Children(func() {
 			for i, label := range []string{"全部", "图片", "视频"} {
-				button := ui.Button(c, label).Width(42)
+				button := ui.Button(c, label).MinWidth(42).PadX(6)
 				if i != g.filter {
 					button.Ghost()
 				}

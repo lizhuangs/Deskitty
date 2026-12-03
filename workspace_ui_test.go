@@ -273,6 +273,15 @@ func TestWorkspaceLocalToolbarKeepsDirectoryActionsInPopover(t *testing.T) {
 		if len(toolbar) != 0 {
 			t.Fatalf("missing toolbar controls: %v", toolbar)
 		}
+		snapshot := driver.Snapshot()
+		for i, text := range snapshot.Texts {
+			switch text.Value {
+			case "全部", "图片", "视频", "刷新", "显示 ▾":
+				if text.HasClip && snapshot.TextWidths[i] > text.ClipOf.Width {
+					t.Fatalf("toolbar label %q needs %.1f px, only %.1f px are available", text.Value, snapshot.TextWidths[i], text.ClipOf.Width)
+				}
+			}
+		}
 	}
 	if err := driver.QueueOpenDirectory("", app.ErrCanceled); err != nil {
 		t.Fatal(err)
