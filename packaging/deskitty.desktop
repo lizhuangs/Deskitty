@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Deskitty
+GenericName=Wallpaper Manager
+GenericName[zh_CN]=壁纸管理器
+Comment=Browse local images and videos as desktop wallpapers
+Comment[zh_CN]=浏览本地图片和视频，设置桌面壁纸
+Exec=deskitty
+Icon=deskitty
+Terminal=false
+Categories=Graphics;
+StartupWMClass=deskitty
+StartupNotify=false

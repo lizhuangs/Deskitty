@@ -49,7 +49,7 @@ func openImagePreview(application *app.Application, path string) (*app.Window, e
 }
 
 func openVideoPreview(application *app.Application, path string) (*app.Window, error) {
-	player, err := video.Open(path)
+	player, cleanup, err := openVideoPlayer(path)
 	if err != nil {
 		return nil, err
 	}
@@ -96,10 +96,10 @@ func openVideoPreview(application *app.Application, path string) (*app.Window, e
 	}
 	window, err = ui.OpenWindow(application, app.Config{
 		Title: filepath.Base(path) + " — 视频预览", Width: 1180, Height: 780,
-		MinWidth: 360, MinHeight: 280, OnClosed: func() { player.Close() },
+		MinWidth: 360, MinHeight: 280, OnClosed: cleanup,
 	}, ui.PageConfig{View: view})
 	if err != nil {
-		player.Close()
+		cleanup()
 		return nil, err
 	}
 	player.Play()

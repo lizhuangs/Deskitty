@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log"
 	"os"
@@ -13,8 +14,6 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
-
-const sampleDirectory = `E:\images\wallpaper`
 
 type gallery struct {
 	application  *app.Application
@@ -134,7 +133,7 @@ func (g *gallery) setWallpaper(path string) {
 			g.applying = false
 			if err != nil {
 				log.Printf("Set static wallpaper: %v", err)
-				g.status = "设置壁纸失败，请确认图片可读取且 Windows 允许更改桌面背景。"
+				g.status = "设置壁纸失败：" + err.Error()
 				return
 			}
 			g.active = path
@@ -159,7 +158,7 @@ func (g *gallery) setDynamicWallpaper(path string) {
 			g.applying = false
 			if err != nil {
 				log.Printf("Set dynamic wallpaper: %v", err)
-				g.status = "无法设置动态壁纸，请检查视频编码和 Windows 桌面状态。"
+				g.status = "无法设置动态壁纸：" + err.Error()
 				return
 			}
 			g.status = "已设置动态壁纸：" + filepath.Base(path)
@@ -203,6 +202,11 @@ func (g *gallery) watchDesktopVideo(session *desktopVideo, path string) {
 			g.watchDesktopVideo(session, path)
 			return
 		}
+		if session.backgroundOverridden() {
+			g.stopDynamicWallpaper()
+			g.status = "系统背景已更改，已停止动态壁纸。"
+			return
+		}
 		session.close()
 		g.dynamic = nil
 		g.applying = true
@@ -226,7 +230,7 @@ func (g *gallery) retryDesktopVideo(path string, attempts int) {
 				return
 			default:
 				g.active = ""
-				g.status = "动态壁纸恢复失败，已显示 Windows 静态背景。"
+				g.status = "动态壁纸恢复失败，已显示系统静态背景。"
 			}
 			g.applying = false
 		})
@@ -254,6 +258,9 @@ func (g *gallery) page(c ui.C) {
 				if button.Clicked() {
 					g.filter = i
 				}
+			}
+			if g.dynamic != nil && ui.Button(c, "停止动态壁纸").Disabled(g.applying).Clicked() {
+				g.stopDynamicWallpaper()
 			}
 		})
 		ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
@@ -357,9 +364,22 @@ func showImage(c ui.C, bitmap gfx.Bitmap, maxWidth, maxHeight float32) {
 }
 
 func main() {
+	showVersion := flag.Bool("version", false, "Print application version")
+	directory := flag.String("directory", "", "Open a media directory")
+	flag.Parse()
+	if *showVersion {
+		fmt.Println("Deskitty " + version)
+		return
+	}
+	cleanup, err := initializePlatform()
+	if err != nil {
+		log.Print(err)
+		return
+	}
+	defer cleanup()
 	g := &gallery{cardSize: ui.SliderState{Value: 60}, apply: applyStaticWallpaper}
 	config := app.Config{
-		Title: "Deskitty — 本地壁纸", Width: 920, Height: 640,
+		Title: "Deskitty — 本地壁纸", Class: "deskitty", Width: 920, Height: 640,
 		MinWidth: 460, MinHeight: 420, Invalidator: &g.wake,
 		OnClosed: func() {
 			g.stopped = true
@@ -396,8 +416,11 @@ func main() {
 		g.previewImage = func(path string) { openPreview(path, openImagePreview) }
 		g.previewVideo = func(path string) { openPreview(path, openVideoPreview) }
 		_, err := ui.OpenWindow(application, config, ui.PageConfig{View: g.page})
+		if err == nil && *directory != "" {
+			g.scan(*directory)
+		}
 		return err
 	}); err != nil {
-		log.Fatal(err)
+		log.Print(err)
 	}
 }

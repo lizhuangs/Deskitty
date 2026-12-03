@@ -8,8 +8,8 @@ require (
 )
 
 require (
-	github.com/ebitengine/purego v0.11.1 // indirect
+	github.com/ebitengine/purego v0.11.1
 	golang.org/x/image v0.48.0
 )
 
-replace github.com/vivaui/viva => ../viva
+replace github.com/vivaui/viva => github.com/lizhuangs/viva v0.0.0-20261129162613-1ae779f95d3d
