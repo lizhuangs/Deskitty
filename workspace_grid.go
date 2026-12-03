@@ -1,0 +1,57 @@
+package main
+
+import (
+	"fmt"
+	"github.com/vivaui/viva/ui"
+)
+
+func (g *gallery) cardIndex(key string) int {
+	if g.cardIDs == nil {
+		g.cardIDs = make(map[string]int)
+	}
+	if id, ok := g.cardIDs[key]; ok {
+		return id
+	}
+	id := len(g.cardIDs) + 1
+	g.cardIDs[key] = id
+	return id
+}
+
+func (g *gallery) grid(c ui.C, state *ui.ListState, count int, render func(ui.C, int, float32)) int {
+	width := min(140+(g.cardSize.Value-30)*420/70, max(1, c.Bounds().Width-56))
+	columns := max(1, int((c.Bounds().Width-40)/(width+10)))
+	rows := (count + columns - 1) / columns
+	ui.List(c, state, rows, func(row ui.ListRow) {
+		row.Element.Gap(10).PadBottom(10).Children(func() {
+			for i := row.Index * columns; i < min(count, (row.Index+1)*columns); i++ {
+				render(row.C, i, width)
+			}
+		})
+	}).Grow(1).FillWidth()
+	return rows
+}
+
+func (g *gallery) localCards(c ui.C) {
+	visible := make([]picture, 0, len(g.pictures))
+	for i := range g.pictures {
+		index := i
+		if g.ascending {
+			index = len(g.pictures) - 1 - i
+		}
+		if p := g.pictures[index]; g.matches(p) {
+			visible = append(visible, p)
+		}
+	}
+	if len(visible) == 0 {
+		ui.Text(c, "没有匹配的素材。").Muted()
+		return
+	}
+	g.grid(c, &g.localList, len(visible), func(c ui.C, index int, width float32) {
+		p := visible[index]
+		g.card(c, g.cardIndex(p.path), p, width)
+		if g.thumbJobs != nil {
+			key := fmt.Sprintf("%s:%d:%d", p.path, p.size, p.modified)
+			g.scheduleThumbnail(thumbnailJob{key: key, path: p.path, video: p.isVideo})
+		}
+	})
+}

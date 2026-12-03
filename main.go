@@ -16,6 +16,7 @@ import (
 )
 
 type gallery struct {
+	workspaceState
 	application  *app.Application
 	wake         app.Invalidator
 	cancel       context.CancelFunc
@@ -68,7 +69,11 @@ func (g *gallery) chooseDirectory() {
 		g.status = "无法打开目录选择器。"
 		return
 	}
-	g.scan(path)
+	if g.library != nil {
+		g.selectLocalDirectory(path)
+	} else {
+		g.scan(path)
+	}
 }
 
 func (g *gallery) scan(path string) {
@@ -241,55 +246,7 @@ func (g *gallery) matches(picture picture) bool {
 	return g.filter == 0 || (g.filter == 2) == picture.isVideo
 }
 
-func (g *gallery) page(c ui.C) {
-	ui.Column(c).Fill().Pad(20).Gap(12).Children(func() {
-		ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-			if ui.Button(c, "选择目录…").Clicked() {
-				g.requestDirectory()
-			}
-			ui.Text(c, g.directory).Grow(1).Ellipsis().Muted()
-		})
-		ui.Row(c).Gap(8).Children(func() {
-			for i, label := range []string{"全部", "图片", "视频"} {
-				button := ui.Button(c, label)
-				if i != g.filter {
-					button.Outline()
-				}
-				if button.Clicked() {
-					g.filter = i
-				}
-			}
-			if g.dynamic != nil && ui.Button(c, "停止动态壁纸").Disabled(g.applying).Clicked() {
-				g.stopDynamicWallpaper()
-			}
-		})
-		ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-			sortLabel := "大小：从大到小"
-			if g.ascending {
-				sortLabel = "大小：从小到大"
-			}
-			if ui.Button(c, sortLabel).Outline().Clicked() {
-				g.ascending = !g.ascending
-			}
-			ui.Text(c, fmt.Sprintf("%d 个素材", len(g.pictures))).Grow(1).Muted()
-			ui.Text(c, "卡片大小")
-			ui.Slider(c, &g.cardSize).Range(30, 100).Step(10).Width(130).Label("卡片大小")
-		})
-		if g.status != "" {
-			ui.Wrap(c, g.status)
-		}
-		switch {
-		case g.scanning:
-			ui.Text(c, "正在扫描目录…").Muted()
-		case g.directory == "":
-			ui.Text(c, "选择包含图片或视频的目录。").Muted()
-		case len(g.pictures) == 0:
-			ui.Text(c, "未找到 JPEG、PNG、WebP 或 MP4 文件。").Muted()
-		default:
-			g.cards(c)
-		}
-	})
-}
+func (g *gallery) page(c ui.C) { g.workspacePage(c) }
 
 func (g *gallery) cards(c ui.C) {
 	width := min(140+(g.cardSize.Value-30)*420/70, max(1, c.Bounds().Width-56))
@@ -316,13 +273,11 @@ func (g *gallery) cards(c ui.C) {
 func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 	preview := g.previewImage
 	kind, action := "图片", "设为静态壁纸"
-	set := g.setWallpaper
 	if picture.isVideo {
 		preview = g.previewVideo
 		kind, action = "视频", "设为动态壁纸"
-		set = g.setDynamicWallpaper
 	}
-	card := ui.Column(c).FillWidth().Gap(6).Pad(8).Radius(8).Background(c.Theme().Card)
+	card := ui.Column(c.Key(picture.path)).Width(width).Gap(6).Pad(8).Radius(8).Background(c.Theme().Card)
 	card.Hit(gfx.Item(index+1), "预览 "+picture.name)
 	card.Children(func() {
 		bitmap := g.thumbnails[picture.path]
@@ -352,7 +307,14 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 	}
 	ui.ContextMenu(c, card, func(menu *ui.MenuItems) {
 		if menu.Item(action).Clicked() {
-			set(picture.path)
+			g.intent++
+			g.requestSet(picture.path, picture.isVideo, g.intent)
+		}
+		if menu.Item("删除…").Clicked() && !g.deleting {
+			g.deleteTarget = picture
+			g.permanentDelete = false
+			g.deleteError = ""
+			g.deleteOpen = true
 		}
 	})
 }
@@ -379,10 +341,11 @@ func main() {
 	defer cleanup()
 	g := &gallery{cardSize: ui.SliderState{Value: 60}, apply: applyStaticWallpaper}
 	config := app.Config{
-		Title: "Deskitty — 本地壁纸", Class: "deskitty", Width: 920, Height: 640,
+		Title: "Deskitty — 壁纸", Class: "deskitty", Width: 920, Height: 640,
 		MinWidth: 460, MinHeight: 420, Invalidator: &g.wake,
 		OnClosed: func() {
 			g.stopped = true
+			g.closeWorkspace()
 			g.dynamic.close()
 			g.pending.close()
 			if g.cancel != nil {
@@ -395,7 +358,12 @@ func main() {
 	}
 	if err := app.RunApplication(func(application *app.Application) error {
 		g.application = application
-		openPreview := func(path string, open func(*app.Application, string) (*app.Window, error)) {
+		openPreview := func(path string, open func(*app.Application, string, ...func()) (*app.Window, error)) {
+			g.previewPath = path
+			g.previewIntent++
+			if g.previewCancel != nil {
+				g.previewCancel()
+			}
 			application.Post(func() {
 				if g.stopped {
 					return
@@ -416,8 +384,12 @@ func main() {
 		g.previewImage = func(path string) { openPreview(path, openImagePreview) }
 		g.previewVideo = func(path string) { openPreview(path, openVideoPreview) }
 		_, err := ui.OpenWindow(application, config, ui.PageConfig{View: g.page})
-		if err == nil && *directory != "" {
-			g.scan(*directory)
+		if err == nil {
+			g.initializeWorkspace()
+			g.wake.Invalidate()
+			if *directory != "" {
+				g.selectLocalDirectory(*directory)
+			}
 		}
 		return err
 	}); err != nil {
