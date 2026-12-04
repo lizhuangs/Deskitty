@@ -1,3 +1,7 @@
+# GitHub 自动发布
+
+跨平台打包、版本标签和首发验证记录见 [GitHub 自动构建和发布](docs/github-release.md)。
+
 # Windows EXE 打包
 
 需要安装向导、可选快捷方式和卸载入口时，按 [Windows 安装包打包说明](docs/windows-packaging.md) 生成 Deskitty-Setup-x64.exe。
