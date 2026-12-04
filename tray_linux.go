@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -75,5 +74,3 @@ func minimizeMainWindow(title string) bool {
 	}
 	return false
 }
-
-const minimizeRetryDelay = 50 * time.Millisecond

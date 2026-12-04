@@ -3,11 +3,14 @@ package main
 import (
 	"errors"
 	"log"
+	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
+
+const minimizeRetryDelay = 50 * time.Millisecond
 
 type desktopTray struct {
 	gallery        *gallery

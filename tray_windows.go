@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"syscall"
-	"time"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -45,5 +44,3 @@ func minimizeMainWindow(title string) bool {
 	}
 	return false
 }
-
-const minimizeRetryDelay = 50 * time.Millisecond
