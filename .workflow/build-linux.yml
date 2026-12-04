@@ -1,0 +1,27 @@
+version: '1.0'
+name: deskitty-linux
+displayName: Deskitty Linux 构建
+triggers:
+  push:
+    branches:
+      include:
+        - main
+stages:
+  - name: build
+    displayName: 构建 Deepin x64 安装包
+    strategy: naturally
+    trigger: auto
+    executor: []
+    steps:
+      - step: build@golang
+        name: build_linux
+        displayName: 构建并测试 Debian 包
+        golangVersion: '1.24'
+        commands:
+          - export GOPROXY=https://proxy.golang.org,direct
+          - export GOTOOLCHAIN=go1.26.0
+          - bash scripts/build-deb.sh
+        artifacts:
+          - name: DESKITTY_LINUX
+            path:
+              - dist/*.deb

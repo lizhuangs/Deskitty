@@ -15,6 +15,8 @@
 
 ## 构建 EXE 安装包
 
+在仓库根目录运行 `pwsh -File scripts/build-windows.ps1 -Version 1.0.2`，即可使用仓库中的 `packaging/deskitty.iss` 构建。安装包生成在 `dist/Deskitty-Setup-x64.exe`。以下保留手动步骤，便于检查编译器下载和安装配置。
+
 在仓库根目录用 PowerShell 构建 Windows x64 应用，并把工具下载到同一个临时打包目录。
 
 ~~~powershell

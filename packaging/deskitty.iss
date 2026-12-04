@@ -1,0 +1,27 @@
+[Setup]
+AppId={{71499819-2E5F-431B-A35B-A242CCE2111B}
+AppName=Deskitty
+AppVersion={#ReleaseVersion}
+DefaultDirName={autopf}\Deskitty
+DisableDirPage=no
+DisableProgramGroupPage=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+PrivilegesRequired=admin
+UninstallDisplayIcon={app}\Deskitty.exe
+OutputBaseFilename=Deskitty-Setup-x64
+WizardStyle=modern
+
+[Languages]
+Name: "zhcn"; MessagesFile: "ChineseSimplified.isl"
+
+[Tasks]
+Name: "startmenu"; Description: "创建开始菜单快捷方式"
+Name: "desktopicon"; Description: "创建桌面快捷方式"; Flags: unchecked
+
+[Files]
+Source: "Deskitty.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\Deskitty\Deskitty"; Filename: "{app}\Deskitty.exe"; WorkingDir: "{app}"; Tasks: startmenu
+Name: "{autodesktop}\Deskitty"; Filename: "{app}\Deskitty.exe"; WorkingDir: "{app}"; Tasks: desktopicon
