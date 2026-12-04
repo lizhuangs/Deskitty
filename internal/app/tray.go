@@ -93,6 +93,21 @@ func (t *desktopTray) openSettings() {
 		t.settings.Show()
 		return
 	}
+	config := app.Config{
+		Title: "Deskitty — 设置", Class: "deskitty", Width: 540, Height: 580,
+		MinWidth: 440, MinHeight: 360, Invalidator: &t.settingsWake,
+		OnClosed: func() { t.settings = nil },
+	}
+	configureWindowAppearance(&config, &t.palette)
+	window, err := ui.OpenWindow(t.gallery.application, config, t.settingsPage(config.Title))
+	if err != nil {
+		log.Printf("Open settings: %v", err)
+		return
+	}
+	t.settings = window
+}
+
+func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 	draft := t.schedule.preferences
 	enabled := draft.Interval != ""
 	if !enabled {
@@ -103,51 +118,64 @@ func (t *desktopTray) openSettings() {
 		intervals = append(intervals, option.id)
 	}
 	message := ""
-	config := app.Config{
-		Title: "Deskitty — 设置", Class: "deskitty", Width: 470, Height: 500,
-		MinWidth: 420, MinHeight: 480, Invalidator: &t.settingsWake,
-		OnClosed: func() { t.settings = nil },
-	}
-	configureWindowAppearance(&config, &t.palette)
-	window, err := ui.OpenWindow(t.gallery.application, config, ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
+	return ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
 		ui.Column(c).Fill().Children(func() {
-			windowTitlebar(c, config.Title, nil)
-			ui.Column(c).Fill().Pad(20).Gap(12).Children(func() {
-				ui.Checkbox(c, &enabled, "自动切换壁纸")
-				ui.Select(c, &draft.Interval, intervals, func(id string) string {
-					for _, option := range scheduleIntervals {
-						if option.id == id {
-							return option.label
-						}
-					}
-					return "关闭"
-				}).Label("切换频率").Disabled(!enabled)
-				ui.Text(c, "壁纸来源")
-				ui.Row(c).FocusGroup(ui.FocusBoth).Gap(12).Disabled(!enabled).Children(func() {
-					ui.Radio(c, &draft.Source, sourceOnline, "在线")
-					ui.Radio(c, &draft.Source, sourceLocal, "本地目录")
-					ui.Radio(c, &draft.Source, sourceAll, "全部")
+			windowTitlebar(c, title, nil)
+			ui.Scroll(c).Grow(1).FillWidth().Children(func() {
+				ui.Column(c).FillWidth().Pad(16).Gap(12).Children(func() {
+					ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
+						ui.Checkbox(c, &enabled, "自动切换壁纸")
+						ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
+							ui.Text(c, "切换频率").Width(96)
+							ui.Select(c, &draft.Interval, intervals, func(id string) string {
+								for _, option := range scheduleIntervals {
+									if option.id == id {
+										return option.label
+									}
+								}
+								return "关闭"
+							}).Grow(1).Label("切换频率").Disabled(!enabled)
+						})
+						ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
+							ui.Text(c, "壁纸来源").Width(96)
+							ui.Row(c).FocusGroup(ui.FocusBoth).Gap(8).Disabled(!enabled).Children(func() {
+								ui.Radio(c, &draft.Source, sourceOnline, "在线")
+								ui.Radio(c, &draft.Source, sourceLocal, "本地目录")
+								ui.Radio(c, &draft.Source, sourceAll, "全部")
+							})
+						})
+						ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
+							ui.Text(c, "壁纸类型").Width(96)
+							ui.Checkbox(c, &draft.Dynamic, "动态壁纸").Disabled(!enabled)
+							ui.Checkbox(c, &draft.Static, "静态壁纸").Disabled(!enabled)
+						})
+						ui.Checkbox(c, &draft.Favorites, "包含在线收藏").Disabled(!enabled || !draft.includesOnline())
+					})
+					ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
+						ui.Text(c, "启动")
+						ui.Checkbox(c, &draft.Autostart, "登录后自动启动")
+						ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
+							ui.Text(c, "启动显示方式").Width(96)
+							ui.Select(c, &draft.Launch, []string{"", "minimized", "tray"}, func(id string) string {
+								switch id {
+								case "minimized":
+									return "最小化"
+								case "tray":
+									return "仅托盘"
+								default:
+									return "正常显示"
+								}
+							}).Grow(1).Label("启动显示方式")
+						})
+					})
 				})
-				ui.Text(c, "壁纸类型")
-				ui.Row(c).Gap(12).Children(func() {
-					ui.Checkbox(c, &draft.Dynamic, "动态壁纸").Disabled(!enabled)
-					ui.Checkbox(c, &draft.Static, "静态壁纸").Disabled(!enabled)
-				})
-				ui.Checkbox(c, &draft.Favorites, "包含在线收藏").Disabled(!enabled || !draft.includesOnline())
-				ui.Text(c, "启动")
-				ui.Checkbox(c, &draft.Autostart, "登录后自动启动")
-				ui.Select(c, &draft.Launch, []string{"", "minimized", "tray"}, func(id string) string {
-					switch id {
-					case "minimized":
-						return "最小化"
-					case "tray":
-						return "仅托盘"
-					default:
-						return "正常显示"
-					}
-				}).Label("启动显示方式")
+			})
+			ui.Row(c).FillWidth().Shrink(0).Items(ui.Center).Gap(12).
+				PadSides(12, 16, 12, 16).Background(c.Theme().Muted).Children(func() {
 				if message != "" {
-					ui.Wrap(c, message)
+					ui.Wrap(c, message).Grow(1)
+				} else {
+					ui.Spacer(c).Grow(1)
 				}
 				if ui.Button(c, "保存").Clicked() {
 					next := draft
@@ -165,12 +193,7 @@ func (t *desktopTray) openSettings() {
 				}
 			})
 		})
-	}})
-	if err != nil {
-		log.Printf("Open settings: %v", err)
-		return
-	}
-	t.settings = window
+	}}
 }
 
 func (t *desktopTray) save(prefs wallpaperPreferences) error {
