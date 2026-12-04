@@ -94,6 +94,10 @@ func loadBitmap(path string, limit int) (gfx.Bitmap, error) {
 	if err != nil {
 		return gfx.Bitmap{}, err
 	}
+	return bitmapFromImage(source, limit), nil
+}
+
+func bitmapFromImage(source image.Image, limit int) gfx.Bitmap {
 	bounds := source.Bounds()
 	width, height := bounds.Dx(), bounds.Dy()
 	largest := max(width, height)
@@ -107,5 +111,5 @@ func loadBitmap(path string, limit int) (gfx.Bitmap, error) {
 	for i := 0; i < len(output.Pix); i += 4 {
 		output.Pix[i], output.Pix[i+2] = output.Pix[i+2], output.Pix[i]
 	}
-	return gfx.Bitmap{Pix: output.Pix, Width: width, Height: height, Stride: output.Stride, ID: bitmapID.Add(1)}, nil
+	return gfx.Bitmap{Pix: output.Pix, Width: width, Height: height, Stride: output.Stride, ID: bitmapID.Add(1)}
 }

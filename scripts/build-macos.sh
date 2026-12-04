@@ -37,4 +37,5 @@ EOF
 plutil -lint "$bundle/Contents/Info.plist"
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"
+[[ "$("$bundle/Contents/MacOS/Deskitty" -version)" == "Deskitty $version" ]]
 ditto -c -k --keepParent "$bundle" "dist/Deskitty-macos-$arch.zip"
