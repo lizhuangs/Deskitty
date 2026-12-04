@@ -400,6 +400,8 @@ func main() {
 	if stateErr != nil {
 		log.Printf("Load window state: %v", stateErr)
 	}
+	tray.theme = initialWindowTheme(windowState)
+	tray.palette = tray.theme.palette()
 	if windowState != nil {
 		defer func() {
 			if err := windowState.Save(); err != nil {
@@ -457,7 +459,7 @@ func main() {
 		}
 		mainWake := &app.Invalidator{}
 		tray.showMain = func() error {
-			page := g.windowPage(&config, windowState)
+			page := tray.windowPage(&config, windowState)
 			window, err := ui.OpenWindow(application, config, page)
 			if err == nil {
 				tray.main = window

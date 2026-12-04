@@ -9,12 +9,36 @@ import (
 )
 
 type wallpaperPreferences struct {
-	Interval  string `json:"interval"`
-	Dynamic   bool   `json:"dynamic"`
-	Static    bool   `json:"static"`
-	Favorites bool   `json:"favorites"`
-	Autostart bool   `json:"autostart"`
-	Launch    string `json:"launch"`
+	Interval  string          `json:"interval"`
+	Source    wallpaperSource `json:"source,omitempty"`
+	Dynamic   bool            `json:"dynamic"`
+	Static    bool            `json:"static"`
+	Favorites bool            `json:"favorites"`
+	Autostart bool            `json:"autostart"`
+	Launch    string          `json:"launch"`
+}
+
+type wallpaperSource string
+
+const (
+	sourceOnline wallpaperSource = ""
+	sourceLocal  wallpaperSource = "local"
+	sourceAll    wallpaperSource = "all"
+)
+
+func (p wallpaperPreferences) includesOnline() bool { return p.Source != sourceLocal }
+
+func (p wallpaperPreferences) localCandidates(pictures []picture) []scheduledWallpaper {
+	var items []scheduledWallpaper
+	if p.Source == sourceOnline {
+		return items
+	}
+	for _, picture := range pictures {
+		if (picture.isVideo && p.Dynamic) || (!picture.isVideo && p.Static) {
+			items = append(items, scheduledWallpaper{key: "local:" + picture.path, path: picture.path, dynamic: picture.isVideo})
+		}
+	}
+	return items
 }
 
 var scheduleIntervals = []struct {
@@ -42,22 +66,33 @@ func (p wallpaperPreferences) validate() error {
 	if p.Interval != "" && p.Interval != "startup" && p.delay() == 0 {
 		return errors.New("未知的切换频率")
 	}
-	if p.Interval != "" && !p.Dynamic && !p.Static && !p.Favorites {
-		return errors.New("请至少选择一个壁纸来源")
+	switch p.Source {
+	case sourceOnline, sourceLocal, sourceAll:
+	default:
+		return errors.New("未知的壁纸来源")
+	}
+	if p.Interval != "" && !p.Dynamic && !p.Static && !(p.includesOnline() && p.Favorites) {
+		return errors.New("请至少选择一种壁纸类型")
 	}
 	return nil
 }
 
-func scheduledCandidate(items []OnlineItem, previous string) OnlineItem {
+type scheduledWallpaper struct {
+	key, path string
+	dynamic   bool
+	online    OnlineItem
+}
+
+func scheduledCandidate(items []scheduledWallpaper, previous string) scheduledWallpaper {
 	seen := make(map[string]bool)
-	var choices []OnlineItem
-	var fallback OnlineItem
+	var choices []scheduledWallpaper
+	var fallback scheduledWallpaper
 	for _, item := range items {
-		if item.ID == "" || seen[item.ID] {
+		if item.key == "" || seen[item.key] {
 			continue
 		}
-		seen[item.ID] = true
-		if item.ID == previous {
+		seen[item.key] = true
+		if item.key == previous {
 			fallback = item
 		} else {
 			choices = append(choices, item)
@@ -116,7 +151,7 @@ func (s *wallpaperSchedule) arm(g *gallery) {
 }
 
 func (s *wallpaperSchedule) rotate(g *gallery) {
-	if s.busy || g.applying || g.client == nil || g.downloads == nil {
+	if s.busy || g.applying {
 		return
 	}
 	ctx, cancel := context.WithCancel(g.lifetime)
@@ -124,31 +159,50 @@ func (s *wallpaperSchedule) rotate(g *gallery) {
 	prefs, generation, intent := s.preferences, s.generation, g.intent
 	previous, client, downloads, library := s.last, g.client, g.downloads, g.library
 	var items []OnlineItem
-	if prefs.Favorites && g.favorites != nil {
-		items = append(g.favorites.List(1), g.favorites.List(2)...)
+	if prefs.includesOnline() && prefs.Favorites && g.favorites != nil {
+		if prefs.Dynamic || !prefs.Static {
+			items = g.favorites.List(1)
+		}
+		if prefs.Static || !prefs.Dynamic {
+			items = append(items, g.favorites.List(2)...)
+		}
 	}
 	go func() {
 		defer cancel()
+		var local []scheduledWallpaper
+		if prefs.Source != sourceOnline && library != nil {
+			local = prefs.localCandidates(library.Snapshot(""))
+		}
+		candidates := append([]scheduledWallpaper(nil), local...)
 		var loadErr error
 		for _, source := range []struct {
 			enabled bool
 			kind    int
 		}{{prefs.Dynamic, 1}, {prefs.Static, 2}} {
-			if source.enabled && ctx.Err() == nil {
+			if prefs.includesOnline() && client != nil && downloads != nil && source.enabled && ctx.Err() == nil {
 				page, err := client.List(ctx, source.kind, "")
 				items = append(items, page.Items...)
 				loadErr = errors.Join(loadErr, err)
 			}
 		}
-		item := scheduledCandidate(items, previous)
-		var path string
+		if downloads != nil {
+			for _, item := range items {
+				if item.ID != "" {
+					candidates = append(candidates, scheduledWallpaper{key: "online:" + item.ID, online: item, dynamic: item.Type == 1})
+				}
+			}
+		}
+		item := scheduledCandidate(candidates, previous)
 		var err error
-		if item.ID == "" {
+		if item.key == "" {
 			err = errors.Join(errors.New("no wallpaper candidates"), loadErr)
-		} else {
-			path, err = downloads.Fetch(ctx, item, "full", nil)
+		} else if item.path == "" {
+			item.path, err = downloads.Fetch(ctx, item.online, "full", nil)
 			if err == nil && library != nil && ctx.Err() == nil {
-				err = library.RegisterFile(path)
+				err = library.RegisterFile(item.path)
+			}
+			if err != nil && len(local) != 0 && ctx.Err() == nil {
+				item, err = scheduledCandidate(local, previous), nil
 			}
 		}
 		g.application.Post(func() {
@@ -162,10 +216,13 @@ func (s *wallpaperSchedule) rotate(g *gallery) {
 			if err != nil {
 				log.Printf("Rotate wallpaper: %v", err)
 				g.status = "自动切换壁纸失败，请检查网络和壁纸来源。"
+				if prefs.Source == sourceLocal {
+					g.status = "本地目录没有符合所选类型的壁纸，已保留当前壁纸。"
+				}
 			} else {
-				s.last = item.ID
+				s.last = item.key
 				g.syncLocal()
-				g.requestSet(path, item.Type == 1, intent)
+				g.requestSet(item.path, item.dynamic, intent)
 			}
 			g.wake.Invalidate()
 		})

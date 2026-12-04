@@ -94,17 +94,18 @@ func (theme windowTheme) palette() gfx.Theme {
 	return palette
 }
 
-func (g *gallery) windowPage(config *app.Config, saved *windowState) ui.PageConfig {
-	selected := windowThemes[0]
+func initialWindowTheme(saved *windowState) windowTheme {
 	if saved != nil {
 		for _, theme := range windowThemes {
 			if theme == saved.geometry.Theme {
-				selected = theme
-				break
+				return theme
 			}
 		}
 	}
-	palette := selected.palette()
+	return windowThemes[0]
+}
+
+func configureWindowAppearance(config *app.Config, palette *gfx.Theme) {
 	config.WindowMode = app.WindowCustomTitlebar
 	config.TitlebarHeight = windowTitlebarHeight
 	config.WindowControls = func() app.WindowControlsStyle {
@@ -113,28 +114,42 @@ func (g *gallery) windowPage(config *app.Config, saved *windowState) ui.PageConf
 			Minimize: "最小化", Maximize: "最大化", Restore: "还原", CloseName: "关闭",
 		}
 	}
-	return ui.PageConfig{Theme: &palette, View: func(c ui.C) {
+}
+
+func windowTitlebar(c ui.C, title string, actions func()) {
+	leading, trailing := c.TitlebarInsets()
+	ui.Row(c).Height(windowTitlebarHeight).Shrink(0).
+		PadSides(0, trailing+10, 0, leading+10).Gap(8).
+		Items(ui.Center).Background(c.Theme().Muted).Children(func() {
+		ui.Row(c).Grow(1).Height(windowTitlebarHeight).Items(ui.Center).MovesWindow().Children(func() {
+			ui.Text(c, title).Ellipsis().Shrink(1)
+		})
+		if actions != nil {
+			actions()
+		}
+	})
+}
+
+func (t *desktopTray) windowPage(config *app.Config, saved *windowState) ui.PageConfig {
+	g := t.gallery
+	configureWindowAppearance(config, &t.palette)
+	return ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
 		ui.Column(c).Fill().Children(func() {
-			leading, trailing := c.TitlebarInsets()
-			ui.Row(c).Height(windowTitlebarHeight).Shrink(0).
-				PadSides(0, trailing+10, 0, leading+10).Gap(8).
-				Items(ui.Center).Background(c.Theme().Muted).Children(func() {
-				ui.Row(c).Grow(1).Height(windowTitlebarHeight).Items(ui.Center).MovesWindow().Children(func() {
-					ui.Text(c, config.Title).Ellipsis().Shrink(1)
-				})
+			windowTitlebar(c, config.Title, func() {
 				if g.openSettings != nil && ui.Button(c, "设置").Outline().Clicked() {
 					g.application.Post(g.openSettings)
 				}
-				previous := selected
-				ui.Select(c, &selected, windowThemes, windowTheme.label).Width(96).Label("主题")
-				if selected != previous {
-					palette = selected.palette()
+				previous := t.theme
+				ui.Select(c, &t.theme, windowThemes, windowTheme.label).Width(96).Label("主题")
+				if t.theme != previous {
+					t.palette = t.theme.palette()
 					if saved != nil {
 						saved.mu.Lock()
-						saved.geometry.Theme = selected
+						saved.geometry.Theme = t.theme
 						saved.mu.Unlock()
 					}
 					g.wake.Invalidate()
+					t.settingsWake.Invalidate()
 				}
 			})
 			g.page(c)

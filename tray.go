@@ -17,6 +17,9 @@ type desktopTray struct {
 	schedule       wallpaperSchedule
 	item           *app.StatusItem
 	main, settings *app.Window
+	theme          windowTheme
+	palette        gfx.Theme
+	settingsWake   app.Invalidator
 	showMain       func() error
 }
 
@@ -100,56 +103,67 @@ func (t *desktopTray) openSettings() {
 		intervals = append(intervals, option.id)
 	}
 	message := ""
-	var wake app.Invalidator
-	window, err := ui.OpenWindow(t.gallery.application, app.Config{
-		Title: "Deskitty — 设置", Class: "deskitty", Width: 470, Height: 450,
-		Invalidator: &wake,
-		OnClosed:    func() { t.settings = nil },
-	}, ui.PageConfig{View: func(c ui.C) {
-		ui.Column(c).Fill().Pad(20).Gap(12).Children(func() {
-			ui.Checkbox(c, &enabled, "自动切换壁纸")
-			ui.Select(c, &draft.Interval, intervals, func(id string) string {
-				for _, option := range scheduleIntervals {
-					if option.id == id {
-						return option.label
+	config := app.Config{
+		Title: "Deskitty — 设置", Class: "deskitty", Width: 470, Height: 500,
+		MinWidth: 420, MinHeight: 480, Invalidator: &t.settingsWake,
+		OnClosed: func() { t.settings = nil },
+	}
+	configureWindowAppearance(&config, &t.palette)
+	window, err := ui.OpenWindow(t.gallery.application, config, ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
+		ui.Column(c).Fill().Children(func() {
+			windowTitlebar(c, config.Title, nil)
+			ui.Column(c).Fill().Pad(20).Gap(12).Children(func() {
+				ui.Checkbox(c, &enabled, "自动切换壁纸")
+				ui.Select(c, &draft.Interval, intervals, func(id string) string {
+					for _, option := range scheduleIntervals {
+						if option.id == id {
+							return option.label
+						}
 					}
-				}
-				return "关闭"
-			}).Label("切换频率").Disabled(!enabled)
-			ui.Row(c).Gap(12).Children(func() {
-				ui.Checkbox(c, &draft.Dynamic, "动态壁纸").Disabled(!enabled)
-				ui.Checkbox(c, &draft.Static, "静态壁纸").Disabled(!enabled)
-				ui.Checkbox(c, &draft.Favorites, "我的收藏").Disabled(!enabled)
-			})
-			ui.Text(c, "启动")
-			ui.Checkbox(c, &draft.Autostart, "登录后自动启动")
-			ui.Select(c, &draft.Launch, []string{"", "minimized", "tray"}, func(id string) string {
-				switch id {
-				case "minimized":
-					return "最小化"
-				case "tray":
-					return "仅托盘"
-				default:
-					return "正常显示"
-				}
-			}).Label("启动显示方式")
-			if message != "" {
-				ui.Wrap(c, message)
-			}
-			if ui.Button(c, "保存").Clicked() {
-				next := draft
-				if !enabled {
-					next.Interval = ""
-				}
-				t.gallery.application.Post(func() {
-					if err := t.save(next); err != nil {
-						message = "保存失败：" + err.Error()
-						wake.Invalidate()
-					} else if t.settings != nil {
-						t.settings.Close()
-					}
+					return "关闭"
+				}).Label("切换频率").Disabled(!enabled)
+				ui.Text(c, "壁纸来源")
+				ui.Row(c).FocusGroup(ui.FocusBoth).Gap(12).Disabled(!enabled).Children(func() {
+					ui.Radio(c, &draft.Source, sourceOnline, "在线")
+					ui.Radio(c, &draft.Source, sourceLocal, "本地目录")
+					ui.Radio(c, &draft.Source, sourceAll, "全部")
 				})
-			}
+				ui.Text(c, "壁纸类型")
+				ui.Row(c).Gap(12).Children(func() {
+					ui.Checkbox(c, &draft.Dynamic, "动态壁纸").Disabled(!enabled)
+					ui.Checkbox(c, &draft.Static, "静态壁纸").Disabled(!enabled)
+				})
+				ui.Checkbox(c, &draft.Favorites, "包含在线收藏").Disabled(!enabled || !draft.includesOnline())
+				ui.Text(c, "启动")
+				ui.Checkbox(c, &draft.Autostart, "登录后自动启动")
+				ui.Select(c, &draft.Launch, []string{"", "minimized", "tray"}, func(id string) string {
+					switch id {
+					case "minimized":
+						return "最小化"
+					case "tray":
+						return "仅托盘"
+					default:
+						return "正常显示"
+					}
+				}).Label("启动显示方式")
+				if message != "" {
+					ui.Wrap(c, message)
+				}
+				if ui.Button(c, "保存").Clicked() {
+					next := draft
+					if !enabled {
+						next.Interval = ""
+					}
+					t.gallery.application.Post(func() {
+						if err := t.save(next); err != nil {
+							message = "保存失败：" + err.Error()
+							t.settingsWake.Invalidate()
+						} else if t.settings != nil {
+							t.settings.Close()
+						}
+					})
+				}
+			})
 		})
 	}})
 	if err != nil {
