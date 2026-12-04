@@ -16,7 +16,8 @@ fi
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-bundle="$stage/Deskitty.app"
+image_dir="$stage/image"
+bundle="$image_dir/Deskitty.app"
 mkdir -p "$bundle/Contents/MacOS" dist
 CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$bundle/Contents/MacOS/Deskitty" .
 cat > "$bundle/Contents/Info.plist" <<EOF
@@ -38,4 +39,17 @@ plutil -lint "$bundle/Contents/Info.plist"
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"
 [[ "$("$bundle/Contents/MacOS/Deskitty" -version)" == "Deskitty $version" ]]
-ditto -c -k --keepParent "$bundle" "dist/Deskitty-macos-$arch.zip"
+ln -s /Applications "$image_dir/Applications"
+dmg="dist/Deskitty-macos-$arch.dmg"
+hdiutil create -ov -format UDZO -fs HFS+ -volname Deskitty -srcfolder "$image_dir" "$dmg"
+hdiutil verify "$dmg"
+
+mountpoint="$stage/mounted"
+mkdir "$mountpoint"
+(
+  hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" "$dmg"
+  trap 'hdiutil detach "$mountpoint"' EXIT
+  [[ "$(readlink "$mountpoint/Applications")" == /Applications ]]
+  codesign --verify --strict "$mountpoint/Deskitty.app"
+  [[ "$("$mountpoint/Deskitty.app/Contents/MacOS/Deskitty" -version)" == "Deskitty $version" ]]
+)

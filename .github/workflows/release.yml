@@ -94,7 +94,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: deskitty-macos-${{ matrix.arch }}
-          path: dist/Deskitty-macos-${{ matrix.arch }}.zip
+          path: dist/Deskitty-macos-${{ matrix.arch }}.dmg
           if-no-files-found: error
 
   release:
@@ -116,7 +116,7 @@ jobs:
         working-directory: artifacts
         run: |
           shopt -s nullglob
-          assets=(Deskitty-Setup-x64.exe deskitty_*_amd64.deb Deskitty-macos-arm64.zip Deskitty-macos-amd64.zip)
+          assets=(Deskitty-Setup-x64.exe deskitty_*_amd64.deb Deskitty-macos-arm64.dmg Deskitty-macos-amd64.dmg)
           [[ ${#assets[@]} -eq 4 ]]
           sha256sum "${assets[@]}" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${assets[@]}" SHA256SUMS.txt
