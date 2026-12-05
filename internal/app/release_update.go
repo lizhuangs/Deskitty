@@ -29,9 +29,10 @@ type releaseAsset struct {
 	URL          string `json:"browser_download_url"`
 }
 type releaseUpdate struct {
-	message string
-	busy    bool
-	asset   releaseAsset
+	tag, notes string
+	message    string
+	busy       bool
+	asset      releaseAsset
 }
 
 func (t *desktopTray) about(c ui.C) {
@@ -63,6 +64,14 @@ func (t *desktopTray) about(c ui.C) {
 			})
 		}()
 	}
+	if t.update.tag != "" {
+		ui.Text(c, t.update.tag+" 更新说明")
+		ui.Scroll(c).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarLabels("更新说明滚动条", "").Children(func() {
+			ui.Column(c).FillWidth().Pad(8).Children(func() {
+				ui.Wrap(c, t.update.notes).FillWidth()
+			})
+		})
+	}
 }
 
 func (t *desktopTray) checkRelease() {
@@ -83,6 +92,7 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 	var info struct {
 		Tag    string `json:"tag_name"`
 		Assets []releaseAsset
+		Body   string
 	}
 	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info) != nil {
 		return failed
@@ -91,13 +101,19 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 	if !releaseNumber.MatchString(latest) {
 		return failed
 	}
+	result := releaseUpdate{tag: info.Tag, notes: strings.TrimSpace(info.Body)}
+	if result.notes == "" {
+		result.notes = "此版本暂未提供更新说明。"
+	}
 	if !releaseNumber.MatchString(current) {
-		return releaseUpdate{message: "当前为开发版本，最新正式版本为 " + info.Tag}
+		result.message = "当前为开发版本，最新正式版本为 " + info.Tag
+		return result
 	}
 	if version.Compare("go"+current, "go"+latest) >= 0 {
-		return releaseUpdate{message: "当前已是最新版本。"}
+		result.message = "当前已是最新版本。"
+		return result
 	}
-	result := releaseUpdate{message: "发现新版本 " + info.Tag + "，可前往 GitHub Releases 下载。"}
+	result.message = "发现新版本 " + info.Tag + "，可前往 GitHub Releases 下载。"
 	for _, asset := range info.Assets {
 		if runtime.GOOS == "windows" && asset.Name == installerName && asset.URL == "https://github.com/lizhuangs/Deskitty/releases/download/"+info.Tag+"/"+installerName {
 			result.asset = asset

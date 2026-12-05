@@ -1,12 +1,31 @@
 package app
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
+
+func TestAboutLongReleaseNotesScrollbar(t *testing.T) {
+	tray := &desktopTray{palette: windowTheme("graphite").palette(), update: releaseUpdate{
+		message: "发现新版本", tag: "v0.0.3", notes: strings.Repeat("一项更新说明。\n", 200),
+	}}
+	driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 580, Height: 360}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(driver.Close)
+	clickGalleryControl(t, driver, "关于", gfx.PointerButtonPrimary)
+	for _, hit := range driver.Snapshot().Hits {
+		if hit.Label == "更新说明滚动条" && hit.Bounds.Height > 0 {
+			return
+		}
+	}
+	t.Fatal("long release notes have no scrollbar")
+}
 
 func TestSettingsPageIncludesMemoryDiagnostics(t *testing.T) {
 	for _, height := range []int{580, 900} {

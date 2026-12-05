@@ -137,6 +137,10 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 						}
 					}
 				})
+				if tab == "关于" {
+					ui.Column(c).Grow(1).FillHeight().Pad(16).Gap(8).Children(func() { t.about(c) })
+					return
+				}
 				ui.Scroll(c).Grow(1).FillWidth().Children(func() {
 					ui.Column(c).FillWidth().Pad(16).Gap(12).Children(func() {
 						switch tab {
@@ -144,8 +148,6 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 							t.themeSelector(c, t.saved)
 						case "诊断":
 							memoryDiagnosticsSettings(c, &diagnosticsEnabled, &message)
-						case "关于":
-							t.about(c)
 						case "壁纸切换":
 							ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
 								ui.Checkbox(c, &enabled, "自动切换壁纸")

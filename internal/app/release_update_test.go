@@ -17,10 +17,10 @@ func TestReleaseVersionStatus(t *testing.T) {
 		if r.URL.String() != releaseAPI {
 			t.Fatalf("unexpected endpoint %s", r.URL)
 		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"tag_name":"v0.10.0"}`))}, nil
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"tag_name":"v0.10.0","body":"第一段\n\n第二段"}`))}, nil
 	})}
 	for current, want := range map[string]string{"0.9.9": "发现新版本", "0.10.0": "当前已是最新版本", "1.0.0": "当前已是最新版本", "dev": "开发版本"} {
-		if got := latestRelease(client, current); !strings.Contains(got.message, want) {
+		if got := latestRelease(client, current); !strings.Contains(got.message, want) || got.notes != "第一段\n\n第二段" || got.tag != "v0.10.0" {
 			t.Errorf("%s: %s", current, got.message)
 		}
 	}
