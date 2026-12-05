@@ -2,6 +2,23 @@
 
 分发文件为 **Deskitty-Setup-x64.exe**。它使用 Inno Setup 提供中文安装向导，以管理员权限安装到系统的 64 位 Program Files 目录，通常为 C:\Program Files\Deskitty。用户可以修改安装目录，也可以分别选择开始菜单和桌面快捷方式。开始菜单默认勾选，桌面默认不勾选。卸载入口位于 Windows「已安装的应用」。
 
+## 双击安装包时出现「Windows 已保护你的电脑」
+
+从 GitHub 下载 `v0.0.4` 的 `Deskitty-Setup-x64.exe` 后，在文件资源管理器中双击，安装向导启动前出现蓝色弹窗，提示 Microsoft Defender SmartScreen 阻止了无法识别的应用启动。该提示来自「检查应用和文件」的信誉检查。这个版本的安装包未签名，下载副本带有 Windows 互联网来源标记（`Zone.Identifier` 中的 `ZoneId=3`）。
+
+本次先核对了下载文件的 SHA-256，结果为 `E9918B8E56E34535AD1EF5FA811B6F8A15670C4FB3C8B3BFBBFED4E677814D80`，与 GitHub 发布附件的摘要一致。随后仅对该副本执行了 `Unblock-File`，并确认来源标记已移除。此操作只影响这一个文件。[Deskitty v0.0.4 发布页](https://github.com/lizhuangs/Deskitty/releases/tag/v0.0.4)
+
+为使设置也适用于今后下载的安装包，随后使用 Orca 在 Windows 安全中心的「应用和浏览器控制」→「基于声誉的保护设置」中关闭「检查应用和文件」，并确认系统设置值为 `Off`。用户随后调整了同页的其他选项。最终截图中可见的设置如下。
+
+| 设置 | 本机状态 | 作用范围 |
+| --- | --- | --- |
+| 检查应用和文件 | 关 | 从资源管理器启动下载的应用和文件，对应本次蓝色弹窗 |
+| 适用于 Microsoft Edge 的 SmartScreen | 关 | Edge 中的网站和下载 |
+| 网络钓鱼防护 | 关 | Windows 登录密码的钓鱼、重用及不安全存储提醒 |
+| 适用于 Microsoft Store 应用的 SmartScreen | 关 | Microsoft Store 应用使用的 Web 内容 |
+
+后三项记录的是这台电脑的配置，安装 Deskitty 无需调整。此次核验覆盖了文件标记和系统开关，尚未复测双击启动。安装向导请求管理员权限时，Windows 仍可能显示独立的用户账户控制（UAC）提示。
+
 ## 本次缺少并下载的工具
 
 打包机已有 Go、PowerShell 和 .NET SDK 10.0.102。打包工具和语言文件放在独立的临时目录，终端用户无需下载这些工具。
