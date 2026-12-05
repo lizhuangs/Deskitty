@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 	"github.com/vivaui/viva/ui/video"
 )
@@ -16,6 +17,8 @@ type discoveryDetail struct {
 	playTask                  *previewTask
 	player                    *video.Player
 	videoError                string
+	image                     gfx.Bitmap
+	imageError                bool
 	resetScroll               bool
 }
 
@@ -41,8 +44,18 @@ func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
 	page.cancel = cancel
 	page.loadingRelated = true
 	g.startDetailVideo(ctx, page)
+	manager := g.downloads
 	go func() {
 		detail, err := g.client.Detail(ctx, item.ID)
+		if detail.Type == 0 {
+			detail.Type = item.Type
+		}
+		if detail.CoverURL == "" {
+			detail.CoverURL = item.CoverURL
+		}
+		if detail.Title == "" {
+			detail.Title = item.Title
+		}
 		g.post(func() {
 			if g.detailPage != page || ctx.Err() != nil {
 				return
@@ -51,17 +64,13 @@ func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
 				page.detailError = "详情加载失败：" + err.Error()
 				return
 			}
-			if detail.Type == 0 {
-				detail.Type = item.Type
-			}
-			if detail.CoverURL == "" {
-				detail.CoverURL = item.CoverURL
-			}
-			if detail.Title == "" {
-				detail.Title = item.Title
-			}
 			page.item = detail
 		})
+		if manager != nil && detail.Type == 2 && ctx.Err() == nil {
+			card := item
+			card.Type = detail.Type
+			g.loadDetailImage(ctx, page, manager, detail, card)
+		}
 	}()
 	go func() {
 		hot, similar, err := g.client.related(ctx, item.ID)
@@ -179,6 +188,8 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 		ui.Column(c).Width(width).Height(height).Radius(8).Background(c.Theme().Card).Center().Children(func() {
 			if page.player != nil && page.player.Err() == nil {
 				video.View(c, "动态壁纸播放", page.player).Width(width).Height(height)
+			} else if page.image.Pix != nil {
+				showImage(c, page.image, width, height)
 			} else if image := g.thumbnails[key]; image.Pix != nil {
 				showImage(c, image, width, height)
 			} else {
@@ -186,6 +197,12 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 			}
 		})
 		ui.Wrap(c, item.Title)
+		if page.imageError {
+			ui.Text(c, "高清图加载失败").Muted()
+			if ui.Button(c, "重试高清图").Clicked() {
+				g.loadDiscoveryDetail(item)
+			}
+		}
 		if page.videoError != "" || page.player != nil && page.player.Err() != nil {
 			ui.Text(c, "动态预览加载失败").Muted()
 			if ui.Button(c, "重试播放").Clicked() {
@@ -196,10 +213,11 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 			if ui.Button(c, desktopPreviewLabel).Clicked() {
 				g.previewOnDesktop(item)
 			}
-			if ui.Button(c, "设为壁纸").Disabled(g.applying).Clicked() {
+			if ui.Button(c, "设为壁纸").Disabled(g.wallpaperBusy(item.ID)).Clicked() {
 				g.startOnlineDownload(item, true)
 			}
 		})
+		g.wallpaperFeedback(c, item.ID)
 	})
 	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
 }

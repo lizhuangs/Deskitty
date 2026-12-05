@@ -45,6 +45,7 @@ type gallery struct {
 	pending      *desktopVideo
 	stopped      bool
 	applying     bool
+	waitingApply *wallpaperRequest
 	active       string
 	apply        func(string) error
 }
@@ -135,49 +136,8 @@ func (g *gallery) scan(path string) {
 	}()
 }
 
-func (g *gallery) setWallpaper(path string) {
-	if g.applying {
-		return
-	}
-	g.applying = true
-	g.status = "正在设置静态壁纸…"
-	go func() {
-		err := g.apply(path)
-		g.wake.Post(func() {
-			g.applying = false
-			if err != nil {
-				log.Printf("Set static wallpaper: %v", err)
-				g.status = "设置壁纸失败：" + err.Error()
-				return
-			}
-			g.active = path
-			g.dynamic.close()
-			g.dynamic = nil
-			g.status = "已设置静态壁纸：" + filepath.Base(path)
-		})
-	}()
-}
-
 func (g *gallery) setDynamicWallpaper(path string) {
-	if g.applying {
-		return
-	}
-	g.applying = true
-	g.status = "正在加载动态壁纸…"
-	g.application.Post(func() {
-		if g.stopped {
-			return
-		}
-		g.startDesktopVideo(path, func(err error) {
-			g.applying = false
-			if err != nil {
-				log.Printf("Set dynamic wallpaper: %v", err)
-				g.status = "无法设置动态壁纸：" + err.Error()
-				return
-			}
-			g.status = "已设置动态壁纸：" + filepath.Base(path)
-		})
-	})
+	g.requestSet(path, true, g.intent)
 }
 
 func (g *gallery) startDesktopVideo(path string, done func(error)) {
@@ -251,6 +211,7 @@ func (g *gallery) retryDesktopVideo(path string, attempts int) {
 				g.status = "动态壁纸恢复失败，已显示系统静态背景。"
 			}
 			g.applying = false
+			g.applyWaitingWallpaper()
 		})
 	})
 }
@@ -290,17 +251,14 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 		preview = g.previewVideo
 		action = "设为动态壁纸"
 	}
-	card := g.coverCard(c, picture.path, gfx.Item(index+1), picture.name, width, g.thumbnails[picture.path], picture.isVideo, func() {
-		g.intent++
-		g.requestSet(picture.path, picture.isVideo, g.intent)
-	})
+	set := func() { g.startLocalWallpaper(picture.path, picture.isVideo) }
+	card := g.coverCard(c, picture.path, gfx.Item(index+1), picture.name, width, g.thumbnails[picture.path], picture.isVideo, g.wallpaperState(picture.path), set)
 	if card.Clicked() {
 		preview(picture.path)
 	}
 	ui.ContextMenu(c, card, func(menu *ui.MenuItems) {
 		if menu.Item(action).Clicked() {
-			g.intent++
-			g.requestSet(picture.path, picture.isVideo, g.intent)
+			set()
 		}
 		if menu.Item("删除…").Clicked() && !g.deleting {
 			g.deleteTarget = picture

@@ -29,6 +29,10 @@ func openLibraryIndex(dir string) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
+	if _, err := db.Exec(createLibraryTitles); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return db, nil
 }
 
@@ -160,7 +164,10 @@ func replaceLibraryIndex(tx *sql.Tx, entries map[string][]libraryEntry) error {
 			}
 		}
 	}
-	return nil
+	_, err = tx.Exec(`DELETE FROM wallpaper_titles WHERE NOT EXISTS (
+		SELECT 1 FROM media_paths p WHERE p.path = wallpaper_titles.path AND p.md5 = wallpaper_titles.md5
+	)`)
+	return err
 }
 
 func hashLibraryEntry(ctx context.Context, path string, video bool) (libraryEntry, error) {

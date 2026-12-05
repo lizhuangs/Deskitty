@@ -72,6 +72,18 @@ func onlineFileName(item OnlineItem) string {
 	}
 	return "wallpaper_" + id
 }
+
+func fullFileName(item OnlineItem) string {
+	return safeWallpaperTitle(item.Title) + "_" + fullFileKey(item)
+}
+
+func fullFileKey(item OnlineItem) string {
+	key := strings.TrimPrefix(onlineFileName(item), "wallpaper_")
+	if len(key) > 64 {
+		return fmt.Sprintf("%x", sha256.Sum256([]byte(item.ID)))
+	}
+	return key
+}
 func (m *DownloadManager) existing(item OnlineItem, purpose string) string {
 	if purpose != "full" {
 		m.cacheMu.Lock()
@@ -79,10 +91,13 @@ func (m *DownloadManager) existing(item OnlineItem, purpose string) string {
 	}
 	folder := m.folder(item, purpose)
 	entries, _ := os.ReadDir(folder)
+	cacheName := onlineFileName(item)
+	key := fullFileKey(item)
 	for _, entry := range entries {
 		name := entry.Name()
 		stem := strings.TrimSuffix(name, filepath.Ext(name))
-		matches := stem == onlineFileName(item) || (purpose == "full" && item.ID != "" && strings.HasSuffix(stem, "_"+item.ID))
+		matches := stem == cacheName || (purpose == "full" && item.ID != "" &&
+			(stem == item.ID || strings.HasSuffix(stem, "_"+item.ID) || strings.HasSuffix(stem, "_"+key)))
 		if !entry.IsDir() && matches {
 			p := filepath.Join(folder, name)
 			if validateMediaFile(p, item.Type == 1 && purpose != "cover") == nil {
@@ -157,6 +172,9 @@ func (m *DownloadManager) fetch(ctx context.Context, item OnlineItem, purpose st
 		url = detail.CosURL
 		if purpose == "full" {
 			url = fullWallpaperURL(detail, item)
+			if strings.TrimSpace(item.Title) == "" {
+				item.Title = detail.Title
+			}
 		} else if item.Type == 1 {
 			for _, u := range []string{
 				detail.Resolutions["url_1080p"], item.Resolutions["url_1080p"],
@@ -174,7 +192,11 @@ func (m *DownloadManager) fetch(ctx context.Context, item OnlineItem, purpose st
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	return downloadMedia(ctx, m.client.HTTP, url, m.folder(item, purpose), onlineFileName(item), item.Type == 1 && purpose != "cover", progress)
+	name := onlineFileName(item)
+	if purpose == "full" {
+		name = fullFileName(item)
+	}
+	return downloadMedia(ctx, m.client.HTTP, url, m.folder(item, purpose), name, item.Type == 1 && purpose != "cover", progress)
 }
 
 func fullWallpaperURL(detail, item OnlineItem) string {

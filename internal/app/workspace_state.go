@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"sync/atomic"
+	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -31,9 +32,13 @@ type thumbnailJob struct {
 	manager   *DownloadManager
 }
 type downloadStatus struct {
-	path    string
-	message string
-	busy    bool
+	path        string
+	message     string
+	busy        bool
+	fetching    bool
+	token       uint64
+	done, total int64
+	hideAfter   time.Time
 }
 
 type workspaceState struct {

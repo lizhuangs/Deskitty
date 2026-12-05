@@ -12,7 +12,7 @@ func (g *gallery) onlineCard(c ui.C, item OnlineItem, width float32) {
 func (g *gallery) onlineCardIn(c ui.C, item OnlineItem, width float32, scope string) {
 	key := "online:" + item.ID
 	instance := scope + ":" + key
-	card := g.coverCard(c, instance, gfx.Item(g.cardIndex(instance)+1), item.Title, width, g.thumbnails[key], item.Type == 1, func() {
+	card := g.coverCard(c, instance, gfx.Item(g.cardIndex(instance)+1), item.Title, width, g.thumbnails[key], item.Type == 1, g.wallpaperState(item.ID), func() {
 		g.startOnlineDownload(item, true)
 	})
 	if card.Clicked() {

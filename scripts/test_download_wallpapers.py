@@ -12,6 +12,13 @@ spec.loader.exec_module(downloader)
 
 
 class DownloaderTests(unittest.TestCase):
+    def test_safe_title_names(self):
+        self.assertEqual(downloader.safe_name(" 吉卜力乡间小楼 ", "17"), "吉卜力乡间小楼_17")
+        self.assertEqual(downloader.safe_name("NUL.春天", "1"), "_NUL.春天_1")
+        self.assertEqual(downloader.safe_name("a:/b?", "3"), "a__b__3")
+        self.assertEqual(downloader.safe_name("... ", "3"), "wallpaper_3")
+        self.assertLess(len(downloader.safe_name("春" * 160, "1").encode()), 170)
+
     def test_linux_system_pictures(self):
         pictures = Path(tempfile.gettempdir()) / "图片"
         result = types.SimpleNamespace(stdout=f"{pictures}\n")

@@ -27,6 +27,7 @@ type localLibrary struct {
 	configDir       string
 	settings        appSettings
 	entries         map[string][]libraryEntry
+	titles          map[string]libraryTitle
 	onChange        func()
 	lastError       error
 	cancel          context.CancelFunc
@@ -57,6 +58,10 @@ func openLocalLibrary(configDir string, onChange func()) (*localLibrary, error) 
 		return nil, err
 	}
 	l.entries = entries
+	l.titles, err = loadLibraryTitles(configDir)
+	if err != nil {
+		return nil, err
+	}
 	l.lastError = settingsErr
 	return l, nil
 }
@@ -226,7 +231,11 @@ func (l *localLibrary) Snapshot(scope string) []picture {
 				continue
 			}
 			seen[entry.Path] = true
-			result = append(result, picture{path: entry.Path, name: filepath.Base(entry.Path), size: entry.Size, modified: entry.Modified, isVideo: entry.Video})
+			name := filepath.Base(entry.Path)
+			if title, ok := l.titles[entry.Path]; ok && title.md5 == entry.MD5 {
+				name = title.text
+			}
+			result = append(result, picture{path: entry.Path, name: name, size: entry.Size, modified: entry.Modified, isVideo: entry.Video})
 		}
 	}
 	sort.Slice(result, func(i, j int) bool {
@@ -239,6 +248,10 @@ func (l *localLibrary) Snapshot(scope string) []picture {
 }
 
 func (l *localLibrary) RegisterFile(path string) error {
+	return l.registerOnlineFile(path, OnlineItem{})
+}
+
+func (l *localLibrary) registerOnlineFile(path string, item OnlineItem) error {
 	l.persistMu.Lock()
 	defer l.persistMu.Unlock()
 	path, err := canonicalLibraryPath(path)
@@ -267,6 +280,13 @@ func (l *localLibrary) RegisterFile(path string) error {
 	err = l.saveIndex()
 	if err != nil {
 		l.entries[""] = previous
+	} else if item.ID != "" && item.Title != "" {
+		l.mu.Unlock()
+		err = storeLibraryTitle(l.configDir, entry, item)
+		l.mu.Lock()
+		if err == nil {
+			l.titles[path] = libraryTitle{entry.MD5, item.Title}
+		}
 	}
 	l.mu.Unlock()
 	l.notify()

@@ -152,7 +152,7 @@ func TestWorkspaceDownloadAppliesOnlyLatestIntent(t *testing.T) {
 	waitWorkspace(t, driver, func() bool { return !g.downloadsState["61"].busy && len(g.pictures) == 2 })
 	mu.Lock()
 	defer mu.Unlock()
-	if len(applied) != 1 || filepath.Base(applied[0]) != "wallpaper_62.png" || g.active != applied[0] {
+	if len(applied) != 1 || filepath.Base(applied[0]) != "fast B_62.png" || g.active != applied[0] {
 		t.Fatalf("stale intent applied: %v active=%s", applied, g.active)
 	}
 	if len(g.library.Snapshot("@downloads")) != 2 {

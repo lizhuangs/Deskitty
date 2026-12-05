@@ -11,6 +11,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import unicodedata
 import uuid
 
 API = "https://jprx.m.qq.com/api/v1/"
@@ -68,7 +69,12 @@ def request_json(endpoint, payload, guid):
 
 
 def safe_name(title, content_id):
-    title = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", title).strip(" .")[:80]
+    title = "".join("_" if c in '<>:"/\\|?*' or unicodedata.category(c) == "Cc" else c
+                    for c in title.strip())
+    title = title.encode("utf-8")[:160].decode("utf-8", errors="ignore").strip(" .")
+    base = title.partition(".")[0].upper().rstrip(" ")
+    if re.fullmatch(r"CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³]", base):
+        title = "_" + title
     return f"{title or 'wallpaper'}_{content_id}"
 
 
@@ -87,7 +93,7 @@ def media_suffix(header, video):
 
 def download_file(url, folder, name, video):
     # 临时文件通过校验后才发布，下载中断不留下伪装成完整素材的文件。
-    temporary = folder / f".{name}.{uuid.uuid4().hex}.part"
+    temporary = folder / f".download-{uuid.uuid4().hex}.part"
     try:
         with urllib.request.urlopen(url, timeout=60) as response, temporary.open("xb") as output:
             expected = int(response.headers.get("Content-Length", "0"))
@@ -148,7 +154,8 @@ def download_category(root, video, count, guid):
                             if (variant.get(quality) or "").strip()), detail.get("cos_url"))
                 if not url:
                     raise ValueError("No download URL")
-                name = safe_name(item.get("title", "wallpaper"), content_id)
+                title = (item.get("title") or "").strip() or detail.get("title") or ""
+                name = safe_name(title, content_id)
                 path = download_file(url, folder, name, video)
                 saved.append(path)
                 print(f"[{len(saved)}/{count}] {path}", flush=True)

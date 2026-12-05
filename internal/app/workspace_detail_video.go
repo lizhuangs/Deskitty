@@ -4,6 +4,7 @@ import (
 	"context"
 	"runtime"
 
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui/video"
 )
 
@@ -19,6 +20,7 @@ func (p *discoveryDetail) close() {
 		p.playTask = nil
 	}
 	p.player = nil
+	p.image = gfx.Bitmap{}
 }
 
 func (g *gallery) startDetailVideo(ctx context.Context, page *discoveryDetail) {
