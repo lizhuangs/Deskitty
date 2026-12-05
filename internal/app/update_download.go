@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"time"
 )
+
+const maxDownloadRetries = 10
 
 func (t *desktopTray) updateProxy() string {
 	if t.gallery != nil && t.gallery.library != nil {
@@ -92,12 +95,12 @@ func downloadInstaller(client *http.Client, asset releaseAsset, report func(down
 		if err == nil {
 			break
 		}
-		if !retry || attempt == 3 {
+		if !retry || attempt == maxDownloadRetries {
 			return "", fmt.Errorf("下载失败（第 %d 次尝试）：%w", attempt+1, err)
 		}
-		delay := time.Second << attempt
+		delay := time.Duration(5+rand.IntN(6)) * time.Second
 		p.speed = 0
-		p.message = fmt.Sprintf("%v。%d 秒后重试（%d/3）", err, int(delay.Seconds()), attempt+1)
+		p.message = fmt.Sprintf("%v。%d 秒后重试（%d/%d）", err, int(delay.Seconds()), attempt+1, maxDownloadRetries)
 		report(p)
 		time.Sleep(delay)
 	}

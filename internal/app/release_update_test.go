@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 func TestReleaseVersionStatus(t *testing.T) {
@@ -109,13 +111,22 @@ func TestDownloadReconnect(t *testing.T) {
 }
 
 func TestDownloadRetryLimit(t *testing.T) {
-	calls := 0
-	client := &http.Client{Transport: onlineRoundTripFunc(func(*http.Request) (*http.Response, error) {
-		calls++
-		return &http.Response{StatusCode: 503, Body: http.NoBody}, nil
-	})}
-	_, err := downloadInstaller(client, releaseAsset{URL: "https://update.invalid/file", Size: 8, Digest: strings.Repeat("0", 64)}, func(downloadProgress) {})
-	if calls != 4 || err == nil || !strings.Contains(err.Error(), "HTTP 503") {
-		t.Fatalf("calls=%d err=%v", calls, err)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		calls := 0
+		var last time.Time
+		client := &http.Client{Transport: onlineRoundTripFunc(func(*http.Request) (*http.Response, error) {
+			calls++
+			if !last.IsZero() {
+				if delay := time.Since(last); delay < 5*time.Second || delay > 10*time.Second {
+					t.Errorf("retry delay %v", delay)
+				}
+			}
+			last = time.Now()
+			return &http.Response{StatusCode: 503, Body: http.NoBody}, nil
+		})}
+		_, err := downloadInstaller(client, releaseAsset{URL: "https://update.invalid/file", Size: 8, Digest: strings.Repeat("0", 64)}, func(downloadProgress) {})
+		if calls != 11 || err == nil || !strings.Contains(err.Error(), "HTTP 503") {
+			t.Fatalf("calls=%d err=%v", calls, err)
+		}
+	})
 }
