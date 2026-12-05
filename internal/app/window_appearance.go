@@ -139,20 +139,24 @@ func (t *desktopTray) windowPage(config *app.Config, saved *windowState) ui.Page
 				if g.openSettings != nil && ui.Button(c, "设置").Outline().Clicked() {
 					g.application.Post(g.openSettings)
 				}
-				previous := t.theme
-				ui.Select(c, &t.theme, windowThemes, windowTheme.label).Width(96).Label("主题")
-				if t.theme != previous {
-					t.palette = t.theme.palette()
-					if saved != nil {
-						saved.mu.Lock()
-						saved.geometry.Theme = t.theme
-						saved.mu.Unlock()
-					}
-					g.wake.Invalidate()
-					t.settingsWake.Invalidate()
-				}
+				t.themeSelector(c, saved)
 			})
 			g.page(c)
 		})
 	}}
+}
+
+func (t *desktopTray) themeSelector(c ui.C, saved *windowState) {
+	previous := t.theme
+	ui.Select(c, &t.theme, windowThemes, windowTheme.label).Width(96).Label("主题")
+	if t.theme != previous {
+		t.palette = t.theme.palette()
+		if saved != nil {
+			saved.mu.Lock()
+			saved.geometry.Theme = t.theme
+			saved.mu.Unlock()
+		}
+		t.gallery.wake.Invalidate()
+		t.settingsWake.Invalidate()
+	}
 }

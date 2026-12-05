@@ -1,0 +1,142 @@
+package app
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"go/version"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/vivaui/viva/ui"
+)
+
+const releaseAPI = "https://api.github.com/repos/lizhuangs/Deskitty/releases/latest"
+const installerName = "Deskitty-Setup-x64.exe"
+
+var releaseNumber = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+
+type releaseAsset struct {
+	Name, Digest string
+	Size         int64
+	URL          string `json:"browser_download_url"`
+}
+type releaseUpdate struct {
+	message string
+	busy    bool
+	asset   releaseAsset
+}
+
+func (t *desktopTray) about(c ui.C) {
+	ui.Text(c, "Deskitty "+t.version)
+	ui.Wrap(c, t.update.message)
+	if ui.Button(c, "检查更新").Disabled(t.update.busy).Clicked() {
+		t.checkRelease()
+	}
+	if t.update.asset.URL != "" && ui.Button(c, "下载并安装更新").Disabled(t.update.busy).Clicked() {
+		asset := t.update.asset
+		t.update.busy = true
+		t.update.message = "正在下载并校验安装包…"
+		go func() {
+			path, err := downloadInstaller(asset)
+			if err == nil {
+				err = startInstaller(path)
+				if err != nil {
+					os.RemoveAll(filepath.Dir(path))
+				}
+			}
+			t.gallery.application.Post(func() {
+				if err == nil {
+					t.gallery.application.Quit()
+					return
+				}
+				t.update.busy = false
+				t.update.message = "更新失败，请检查网络或安装授权后重试。"
+				t.settingsWake.Invalidate()
+			})
+		}()
+	}
+}
+
+func (t *desktopTray) checkRelease() {
+	t.update = releaseUpdate{busy: true, message: "正在检查 GitHub 版本…"}
+	go func() {
+		result := latestRelease(&http.Client{Timeout: 20 * time.Second}, t.version)
+		t.gallery.application.Post(func() { t.update = result; t.settingsWake.Invalidate() })
+	}()
+}
+
+func latestRelease(client *http.Client, current string) releaseUpdate {
+	failed := releaseUpdate{message: "无法获取 GitHub 正式版本，请稍后重试。"}
+	resp, err := client.Get(releaseAPI)
+	if err != nil {
+		return failed
+	}
+	defer resp.Body.Close()
+	var info struct {
+		Tag    string `json:"tag_name"`
+		Assets []releaseAsset
+	}
+	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info) != nil {
+		return failed
+	}
+	latest := strings.TrimPrefix(info.Tag, "v")
+	if !releaseNumber.MatchString(latest) {
+		return failed
+	}
+	if !releaseNumber.MatchString(current) {
+		return releaseUpdate{message: "当前为开发版本，最新正式版本为 " + info.Tag}
+	}
+	if version.Compare("go"+current, "go"+latest) >= 0 {
+		return releaseUpdate{message: "当前已是最新版本。"}
+	}
+	result := releaseUpdate{message: "发现新版本 " + info.Tag + "，可前往 GitHub Releases 下载。"}
+	for _, asset := range info.Assets {
+		if runtime.GOOS == "windows" && asset.Name == installerName && asset.URL == "https://github.com/lizhuangs/Deskitty/releases/download/"+info.Tag+"/"+installerName {
+			result.asset = asset
+			result.message = "发现新版本 " + info.Tag + "。确认安装后将关闭 Deskitty 并覆盖当前版本。"
+			break
+		}
+	}
+	return result
+}
+
+func downloadInstaller(asset releaseAsset) (string, error) {
+	digest := strings.TrimPrefix(asset.Digest, "sha256:")
+	if len(digest) != 64 || asset.Size <= 0 || asset.Size > 512<<20 {
+		return "", fmt.Errorf("invalid release metadata")
+	}
+	resp, err := (&http.Client{Timeout: 10 * time.Minute}).Get(asset.URL)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("download returned %d", resp.StatusCode)
+	}
+	dir, err := os.MkdirTemp("", "deskitty-update-")
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, installerName)
+	file, err := os.Create(path)
+	if err != nil {
+		os.Remove(dir)
+		return "", err
+	}
+	hash := sha256.New()
+	size, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(resp.Body, asset.Size+1))
+	closeErr := file.Close()
+	if err != nil || closeErr != nil || size != asset.Size || hex.EncodeToString(hash.Sum(nil)) != digest {
+		os.RemoveAll(dir)
+		return "", fmt.Errorf("installer verification failed")
+	}
+	return path, nil
+}

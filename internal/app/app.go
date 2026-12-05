@@ -387,7 +387,7 @@ func Run(version string) {
 	stopDiagnostics := startMemoryDiagnostics()
 	defer stopDiagnostics()
 	g := &gallery{cardSize: ui.SliderState{Value: 60}, apply: applyStaticWallpaper}
-	tray := &desktopTray{gallery: g}
+	tray := &desktopTray{gallery: g, version: version}
 	defer func() {
 		g.stopped = true
 		tray.schedule.stop()
@@ -410,6 +410,7 @@ func Run(version string) {
 		log.Printf("Load window state: %v", stateErr)
 	}
 	tray.theme = initialWindowTheme(windowState)
+	tray.saved = windowState
 	tray.palette = tray.theme.palette()
 	if windowState != nil {
 		defer func() {

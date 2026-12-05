@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -16,6 +17,7 @@ func TestSettingsPageIncludesMemoryDiagnostics(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(driver.Close)
+		clickGalleryControl(t, driver, "诊断", gfx.PointerButtonPrimary)
 		wanted := map[string]bool{"记录内存诊断日志": false, "清除诊断日志": false, "保存": false}
 		if height == 580 {
 			delete(wanted, "清除诊断日志")

@@ -11,6 +11,9 @@ PrivilegesRequired=admin
 UninstallDisplayIcon={app}\Deskitty.exe
 OutputBaseFilename=Deskitty-Setup-x64
 WizardStyle=modern
+CloseApplications=yes
+RestartApplications=no
+UsePreviousTasks=no
 
 [Languages]
 Name: "zhcn"; MessagesFile: "ChineseSimplified.isl"
@@ -18,6 +21,10 @@ Name: "zhcn"; MessagesFile: "ChineseSimplified.isl"
 [Tasks]
 Name: "startmenu"; Description: "创建开始菜单快捷方式"
 Name: "desktopicon"; Description: "创建桌面快捷方式"; Flags: unchecked
+Name: "launch"; Description: "现在启动"
+
+[Run]
+Filename: "{app}\Deskitty.exe"; WorkingDir: "{app}"; Tasks: launch; Flags: nowait runasoriginaluser
 
 [Files]
 Source: "Deskitty.exe"; DestDir: "{app}"; Flags: ignoreversion
