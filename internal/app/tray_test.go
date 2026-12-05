@@ -100,7 +100,7 @@ func TestSettingsPageIncludesMemoryDiagnostics(t *testing.T) {
 		}
 		t.Cleanup(driver.Close)
 		clickGalleryControl(t, driver, "诊断", gfx.PointerButtonPrimary)
-		wanted := map[string]bool{"记录内存诊断日志": false, "清除诊断日志": false, "保存": false}
+		wanted := map[string]bool{"记录内存诊断日志": false, "清除诊断日志": false}
 		if height == 580 {
 			delete(wanted, "清除诊断日志")
 		}
@@ -117,7 +117,7 @@ func TestSettingsPageIncludesMemoryDiagnostics(t *testing.T) {
 	}
 }
 
-func TestSettingsSaveFitsAtMinimumHeight(t *testing.T) {
+func TestSettingsHasNoSaveButton(t *testing.T) {
 	tray := &desktopTray{palette: windowTheme("graphite").palette()}
 	config := app.Config{Width: 440, Height: 360, Title: "Deskitty — 设置"}
 	configureWindowAppearance(&config, &tray.palette)
@@ -131,11 +131,40 @@ func TestSettingsSaveFitsAtMinimumHeight(t *testing.T) {
 	}
 	for _, hit := range driver.Snapshot().Hits {
 		if hit.Label == "保存" {
-			if hit.Bounds.Y < windowTitlebarHeight || hit.Bounds.Y+hit.Bounds.Height > float32(config.Height)-12 {
-				t.Fatalf("save button outside padded footer: %+v", hit.Bounds)
-			}
-			return
+			t.Fatal("unexpected save button")
 		}
 	}
-	t.Fatal("save button missing from the compact settings window")
+}
+
+func TestSettingsProxyAppliesOnBlur(t *testing.T) {
+	library, err := openLocalLibrary(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tray := &desktopTray{palette: windowTheme("light").palette(), gallery: &gallery{workspaceState: workspaceState{library: library}}}
+	driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 680, Height: 540}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(driver.Close)
+	clickGalleryControl(t, driver, "高级", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "启用更新代理", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "代理地址", gfx.PointerButtonPrimary)
+	const address = "http://127.0.0.1:7890"
+	if err := driver.Type(address); err != nil {
+		t.Fatal(err)
+	}
+	if library.Settings().UpdateProxy != "" {
+		t.Fatal("proxy applied during editing")
+	}
+	if err := driver.Key(gfx.KeyTab, 0); err != nil {
+		t.Fatal(err)
+	}
+	if tray.updateProxy() != address {
+		t.Fatalf("proxy after blur: %q", tray.updateProxy())
+	}
+	clickGalleryControl(t, driver, "启用更新代理", gfx.PointerButtonPrimary)
+	if !library.Settings().UpdateProxyDisabled || library.Settings().UpdateProxy != address {
+		t.Fatal("disabling proxy must apply immediately and preserve the address")
+	}
 }

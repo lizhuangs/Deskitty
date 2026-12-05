@@ -23,6 +23,7 @@ type desktopTray struct {
 	theme          windowTheme
 	palette        gfx.Theme
 	settingsWake   app.Invalidator
+	flushProxy     func()
 	showMain       func() error
 }
 
@@ -99,10 +100,19 @@ func (t *desktopTray) openSettings() {
 	config := app.Config{
 		Title: "Deskitty — 设置", Class: "deskitty", Width: 680, Height: 540,
 		MinWidth: 580, MinHeight: 360, Invalidator: &t.settingsWake,
-		OnClosed: func() { t.settings = nil },
+		OnClosed: func() { t.settings = nil; t.flushProxy = nil },
 	}
 	configureWindowAppearance(&config, &t.palette)
-	window, err := ui.OpenWindow(t.gallery.application, config, t.settingsPage(config.Title))
+	page := t.settingsPage(config.Title)
+	config.OnDeactivate = func() gfx.EventResult {
+		t.flushProxy()
+		return gfx.EventResult{}
+	}
+	config.OnCloseRequest = func(allow func()) {
+		t.flushProxy()
+		allow()
+	}
+	window, err := ui.OpenWindow(t.gallery.application, config, page)
 	if err != nil {
 		log.Printf("Open settings: %v", err)
 		return
@@ -128,8 +138,23 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 		intervals = append(intervals, option.id)
 	}
 	message := ""
+	appliedProxy, appliedEnabled := proxy, proxyEnabled
+	t.flushProxy = func() {
+		if proxy == appliedProxy && proxyEnabled == appliedEnabled || proxyEnabled && proxy == "" && appliedProxy == "" {
+			return
+		}
+		if err := t.saveProxy(proxy, proxyEnabled); err != nil {
+			message = "代理设置未生效：" + err.Error()
+			proxy, proxyEnabled = appliedProxy, appliedEnabled
+		} else {
+			appliedProxy, appliedEnabled = proxy, proxyEnabled
+			message = ""
+		}
+		t.settingsWake.Invalidate()
+	}
 	tab := "壁纸切换"
 	return ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
+		proxyFocused := false
 		ui.Column(c).Fill().Children(func() {
 			windowTitlebar(c, title, nil)
 			ui.Row(c).Grow(1).FillWidth().Children(func() {
@@ -142,6 +167,9 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 						}
 						item.Children(func() {
 							if ui.Button(c, name).Ghost().FillWidth().Clicked() && tab != name {
+								if tab == "高级" {
+									t.flushProxy()
+								}
 								tab = name
 								if name == "关于" && t.update.message == "" {
 									t.checkRelease()
@@ -159,8 +187,9 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 						switch tab {
 						case "高级":
 							ui.Checkbox(c, &proxyEnabled, "启用更新代理")
-							ui.TextField(c, &proxy, "代理地址", "http://127.0.0.1:7890").FillWidth().Disabled(!proxyEnabled)
-							ui.Wrap(c, "支持 HTTP、HTTPS 和 SOCKS5。保存后用于版本检查和安装包下载。关闭后保留代理地址。")
+							field := ui.TextField(c, &proxy, "代理地址", "http://127.0.0.1:7890").FillWidth().Disabled(!proxyEnabled)
+							proxyFocused = proxyEnabled && field.GetF().Focused(field.N())
+							ui.Wrap(c, "支持 HTTP、HTTPS 和 SOCKS5。离开输入框后用于版本检查和安装包下载。关闭后保留代理地址。")
 						case "主题":
 							ui.Text(c, "外观主题")
 							t.themePreviews(c)
@@ -216,34 +245,39 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 					})
 				})
 			})
-			ui.Row(c).FillWidth().Shrink(0).Items(ui.Center).Gap(12).
-				PadSides(12, 16, 12, 16).Background(c.Theme().Muted).Children(func() {
-				if message != "" {
-					ui.Wrap(c, message).Grow(1)
-				} else {
-					ui.Spacer(c).Grow(1)
-				}
-				if ui.Button(c, "保存").Clicked() {
-					next := draft
-					next.DiagnosticsDisabled = !diagnosticsEnabled
+			if !proxyFocused {
+				t.flushProxy()
+			}
+			if enabled && t.schedule.preferences.Interval == "" && !draft.Dynamic && !draft.Static && !(draft.includesOnline() && draft.Favorites) {
+				draft.Static = true
+			}
+			next := draft
+			next.DiagnosticsDisabled = !diagnosticsEnabled
+			if !enabled {
+				next.Interval = ""
+			}
+			if next != t.schedule.preferences {
+				if err := t.saveWallpaper(next); err != nil {
+					message = "设置未生效：" + err.Error()
+					draft = t.schedule.preferences
+					enabled = draft.Interval != ""
 					if !enabled {
-						next.Interval = ""
+						draft.Interval = "30m"
 					}
-					t.gallery.application.Post(func() {
-						if err := t.save(next, proxy, proxyEnabled); err != nil {
-							message = "保存失败：" + err.Error()
-							t.settingsWake.Invalidate()
-						} else if t.settings != nil {
-							t.settings.Close()
-						}
-					})
+					diagnosticsEnabled = !draft.DiagnosticsDisabled
+				} else {
+					message = ""
 				}
-			})
+				t.settingsWake.Invalidate()
+			}
+			if message != "" {
+				ui.Wrap(c, message).FillWidth()
+			}
 		})
 	}}
 }
 
-func (t *desktopTray) save(prefs wallpaperPreferences, proxy string, proxyEnabled bool) error {
+func (t *desktopTray) saveProxy(proxy string, proxyEnabled bool) error {
 	address, err := parseUpdateProxy(proxy)
 	if err != nil {
 		return err
@@ -255,7 +289,17 @@ func (t *desktopTray) save(prefs wallpaperPreferences, proxy string, proxyEnable
 	if address != nil {
 		proxy = address.String()
 	}
-	if t.gallery.library == nil {
+	if t.gallery == nil || t.gallery.library == nil {
+		return errors.New("设置存储不可用")
+	}
+	return t.gallery.library.UpdatePreferences(func(s *appSettings) {
+		s.UpdateProxy = proxy
+		s.UpdateProxyDisabled = !proxyEnabled
+	})
+}
+
+func (t *desktopTray) saveWallpaper(prefs wallpaperPreferences) error {
+	if t.gallery == nil || t.gallery.library == nil {
 		return errors.New("设置存储不可用")
 	}
 	if err := prefs.validate(); err != nil {
@@ -269,8 +313,6 @@ func (t *desktopTray) save(prefs wallpaperPreferences, proxy string, proxyEnable
 	}
 	if err := t.gallery.library.UpdatePreferences(func(s *appSettings) {
 		s.Wallpaper = prefs
-		s.UpdateProxy = proxy
-		s.UpdateProxyDisabled = !proxyEnabled
 	}); err != nil {
 		if prefs.Autostart != previous.Autostart {
 			if restoreErr := setLoginStartup(previous.Autostart); restoreErr != nil {
@@ -281,6 +323,9 @@ func (t *desktopTray) save(prefs wallpaperPreferences, proxy string, proxyEnable
 	}
 	t.schedule.preferences = prefs
 	setMemoryDiagnosticsEnabled(!prefs.DiagnosticsDisabled)
-	t.schedule.start(t.gallery, false)
+	if prefs.Interval != previous.Interval || prefs.Source != previous.Source || prefs.Static != previous.Static ||
+		prefs.Dynamic != previous.Dynamic || prefs.Favorites != previous.Favorites {
+		t.schedule.start(t.gallery, false)
+	}
 	return nil
 }

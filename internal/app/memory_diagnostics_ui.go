@@ -6,7 +6,7 @@ func memoryDiagnosticsSettings(c ui.C, enabled *bool, message *string) {
 	ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
 		ui.Text(c, "内存诊断")
 		ui.Checkbox(c, enabled, "记录内存诊断日志")
-		ui.Wrap(c, "默认开启，开关保存后立即生效，并在下次启动时保留。").Muted()
+		ui.Wrap(c, "默认开启。").Muted()
 		path := memoryDiagnosticsLocation()
 		if path == "" {
 			path = "日志位置不可用"

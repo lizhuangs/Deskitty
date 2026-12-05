@@ -19,7 +19,7 @@ func TestMemoryDiagnosticsSettingsPersistAndApply(t *testing.T) {
 		t.Fatal("diagnostics must default to enabled")
 	}
 	for _, disabled := range []bool{true, false} {
-		if err := tray.save(wallpaperPreferences{DiagnosticsDisabled: disabled}, "", false); err != nil {
+		if err := tray.saveWallpaper(wallpaperPreferences{DiagnosticsDisabled: disabled}); err != nil {
 			t.Fatal(err)
 		}
 		reopened, err := openLocalLibrary(dir, nil)
@@ -47,7 +47,7 @@ func TestProxySwitchRemembersAddress(t *testing.T) {
 		t.Fatal("existing proxy must stay enabled")
 	}
 	for _, enabled := range []bool{false, true} {
-		if err := tray.save(library.Settings().Wallpaper, address, enabled); err != nil {
+		if err := tray.saveProxy(address, enabled); err != nil {
 			t.Fatal(err)
 		}
 		reopened, err := openLocalLibrary(dir, nil)
