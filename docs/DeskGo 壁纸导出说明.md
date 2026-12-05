@@ -19,3 +19,25 @@
 脚本用 Pillow 读取图片尺寸。如果提示缺少 `PIL`，在终端运行 `python -m pip install Pillow`。
 
 旧版导出的缓存图片和移出的低分辨率静图保存在 `E:\images\DeskGo\previous-static-export-ublwftrn`。远程列表翻页和原文件下载方法见同目录的 [README.md](README.md)。
+
+## 动态壁纸首页和详情页接口
+
+页面使用 JSON POST，请求地址为 `https://jprx.m.qq.com/api/v1/{接口编号}`。下表使用截图中的动态壁纸页参数。2026-12-06 核对了腾讯发布的前端代码，并用匿名 `X-Guid` 请求了分类树、两个榜单和详情推荐，四次均返回 `code = 0`。
+
+| 页面入口 | 接口 | 请求与展示 |
+| --- | --- | --- |
+| 顶部分类栏 | `4697` | 请求体为 `{}`。从 `data.tree` 中取动态壁纸节点（树节点 ID 为 0）的 `children`，按顺序展示分类。 |
+| 发现页左侧轮播 | `4663` | 传 `type=1, category_l1_id=0, category_l2_id=0`，从 `data.cards` 读取轮播卡片。 |
+| 发现页下方卡片、普通分类页 | `4665` | 传 `type=1`、两级分类 ID、`cursor` 和 `page_size=24`。发现页两级 ID 均为 0，有偏好时还传 `preference_categories`。普通分类传选中的 ID，“全部”对应二级 ID 0。首屏游标为空字符串，后续按 `data.next_cursor` 取 `data.items`。 |
+| 近期热门 | `4891` | `{"type":1,"limit":30}`。返回 `data.items` 和按位置对应的 `data.recent_stats`。 |
+| 新品飙升 | `4892` | 同样传 `{"type":1,"limit":30}`。返回 `data.items` 和按位置对应的 `data.badges`。 |
+| 查看更多 | 沿用 `4891` 或 `4892` | 首页并行加载两榜，各取前 5 项展示。“查看更多”切到“热榜”并保留当前子榜，展开该榜已有列表。两榜均成功时，客户端按壁纸类型缓存结果 5 分钟。 |
+| 详情页主壁纸 | `4668` | 传当前壁纸的 `content_id`，读取 `data.detail`，包括标题、标签和各清晰度资源。 |
+| 详情页右侧“热门壁纸推荐” | `4669` | 与主详情并行请求，传同一个 `content_id`。右栏取响应的 `data.hot_in_category`。 |
+| 详情页底部“更多相似壁纸” | 同一次 `4669` | 取另一组 `data.similar_by_tags`。点击推荐卡片后，客户端以新卡片 ID 进入详情，重新取该壁纸的两组推荐。 |
+
+分类树实测依次返回“发现” `-1`、“热榜” `-2`、“动漫插画” `2`、“治愈” `5`、“趣味打工人” `3`、“科幻未来” `4`、“美女人像” `7`、“萌宠” `6`、“风光美景” `1`、“游戏” `22`。例如点“治愈 → 全部”时，列表请求用 `category_l1_id=5, category_l2_id=0`。动态壁纸在分类树中的节点 ID 为 0，在列表请求体中使用 `type=1`。
+
+以文档中已知的动态壁纸 `904419046670592` 实测，向 `4669` 发送 `{"content_id":"904419046670592"}`，一次收到 8 条分类热门和 24 条标签相似推荐。截图底部风格接近的卡片来自服务端返回的标签相似列表。客户端只提交当前壁纸 ID，具体标签权重和排序算法无法从前端确定。此样本用于验证接口结构，截图中“吉卜力乡间小楼”的具体返回条目未经核对。
+
+调用关系可在发布版脚本中核对。[接口及分类树](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/index-Bo5Y95Ht.js) · [首页与榜单切换](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-C7EqvrNs.js) · [详情页请求与字段分配](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/setting-black-8PwzNRxH.js) · [详情页展示](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Detail-JuHWU9FT.js)
