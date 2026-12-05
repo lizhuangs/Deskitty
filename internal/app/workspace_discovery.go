@@ -20,6 +20,19 @@ type discoveryHome struct {
 
 func (h *discoveryHome) currentRank() []OnlineItem { return h.ranks[h.rank] }
 
+// wallpaperCover 在目标尺寸内居中裁切封面，并保持原图比例。
+func wallpaperCover(c ui.C, bitmap gfx.Bitmap, width, height float32) {
+	if bitmap.Width <= 0 || bitmap.Height <= 0 || width <= 0 || height <= 0 {
+		return
+	}
+	sourceWidth, sourceHeight := float32(bitmap.Width), float32(bitmap.Height)
+	scale := max(width/sourceWidth, height/sourceHeight)
+	w, h := sourceWidth*scale, sourceHeight*scale
+	ui.Column(c).Size(width, height).Clip().Children(func() {
+		ui.Image(c, bitmap).Absolute().Size(w, h).Left((width - w) / 2).Top((height - h) / 2)
+	})
+}
+
 func (g *gallery) loadDiscovery(tab int, refresh bool) {
 	h := &g.feeds[tab].discovery
 	if g.client == nil || h.pending != 0 || (h.started && !refresh) {
@@ -144,10 +157,11 @@ func (g *gallery) rankTabs(c ui.C, h *discoveryHome) {
 
 func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 	h := &feed.discovery
-	width := max(1, c.Bounds().Width-64)
+	width := onlineGridWidth(c)
 	var row ui.Box
-	heroWidth := max(1, (width-12)*0.60)
-	if width < 560 {
+	heroWidth := max(1, (width-12)*2/3)
+	stacked := width < 720
+	if stacked {
 		// 窄窗口中让图和榜单共用纵向滚动区域。
 		row = ui.Column(c)
 		heroWidth = width
@@ -175,7 +189,7 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 			})
 		}
 		rankWidth := width
-		if width >= 560 && hero.ID != "" {
+		if !stacked && hero.ID != "" {
 			rankWidth = width - 12 - heroWidth
 		}
 		ui.Column(c).Width(rankWidth).Pad(8).Gap(6).Radius(10).Background(c.Theme().Card).Children(func() {
@@ -187,31 +201,49 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 				}
 			})
 			items := h.currentRank()
+			cardWidth := max(1, rankWidth-16)
+			firstHeight := cardWidth * 9 / 16
+			stripHeight := float32(36)
+			if !stacked && hero.ID != "" {
+				// 标题栏、内边距与行间距占据其余空间，让五项榜单与左侧封面等高。
+				stripHeight = max(25, (heroWidth*9/16-firstHeight-78)/4)
+			}
 			for i, item := range items[:min(len(items), 5)] {
-				entry := ui.Row(c.Key(item.ID)).Items(ui.Center).Gap(6).FillWidth()
-				entry.Hit(gfx.Item(g.cardIndex("rank:"+item.ID)+1), item.Title).Tooltip(item.Title)
-				entry.Children(func() {
-					ui.Text(c, fmt.Sprint(i+1)).Width(14).Muted()
-					key := "online:" + item.ID
-					w, h := float32(58), float32(33)
-					if i == 0 {
-						w, h = 94, 53
-					}
-					ui.Column(c).Size(w, h).Center().Children(func() {
-						if bitmap := g.thumbnails[key]; bitmap.Pix != nil {
-							showImage(c, bitmap, w, h)
-						}
-					})
-					g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
-					ui.Text(c, item.Title).Grow(1).Ellipsis()
-				})
-				if entry.Clicked() {
-					g.openDiscoveryDetail(item)
+				height := stripHeight
+				if i == 0 {
+					height = firstHeight
 				}
+				g.rankCoverCard(c, item, i+1, cardWidth, height)
 			}
 			g.rankStatus(c, h)
 		})
 	})
+}
+
+func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, height float32) {
+	key := "online:" + item.ID
+	card := ui.Column(c.Key("rank:"+item.ID)).Size(width, height).Radius(8).Clip().Background(ui.RGB(43, 48, 60))
+	card.Hit(gfx.Item(g.cardIndex("rank:"+item.ID)+1), item.Title).Tooltip(item.Title)
+	card.Children(func() {
+		if bitmap := g.thumbnails[key]; bitmap.Pix != nil {
+			wallpaperCover(c, bitmap, width, height)
+		}
+		if position == 1 {
+			ui.Text(c, "TOP 1").Absolute().Left(10).Top(0).Pad(5).Bold().Background(ui.RGB(255, 195, 61)).Color(ui.RGB(49, 36, 8))
+			ui.Row(c).Absolute().Left(0).Bottom(0).Width(width).Pad(8).Background(ui.RGBA(0, 0, 0, .56)).Children(func() {
+				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().FillWidth()
+			})
+		} else {
+			ui.Row(c).Absolute().Left(0).Top(0).Size(width, height).PadX(10).Items(ui.Center).Gap(8).Background(ui.RGBA(0, 0, 0, .52)).Children(func() {
+				ui.Text(c, fmt.Sprint(position)).Width(16).Bold().Color(ui.RGB(255, 212, 111))
+				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Ellipsis().Grow(1)
+			})
+		}
+	})
+	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
+	if card.Clicked() {
+		g.openDiscoveryDetail(item)
+	}
 }
 
 func (g *gallery) rankStatus(c ui.C, h *discoveryHome) {

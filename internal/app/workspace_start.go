@@ -57,6 +57,7 @@ func (g *gallery) watchPreferences() {
 }
 
 func (g *gallery) closeWorkspace() {
+	g.leaveDiscoveryDetails()
 	if g.shutdown != nil {
 		g.shutdown()
 	}

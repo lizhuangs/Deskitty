@@ -20,6 +20,7 @@ import (
 
 type gallery struct {
 	workspaceState
+	desktopTrial *desktopPreviewTrial
 	detailPage   *discoveryDetail
 	detailTrail  []OnlineItem
 	application  *app.Application
@@ -282,39 +283,14 @@ func (g *gallery) cards(c ui.C) {
 
 func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 	preview := g.previewImage
-	kind, action := "图片", "设为静态壁纸"
+	action := "设为静态壁纸"
 	if picture.isVideo {
 		preview = g.previewVideo
-		kind, action = "动态", "设为动态壁纸"
+		action = "设为动态壁纸"
 	}
-	card := ui.Column(c.Key(picture.path)).Width(width).Gap(6).Pad(8).Radius(8).Background(c.Theme().Card)
-	card.Hit(gfx.Item(index+1), "预览 "+picture.name)
-	card.Children(func() {
-		bitmap := g.thumbnails[picture.path]
-		imageWidth := max(1, width-16)
-		imageHeight := imageWidth * 9 / 16
-		ui.Column(c).FillWidth().Height(imageHeight).Center().Children(func() {
-			if bitmap.Pix != nil {
-				showImage(c, bitmap, imageWidth, imageHeight)
-			} else {
-				ui.Text(c, kind).Muted()
-			}
-			title := thumbnailTitle(c, picture.name, imageWidth)
-			if title.Hit(ui.ID(c.Key(picture.path).Part("title")), picture.name).Clicked() {
-				preview(picture.path)
-			}
-		})
-		label := mediaSizeLabel(picture.size)
-		if resolution := g.mediaLabels[picture.path]; resolution != "" {
-			label = resolution + " · " + label
-		}
-		if picture.isVideo {
-			label = "动态 · " + label
-		}
-		if picture.path == g.active {
-			label += " · 当前壁纸"
-		}
-		thumbnailBadge(c, label, imageWidth)
+	card := g.coverCard(c, picture.path, gfx.Item(index+1), picture.name, width, g.thumbnails[picture.path], picture.isVideo, func() {
+		g.intent++
+		g.requestSet(picture.path, picture.isVideo, g.intent)
 	})
 	if card.Clicked() {
 		preview(picture.path)
@@ -330,16 +306,6 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 			g.deleteError = ""
 			g.deleteOpen = true
 		}
-	})
-}
-
-func thumbnailTitle(c ui.C, title string, width float32) ui.Box {
-	return ui.Text(c, title).Absolute().Left(10).Bottom(8).MaxWidth(max(1, width-20)).Bold().Color(ui.RGB(255, 255, 255)).Ellipsis()
-}
-
-func thumbnailBadge(c ui.C, label string, width float32) {
-	ui.Row(c).Absolute().Left(12).Top(12).MaxWidth(max(1, width-8)).Pad(3).Radius(4).Background(c.Theme().Card).Children(func() {
-		ui.Text(c, label).FontSize(12).Ellipsis()
 	})
 }
 

@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/video"
 )
 
 type discoveryDetail struct {
@@ -13,6 +13,10 @@ type discoveryDetail struct {
 	loadingRelated, allHot    bool
 	detailError, relatedError string
 	cancel                    context.CancelFunc
+	playTask                  *previewTask
+	player                    *video.Player
+	videoError                string
+	resetScroll               bool
 }
 
 func (g *gallery) openDiscoveryDetail(item OnlineItem) {
@@ -26,10 +30,9 @@ func (g *gallery) openDiscoveryDetail(item OnlineItem) {
 }
 
 func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
-	if g.detailPage != nil && g.detailPage.cancel != nil {
-		g.detailPage.cancel()
-	}
-	page := &discoveryDetail{item: item}
+	g.cancelDesktopPreview()
+	g.detailPage.close()
+	page := &discoveryDetail{item: item, resetScroll: true}
 	g.detailPage = page
 	if g.client == nil {
 		return
@@ -37,6 +40,7 @@ func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
 	ctx, cancel := context.WithCancel(g.lifetime)
 	page.cancel = cancel
 	page.loadingRelated = true
+	g.startDetailVideo(ctx, page)
 	go func() {
 		detail, err := g.client.Detail(ctx, item.ID)
 		g.post(func() {
@@ -76,9 +80,8 @@ func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
 }
 
 func (g *gallery) leaveDiscoveryDetails() {
-	if g.detailPage != nil && g.detailPage.cancel != nil {
-		g.detailPage.cancel()
-	}
+	g.cancelDesktopPreview()
+	g.detailPage.close()
 	g.detailPage = nil
 	g.detailTrail = nil
 	g.lastGrid = nil
@@ -106,19 +109,25 @@ func (g *gallery) discoveryDetailPage(c ui.C) {
 	if g.detailPage != page {
 		return
 	}
-	width := max(1, c.Bounds().Width-64)
-	ui.Scroll(c.Key("detail-scroll:" + page.item.ID)).Grow(1).FillWidth().Children(func() {
+	width := onlineGridWidth(c)
+	area := ui.Scroll(c.Key("detail-scroll:" + page.item.ID)).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(12)
+	if page.resetScroll {
+		area.ScrollState().ScrollTo(0)
+		page.resetScroll = false
+		g.post(func() {})
+	}
+	area.Children(func() {
 		ui.Column(c).FillWidth().Gap(12).Children(func() {
 			if width >= 620 && len(page.hot) > 0 {
-				side := min(float32(260), width/3)
+				side := (width - 14) / 4
 				ui.Row(c).FillWidth().Gap(14).Children(func() {
-					g.discoveryMain(c, page.item, width-side-14)
-					g.discoveryHot(c, page, side)
+					g.discoveryMain(c, page, width-side-14)
+					g.discoveryHot(c, page, side, 1)
 				})
 			} else {
-				g.discoveryMain(c, page.item, width)
+				g.discoveryMain(c, page, width)
 				if len(page.hot) > 0 {
-					g.discoveryHot(c, page, width)
+					g.discoveryHot(c, page, width, max(1, min(3, int(width/150))))
 				}
 			}
 			if g.status != "" {
@@ -154,23 +163,38 @@ func (g *gallery) discoveryDetailPage(c ui.C) {
 			}
 		})
 	})
+	if area.ScrollState().Offset > 0 {
+		if ui.Button(c, "回到顶部").IconOnly().Icon(backToTopIcon).Tooltip("回到顶部").Size(42, 42).Radius(21).Absolute().Right(22).Bottom(16).Clicked() {
+			area.ScrollState().ScrollTo(0)
+			g.post(func() {})
+		}
+	}
 }
 
-func (g *gallery) discoveryMain(c ui.C, item OnlineItem, width float32) {
+func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
+	item := page.item
 	key := "online:" + item.ID
 	height := width * 9 / 16
 	ui.Column(c).Width(width).Gap(8).Children(func() {
 		ui.Column(c).Width(width).Height(height).Radius(8).Background(c.Theme().Card).Center().Children(func() {
-			if image := g.thumbnails[key]; image.Pix != nil {
+			if page.player != nil && page.player.Err() == nil {
+				video.View(c, "动态壁纸播放", page.player).Width(width).Height(height)
+			} else if image := g.thumbnails[key]; image.Pix != nil {
 				showImage(c, image, width, height)
 			} else {
 				ui.Text(c, "壁纸封面").Muted()
 			}
 		})
 		ui.Wrap(c, item.Title)
+		if page.videoError != "" || page.player != nil && page.player.Err() != nil {
+			ui.Text(c, "动态预览加载失败").Muted()
+			if ui.Button(c, "重试播放").Clicked() {
+				g.loadDiscoveryDetail(item)
+			}
+		}
 		ui.Row(c).Gap(8).Children(func() {
-			if ui.Button(c, "预览").Clicked() {
-				g.requestOnlinePreview(item)
+			if ui.Button(c, desktopPreviewLabel).Clicked() {
+				g.previewOnDesktop(item)
 			}
 			if ui.Button(c, "设为壁纸").Disabled(g.applying).Clicked() {
 				g.startOnlineDownload(item, true)
@@ -180,24 +204,20 @@ func (g *gallery) discoveryMain(c ui.C, item OnlineItem, width float32) {
 	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
 }
 
-func (g *gallery) discoveryHot(c ui.C, page *discoveryDetail, width float32) {
+func (g *gallery) discoveryHot(c ui.C, page *discoveryDetail, width float32, columns int) {
 	ui.Column(c).Width(width).Gap(6).Children(func() {
 		ui.Text(c, "热门壁纸推荐")
 		count := len(page.hot)
 		if !page.allHot {
 			count = min(3, count)
 		}
-		for i, item := range page.hot[:count] {
-			key := "online:" + item.ID
-			ui.Row(c.Key("detail-hot:" + item.ID)).FillWidth().Gap(6).Items(ui.Center).Children(func() {
-				if image := g.thumbnails[key]; image.Pix != nil {
-					showImage(c, image, 64, 40)
-				}
-				if ui.Button(c, fmt.Sprintf("%d  %s", i+1, item.Title)).Ghost().Grow(1).Clicked() {
-					g.openDiscoveryDetail(item)
+		cardWidth := (width - 6*float32(columns-1)) / float32(columns)
+		for i := 0; i < count; i += columns {
+			ui.Row(c).Gap(6).Children(func() {
+				for _, item := range page.hot[i:min(i+columns, count)] {
+					g.onlineCardIn(c, item, cardWidth, "detail-hot")
 				}
 			})
-			g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
 		}
 		if len(page.hot) > 3 {
 			label := "展开热门推荐"

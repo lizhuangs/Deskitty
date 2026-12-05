@@ -94,7 +94,7 @@ func TestWorkspaceOnlineContextFavorite(t *testing.T) {
 	}
 }
 
-func TestWorkspaceShowsMediaMetadata(t *testing.T) {
+func TestWorkspaceCoverText(t *testing.T) {
 	cover := workspaceDownloadPNG(t, 60)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -128,14 +128,17 @@ func TestWorkspaceShowsMediaMetadata(t *testing.T) {
 		}
 		return false
 	}
-	waitWorkspace(t, driver, func() bool { return hasText("4×4") })
+	waitWorkspace(t, driver, func() bool { return g.thumbnails[path].Pix != nil })
+	if hasText("4×4") || !hasText("local sample") {
+		t.Fatalf("unexpected local cover text: %v", driver.Snapshot().Texts)
+	}
 	clickGalleryControl(t, driver, "动态壁纸", gfx.PointerButtonPrimary)
-	waitWorkspace(t, driver, func() bool { return g.mediaLabels["online:1"] == "2.14 MB" })
+	waitWorkspace(t, driver, func() bool { return g.thumbnails["online:1"].Pix != nil })
 	if err := driver.Paint(); err != nil {
 		t.Fatal(err)
 	}
-	if !hasText("3840×2160") || !hasText("2.14") {
-		t.Fatalf("missing online media metadata: %v", driver.Snapshot().Texts)
+	if hasText("3840×2160") || hasText(" MB") || !hasText("online sample") {
+		t.Fatalf("unexpected online cover text: %v", driver.Snapshot().Texts)
 	}
 }
 

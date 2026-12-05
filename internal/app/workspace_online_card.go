@@ -6,45 +6,14 @@ import (
 )
 
 func (g *gallery) onlineCard(c ui.C, item OnlineItem, width float32) {
+	g.onlineCardIn(c, item, width, "feed")
+}
+
+func (g *gallery) onlineCardIn(c ui.C, item OnlineItem, width float32, scope string) {
 	key := "online:" + item.ID
-	card := ui.Column(c.Key(key)).Width(width).Gap(6).Pad(8).Radius(8).Background(c.Theme().Card)
-	cardID := gfx.Item(g.cardIndex(key) + 1)
-	applyID := gfx.Item(g.cardIndex("apply:"+key) + 1)
-	card.Hit(cardID, "预览 "+item.Title)
-	card.Children(func() {
-		w := max(1, width-16)
-		h := w * 9 / 16
-		ui.Column(c).FillWidth().Height(h).Center().Children(func() {
-			if bitmap := g.thumbnails[key]; bitmap.Pix != nil {
-				showImage(c, bitmap, w, h)
-			} else {
-				ui.Text(c, "加载封面…").Muted()
-			}
-			thumbnailTitle(c, item.Title, w)
-		})
-		label := "图片"
-		if item.Type == 1 {
-			label = "动态"
-		}
-		if g.favorites != nil && g.favorites.Contains(item.ID) {
-			label += " · 已收藏"
-		}
-		if status, ok := g.downloadsState[item.ID]; ok {
-			label += " · " + status.message
-		}
-		ui.Text(c, label).Ellipsis().Muted()
-		resolution, size := resolutionLabel(item.Width, item.Height), g.mediaLabels[key]
-		if resolution != "" && size != "" {
-			thumbnailBadge(c, resolution+" · "+size, w)
-		} else if resolution != "" || size != "" {
-			thumbnailBadge(c, resolution+size, w)
-		}
-		hover := c.Canvas().Hovered()
-		if hover == cardID || hover == applyID {
-			if ui.Button(c, "设为壁纸").Hit(applyID, "设为壁纸 "+item.Title).Absolute().Right(8).Bottom(8).Clicked() {
-				g.startOnlineDownload(item, true)
-			}
-		}
+	instance := scope + ":" + key
+	card := g.coverCard(c, instance, gfx.Item(g.cardIndex(instance)+1), item.Title, width, g.thumbnails[key], item.Type == 1, func() {
+		g.startOnlineDownload(item, true)
 	})
 	if card.Clicked() {
 		g.openDiscoveryDetail(item)

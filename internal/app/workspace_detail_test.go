@@ -2,12 +2,69 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/vivaui/viva/gfx"
 )
+
+func TestDiscoveryDetailNewPageStartsAtTop(t *testing.T) {
+	g := workspaceTestGallery(t)
+	g.tab = 1
+	g.openDiscoveryDetail(OnlineItem{ID: "first", Title: "First", Type: 2})
+	items := make([]OnlineItem, 40)
+	for i := range items {
+		items[i] = OnlineItem{ID: fmt.Sprint(i + 1), Title: fmt.Sprintf("Related %d", i+1), Type: 2}
+	}
+	g.detailPage.similar = items
+	g.detailPage.hot = items[:3]
+	driver := workspaceTestDriver(t, g)
+	buttonY := func() float32 {
+		for _, hit := range driver.Snapshot().Hits {
+			if hit.Label == desktopPreviewLabel && !hit.IsLabel {
+				return hit.Bounds.Y
+			}
+		}
+		return -1
+	}
+	initialY := buttonY()
+	if initialY <= 0 {
+		t.Fatal("desktop preview button is not visible at page start")
+	}
+	if err := driver.Scroll(gfx.ScrollEvent{X: 200, Y: 300, DeltaY: 1200, Precise: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := driver.Paint(); err != nil {
+		t.Fatal(err)
+	}
+	if buttonY() == initialY {
+		t.Fatal("fixture did not scroll")
+	}
+	clickGalleryControl(t, driver, "回到顶部", gfx.PointerButtonPrimary)
+	if err := driver.Paint(); err != nil {
+		t.Fatal(err)
+	}
+	if y := buttonY(); y != initialY {
+		t.Fatalf("scroll-to-top button ended at y=%v, want %v", y, initialY)
+	}
+	if err := driver.Scroll(gfx.ScrollEvent{X: 200, Y: 300, DeltaY: 1200, Precise: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := driver.Paint(); err != nil {
+		t.Fatal(err)
+	}
+	g.openDiscoveryDetail(items[10])
+	g.detailPage.similar = items
+	g.detailPage.hot = items[:3]
+	if err := driver.Paint(); err != nil {
+		t.Fatal(err)
+	}
+	if y := buttonY(); y != initialY {
+		t.Fatalf("new detail button at y=%v, want %v", y, initialY)
+	}
+}
 
 func TestDiscoveryDetailOpensRelatedAndReturns(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +104,7 @@ func TestDiscoveryDetailOpensRelatedAndReturns(t *testing.T) {
 	}
 	g.openDiscoveryDetail(OnlineItem{ID: "a", Title: "Card a", Type: 1})
 	waitPage("a")
-	clickGalleryControl(t, driver, "1  Hot", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "预览 Hot", gfx.PointerButtonPrimary)
 	waitPage("b")
 	clickGalleryControl(t, driver, "返回", gfx.PointerButtonPrimary)
 	waitPage("a")

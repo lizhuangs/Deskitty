@@ -1,0 +1,50 @@
+package app
+
+import (
+	"context"
+	"time"
+)
+
+const desktopPreviewDuration = 10 * time.Second
+
+type desktopPreviewTrial struct {
+	cancel       context.CancelFunc
+	closeLayer   func()
+	closeControl func()
+	restore      func() error
+}
+
+func (g *gallery) cancelDesktopPreview() {
+	trial := g.desktopTrial
+	if trial == nil {
+		return
+	}
+	g.desktopTrial = nil
+	trial.cancel()
+	if trial.closeControl != nil {
+		trial.closeControl()
+	}
+	if trial.closeLayer != nil {
+		trial.closeLayer()
+	}
+	if trial.restore != nil {
+		if err := trial.restore(); err != nil {
+			g.status = "恢复桌面窗口失败：" + err.Error()
+		}
+	}
+}
+
+func desktopPreviewSeconds(deadline, now time.Time) int {
+	return max(0, int((deadline.Sub(now)+time.Second-1)/time.Second))
+}
+
+func (g *gallery) finishDesktopTrial(trial *desktopPreviewTrial, confirm func()) {
+	if g.desktopTrial != trial || trial == nil {
+		return
+	}
+	g.cancelDesktopPreview()
+	if !g.stopped && confirm != nil {
+		confirm()
+	}
+	g.wake.Invalidate()
+}

@@ -5,10 +5,69 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/vivaui/viva/gfx"
 )
+
+func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
+	g := workspaceTestGallery(t)
+	g.tab = 1
+	g.cardSize.Value = 80
+	feed := &g.feeds[g.tab]
+	feed.loaded, feed.discovery.started = true, true
+	for i := range 30 {
+		item := OnlineItem{ID: fmt.Sprint(i + 1), Title: fmt.Sprintf("素材 %d", i+1), Type: 1}
+		feed.items = append(feed.items, item)
+	}
+	feed.discovery.ranks[0] = feed.items[10:15]
+	driver := workspaceTestDriver(t, g)
+	if err := driver.Resize(1540, 1080); err != nil {
+		t.Fatal(err)
+	}
+	paint := func() map[string]gfx.Rect {
+		t.Helper()
+		for range 3 {
+			if err := driver.Paint(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		bounds := map[string]gfx.Rect{}
+		for _, hit := range driver.Snapshot().Hits {
+			if !hit.IsLabel {
+				bounds[hit.Label] = hit.Bounds
+			}
+		}
+		return bounds
+	}
+	bounds := paint()
+	hero, top, strip := bounds["预览 素材 1"], bounds["素材 11"], bounds["素材 12"]
+	if hero.Width <= top.Width || top.X < hero.X+hero.Width || top.Width < 300 || top.Height < 3*strip.Height || top.Width != strip.Width || strip.Y < top.Y+top.Height {
+		t.Fatalf("unexpected hero/rank geometry: hero=%v top=%v strip=%v", hero, top, strip)
+	}
+	checkRow := func(bounds map[string]gfx.Rect) {
+		t.Helper()
+		var edge float32
+		for label, b := range bounds {
+			if strings.HasPrefix(label, "预览 素材 ") {
+				edge = max(edge, b.X+b.Width)
+			}
+		}
+		right := float32(driver.Snapshot().Width - 32)
+		if bar := bounds["素材列表滚动条"]; bar.Width > 0 {
+			right = bar.X
+		}
+		if gap := right - edge; gap < 0 || gap > 10 {
+			t.Fatalf("right edge %.1f, scrollbar %v", edge, bounds["素材列表滚动条"])
+		}
+	}
+	checkRow(bounds)
+	feed.category = 5
+	checkRow(paint())
+	feed.discovery.fullRank = true
+	checkRow(paint())
+}
 
 func TestWorkspaceBrowseDiscovery(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

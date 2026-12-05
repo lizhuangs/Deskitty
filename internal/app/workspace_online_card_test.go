@@ -30,7 +30,7 @@ func TestOnlineCardHoverAndOpen(t *testing.T) {
 	if !ok {
 		t.Fatal("card missing")
 	}
-	label := "设为壁纸 " + item.Title
+	label := "设为壁纸"
 	if _, ok := bounds(label); ok {
 		t.Fatal("apply visible before hover")
 	}
@@ -40,6 +40,9 @@ func TestOnlineCardHoverAndOpen(t *testing.T) {
 	button, ok := bounds(label)
 	if !ok {
 		t.Fatal("apply missing on hover")
+	}
+	if button.X <= card.X || button.Y <= card.Y || button.X+button.Width > card.X+card.Width || button.Y+button.Height > card.Y+card.Height {
+		t.Fatalf("apply button %v outside cover %v", button, card)
 	}
 	if err := driver.Move(button.X+button.Width/2, button.Y+button.Height/2); err != nil {
 		t.Fatal(err)

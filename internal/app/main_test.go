@@ -53,7 +53,7 @@ func TestGalleryActions(t *testing.T) {
 	if !g.ascending {
 		t.Fatal("click did not change ordering")
 	}
-	clickGalleryControl(t, driver, "test.png", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "预览 test.png", gfx.PointerButtonPrimary)
 	if previewPath != path {
 		t.Fatal("preview did not open for the selected image")
 	}
@@ -149,9 +149,9 @@ func TestThumbnailGrowsWithCardSize(t *testing.T) {
 	}
 	large := canvas.Images()[0].Bounds
 	var title gfx.Rect
-	for _, hit := range driver.Snapshot().Hits {
-		if hit.Label == path {
-			title = hit.Bounds
+	for _, label := range driver.Snapshot().Texts {
+		if label.Value == path {
+			title = label.Bounds
 		}
 	}
 	if title.Height <= 0 || title.Y < large.Y+large.Height/2 || title.Bottom() > large.Bottom() {
@@ -189,7 +189,7 @@ func TestGalleryVideoFilterAndPreview(t *testing.T) {
 			t.Fatal("video filter left an image card visible")
 		}
 	}
-	clickGalleryControl(t, driver, "clip.mp4", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "预览 clip.mp4", gfx.PointerButtonPrimary)
 	if preview != "clip.mp4" {
 		t.Fatalf("video preview received %q", preview)
 	}

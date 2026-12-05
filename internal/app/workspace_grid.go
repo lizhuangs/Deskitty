@@ -30,9 +30,19 @@ func (g *gallery) grid(c ui.C, state *ui.ListState, count int, render func(ui.C,
 	return g.gridWithHeader(c, state, count, nil, render)
 }
 
+func onlineGridWidth(c ui.C) float32 {
+	// 左右各留 20 像素页面边距，右边为滚动条留 12 像素和 4 像素间隙。
+	return max(1, c.Bounds().Width-56)
+}
+
 func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header func(ui.C), render func(ui.C, int, float32)) int {
 	width := min(140+(g.cardSize.Value-30)*420/70, max(1, c.Bounds().Width-56))
 	columns := max(1, int((c.Bounds().Width-40)/(width+10)))
+	if g.tab != 0 {
+		available := onlineGridWidth(c)
+		columns = max(1, int((available+10)/(width+10)))
+		width = (available - float32(columns-1)*10) / float32(columns)
+	}
 	rows := (count + columns - 1) / columns
 	if header != nil {
 		rows++
