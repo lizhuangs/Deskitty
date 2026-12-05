@@ -165,12 +165,12 @@ func (t *desktopTray) themePreviews(c ui.C) {
 			for i, theme := range windowThemes[offset:min(offset+3, len(windowThemes))] {
 				p := theme.palette()
 				selected := theme == t.theme
-				border := p.Border
+				border := c.Theme().Border
 				if selected {
-					border = p.Primary
+					border = c.Theme().Foreground
 				}
 				card := ui.Column(c).Width(0).Grow(1).Radius(8).Pad(6).Gap(4).
-					Background(p.Background).Border(2, border).
+					Background(c.Theme().Background).Border(1, border).
 					Hit(gfx.Item(offset+i+1), theme.label())
 				card.Children(func() {
 					ui.Row(c).FillWidth().Height(12).Radius(3).Background(p.Muted)
@@ -182,7 +182,7 @@ func (t *desktopTray) themePreviews(c ui.C) {
 					if selected {
 						label += " ✓"
 					}
-					ui.Text(c, label).Color(p.Foreground)
+					ui.Text(c, label).Color(c.Theme().Foreground)
 				})
 				if card.Clicked() && !selected {
 					t.applyTheme(theme, t.saved)

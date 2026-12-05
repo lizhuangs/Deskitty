@@ -133,14 +133,20 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 		ui.Column(c).Fill().Children(func() {
 			windowTitlebar(c, title, nil)
 			ui.Row(c).Grow(1).FillWidth().Children(func() {
-				ui.Column(c).Width(112).Shrink(0).Pad(8).Gap(8).Children(func() {
+				ui.Column(c).Width(120).Shrink(0).FillHeight().PadSides(16, 8, 8, 8).Gap(4).Background(c.Theme().Muted).Children(func() {
 					for _, name := range []string{"壁纸切换", "主题", "诊断", "高级", "关于"} {
-						if ui.Button(c, name).FillWidth().Disabled(tab == name).Clicked() {
-							tab = name
-							if name == "关于" && t.update.message == "" {
-								t.checkRelease()
-							}
+						item := ui.Row(c).FillWidth().Radius(8)
+						if tab == name {
+							item.Background(c.Theme().Background)
 						}
+						item.Children(func() {
+							if ui.Button(c, name).Ghost().FillWidth().Clicked() && tab != name {
+								tab = name
+								if name == "关于" && t.update.message == "" {
+									t.checkRelease()
+								}
+							}
+						})
 					}
 				})
 				if tab == "关于" {
@@ -155,6 +161,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 							ui.TextField(c, &proxy, "代理地址", "http://127.0.0.1:7890").FillWidth().Disabled(!proxyEnabled)
 							ui.Wrap(c, "支持 HTTP、HTTPS 和 SOCKS5。保存后用于版本检查和安装包下载。关闭后保留代理地址。")
 						case "主题":
+							ui.Text(c, "外观主题")
 							t.themePreviews(c)
 						case "诊断":
 							memoryDiagnosticsSettings(c, &diagnosticsEnabled, &message)
