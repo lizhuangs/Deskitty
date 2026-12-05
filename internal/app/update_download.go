@@ -20,7 +20,10 @@ const maxDownloadRetries = 10
 
 func (t *desktopTray) updateProxy() string {
 	if t.gallery != nil && t.gallery.library != nil {
-		return t.gallery.library.Settings().UpdateProxy
+		settings := t.gallery.library.Settings()
+		if !settings.UpdateProxyDisabled {
+			return settings.UpdateProxy
+		}
 	}
 	return ""
 }

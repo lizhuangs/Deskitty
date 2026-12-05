@@ -18,7 +18,20 @@ func TestAboutLongReleaseNotesScrollbar(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(driver.Close)
+	buttonWidth := func() float32 {
+		for _, hit := range driver.Snapshot().Hits {
+			if hit.Label == "主题" {
+				return hit.Bounds.Width
+			}
+		}
+		t.Fatal("missing theme button")
+		return 0
+	}
+	before := buttonWidth()
 	clickGalleryControl(t, driver, "关于", gfx.PointerButtonPrimary)
+	if after := buttonWidth(); after != before {
+		t.Fatalf("sidebar width changed from %v to %v", before, after)
+	}
 	for _, hit := range driver.Snapshot().Hits {
 		if hit.Label == "更新说明滚动条" && hit.Bounds.Height > 0 {
 			return

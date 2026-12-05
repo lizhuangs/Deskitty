@@ -111,7 +111,12 @@ func (t *desktopTray) openSettings() {
 }
 
 func (t *desktopTray) settingsPage(title string) ui.PageConfig {
-	proxy := t.updateProxy()
+	var settings appSettings
+	if t.gallery != nil && t.gallery.library != nil {
+		settings = t.gallery.library.Settings()
+	}
+	proxy := settings.UpdateProxy
+	proxyEnabled := proxy != "" && !settings.UpdateProxyDisabled
 	draft := t.schedule.preferences
 	diagnosticsEnabled := !draft.DiagnosticsDisabled
 	enabled := draft.Interval != ""
@@ -128,7 +133,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 		ui.Column(c).Fill().Children(func() {
 			windowTitlebar(c, title, nil)
 			ui.Row(c).Grow(1).FillWidth().Children(func() {
-				ui.Column(c).Width(112).Pad(8).Gap(8).Children(func() {
+				ui.Column(c).Width(112).Shrink(0).Pad(8).Gap(8).Children(func() {
 					for _, name := range []string{"壁纸切换", "主题", "诊断", "高级", "关于"} {
 						if ui.Button(c, name).FillWidth().Disabled(tab == name).Clicked() {
 							tab = name
@@ -139,16 +144,16 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 					}
 				})
 				if tab == "关于" {
-					ui.Column(c).Grow(1).FillHeight().Pad(16).Gap(8).Children(func() { t.about(c) })
+					ui.Column(c).Width(0).Grow(1).FillHeight().Pad(16).Gap(8).Children(func() { t.about(c) })
 					return
 				}
 				ui.Scroll(c).Grow(1).FillWidth().Children(func() {
 					ui.Column(c).FillWidth().Pad(16).Gap(12).Children(func() {
 						switch tab {
 						case "高级":
-							ui.Text(c, "更新代理")
-							ui.TextField(c, &proxy, "代理地址", "http://127.0.0.1:7890").FillWidth()
-							ui.Wrap(c, "支持 HTTP、HTTPS 和 SOCKS5，无需填写账号密码。留空使用默认网络。保存后用于版本检查和安装包下载。")
+							ui.Checkbox(c, &proxyEnabled, "启用更新代理")
+							ui.TextField(c, &proxy, "代理地址", "http://127.0.0.1:7890").FillWidth().Disabled(!proxyEnabled)
+							ui.Wrap(c, "支持 HTTP、HTTPS 和 SOCKS5。保存后用于版本检查和安装包下载。关闭后保留代理地址。")
 						case "主题":
 							t.themePreviews(c)
 						case "诊断":
@@ -217,7 +222,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 						next.Interval = ""
 					}
 					t.gallery.application.Post(func() {
-						if err := t.save(next, proxy); err != nil {
+						if err := t.save(next, proxy, proxyEnabled); err != nil {
 							message = "保存失败：" + err.Error()
 							t.settingsWake.Invalidate()
 						} else if t.settings != nil {
@@ -230,10 +235,13 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 	}}
 }
 
-func (t *desktopTray) save(prefs wallpaperPreferences, proxy string) error {
+func (t *desktopTray) save(prefs wallpaperPreferences, proxy string, proxyEnabled bool) error {
 	address, err := parseUpdateProxy(proxy)
 	if err != nil {
 		return err
+	}
+	if proxyEnabled && address == nil {
+		return errors.New("请填写代理地址")
 	}
 	proxy = ""
 	if address != nil {
@@ -251,7 +259,11 @@ func (t *desktopTray) save(prefs wallpaperPreferences, proxy string) error {
 			return err
 		}
 	}
-	if err := t.gallery.library.UpdatePreferences(func(s *appSettings) { s.Wallpaper = prefs; s.UpdateProxy = proxy }); err != nil {
+	if err := t.gallery.library.UpdatePreferences(func(s *appSettings) {
+		s.Wallpaper = prefs
+		s.UpdateProxy = proxy
+		s.UpdateProxyDisabled = !proxyEnabled
+	}); err != nil {
 		if prefs.Autostart != previous.Autostart {
 			if restoreErr := setLoginStartup(previous.Autostart); restoreErr != nil {
 				log.Printf("Restore login startup: %v", restoreErr)

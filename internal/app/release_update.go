@@ -63,16 +63,14 @@ func (t *desktopTray) about(c ui.C) {
 			}
 			if err == nil {
 				err = startInstaller(path)
-				if err != nil {
-					err = fmt.Errorf("启动安装程序失败：%w", err)
-					os.RemoveAll(filepath.Dir(path))
-				}
-			}
-			t.gallery.application.Post(func() {
 				if err == nil {
 					t.gallery.application.Quit()
 					return
 				}
+				err = fmt.Errorf("启动更新助手失败：%w", err)
+				os.RemoveAll(filepath.Dir(path))
+			}
+			t.gallery.application.Post(func() {
 				t.update.busy = false
 				t.update.message = "更新失败：" + err.Error()
 				t.update.progress.speed = 0

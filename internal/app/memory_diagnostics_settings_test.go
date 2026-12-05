@@ -19,7 +19,7 @@ func TestMemoryDiagnosticsSettingsPersistAndApply(t *testing.T) {
 		t.Fatal("diagnostics must default to enabled")
 	}
 	for _, disabled := range []bool{true, false} {
-		if err := tray.save(wallpaperPreferences{DiagnosticsDisabled: disabled}, ""); err != nil {
+		if err := tray.save(wallpaperPreferences{DiagnosticsDisabled: disabled}, "", false); err != nil {
 			t.Fatal(err)
 		}
 		reopened, err := openLocalLibrary(dir, nil)
@@ -28,6 +28,35 @@ func TestMemoryDiagnosticsSettingsPersistAndApply(t *testing.T) {
 		}
 		if reopened.Settings().Wallpaper.DiagnosticsDisabled != disabled || memoryDiagnostics.disabled != disabled {
 			t.Fatal("saved preference must apply immediately and survive reopening")
+		}
+	}
+}
+
+func TestProxySwitchRemembersAddress(t *testing.T) {
+	dir := t.TempDir()
+	library, err := openLocalLibrary(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const address = "http://127.0.0.1:7890"
+	if err := library.UpdatePreferences(func(s *appSettings) { s.UpdateProxy = address }); err != nil {
+		t.Fatal(err)
+	}
+	tray := &desktopTray{gallery: &gallery{workspaceState: workspaceState{library: library}}}
+	if tray.updateProxy() != address {
+		t.Fatal("existing proxy must stay enabled")
+	}
+	for _, enabled := range []bool{false, true} {
+		if err := tray.save(library.Settings().Wallpaper, address, enabled); err != nil {
+			t.Fatal(err)
+		}
+		reopened, err := openLocalLibrary(dir, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tray.gallery.library = reopened
+		if reopened.Settings().UpdateProxy != address || (tray.updateProxy() == address) != enabled {
+			t.Fatalf("incorrect saved proxy state: enabled=%v", enabled)
 		}
 	}
 }
