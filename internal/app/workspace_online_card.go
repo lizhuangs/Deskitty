@@ -20,8 +20,10 @@ func (g *gallery) onlineCard(c ui.C, item OnlineItem, width float32) {
 			} else {
 				ui.Text(c, "加载封面…").Muted()
 			}
+			ui.Row(c).Absolute().Left(0).Bottom(0).Width(w).Pad(4).Background(c.Theme().Card).Children(func() {
+				ui.Text(c, item.Title).Bold().Ellipsis()
+			})
 		})
-		ui.Text(c, item.Title).Ellipsis()
 		label := "图片"
 		if item.Type == 1 {
 			label = "▶ 视频"
@@ -35,9 +37,9 @@ func (g *gallery) onlineCard(c ui.C, item OnlineItem, width float32) {
 		ui.Text(c, label).Ellipsis().Muted()
 		resolution, size := resolutionLabel(item.Width, item.Height), g.mediaLabels[key]
 		if resolution != "" && size != "" {
-			ui.Wrap(c, resolution+" · "+size).Muted()
+			thumbnailBadge(c, resolution+" · "+size, w)
 		} else if resolution != "" || size != "" {
-			ui.Wrap(c, resolution+size).Muted()
+			thumbnailBadge(c, resolution+size, w)
 		}
 		hover := c.Canvas().Hovered()
 		if hover == cardID || hover == applyID {

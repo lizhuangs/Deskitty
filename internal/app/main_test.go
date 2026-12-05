@@ -148,6 +148,15 @@ func TestThumbnailGrowsWithCardSize(t *testing.T) {
 		t.Fatalf("expected a thumbnail after resizing, got %d images", len(canvas.Images()))
 	}
 	large := canvas.Images()[0].Bounds
+	var title gfx.Rect
+	for _, hit := range driver.Snapshot().Hits {
+		if hit.Label == path {
+			title = hit.Bounds
+		}
+	}
+	if title.Height <= 0 || title.Y < large.Y+large.Height/2 || title.Bottom() > large.Bottom() {
+		t.Fatalf("title must be inside the bottom of the thumbnail: title=%+v image=%+v", title, large)
+	}
 	if large.Width < 500 || large.Height < 280 || large.Height <= small.Height*3 {
 		t.Fatalf("thumbnail did not grow enough: %+v to %+v", small, large)
 	}

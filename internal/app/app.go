@@ -300,7 +300,7 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 				ui.Text(c, kind).Muted()
 			}
 		})
-		if ui.Button(c, picture.name).Ghost().FillWidth().Clicked() {
+		if ui.Button(c, picture.name).Ghost().Absolute().Left(8).Bottom(8).Width(imageWidth).Background(c.Theme().Card).Clicked() {
 			preview(picture.path)
 		}
 		label := mediaSizeLabel(picture.size)
@@ -313,7 +313,7 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 		if picture.path == g.active {
 			label += " · 当前壁纸"
 		}
-		ui.Wrap(c, label).Muted()
+		thumbnailBadge(c, label, imageWidth)
 	})
 	if card.Clicked() {
 		preview(picture.path)
@@ -329,6 +329,12 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 			g.deleteError = ""
 			g.deleteOpen = true
 		}
+	})
+}
+
+func thumbnailBadge(c ui.C, label string, width float32) {
+	ui.Row(c).Absolute().Left(12).Top(12).MaxWidth(max(1, width-8)).Pad(3).Radius(4).Background(c.Theme().Card).Children(func() {
+		ui.Text(c, label).FontSize(12).Ellipsis()
 	})
 }
 

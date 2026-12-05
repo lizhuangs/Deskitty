@@ -137,7 +137,7 @@ func (g *gallery) localDisplayOptions(c ui.C) {
 			g.persistPreferences()
 		}
 		ui.Text(c, "卡片大小")
-		ui.Slider(c, &g.cardSize).Range(30, 100).Step(10).FillWidth().Label("卡片大小")
+		ui.Slider(c, &g.cardSize).Range(30, 100).Step(5).FillWidth().Label("卡片大小")
 	})
 }
 
