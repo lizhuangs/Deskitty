@@ -37,7 +37,13 @@ type releaseUpdate struct {
 }
 
 func (t *desktopTray) about(c ui.C) {
-	ui.Text(c, "Deskitty "+t.version)
+	ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
+		ui.Image(c, logoArt(t.logo).bitmap).Size(48, 48)
+		ui.Column(c).Gap(4).Children(func() {
+			ui.Text(c, "Deskitty "+t.version)
+			ui.Text(c, "把桌面最暖的一角留给你。").Muted()
+		})
+	})
 	ui.Wrap(c, t.update.message)
 	if p := t.update.progress; p.total > 0 {
 		ui.Progress(c, float32(p.bytes)/float32(p.total)).FillWidth()
@@ -85,7 +91,10 @@ func (t *desktopTray) about(c ui.C) {
 				t.releaseNotes(c)
 			})
 		})
+	} else {
+		ui.Spacer(c).Grow(1)
 	}
+	t.logoPicker(c)
 }
 
 var releaseNotesLink = regexp.MustCompile(`^\[([^\]]+)\]\((https?://[^\s]+)\)$`)

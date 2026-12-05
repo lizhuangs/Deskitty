@@ -26,8 +26,9 @@ Name: "desktopicon"; Description: "创建桌面快捷方式"; Flags: unchecked
 Filename: "{app}\Deskitty.exe"; WorkingDir: "{app}"; Description: "现在启动"; Flags: postinstall nowait runasoriginaluser
 
 [Files]
+Source: "Deskitty-desktop.ico"; DestDir: "{app}"; Permissions: users-modify; Tasks: desktopicon; Flags: onlyifdoesntexist
 Source: "Deskitty.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Deskitty\Deskitty"; Filename: "{app}\Deskitty.exe"; WorkingDir: "{app}"; Tasks: startmenu
-Name: "{autodesktop}\Deskitty"; Filename: "{app}\Deskitty.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\Deskitty"; Filename: "{app}\Deskitty.exe"; IconFilename: "{app}\Deskitty-desktop.ico"; WorkingDir: "{app}"; Tasks: desktopicon
