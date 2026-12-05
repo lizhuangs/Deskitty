@@ -3,7 +3,6 @@ package app
 import (
 	"errors"
 	"log"
-	"runtime"
 	"time"
 
 	"github.com/vivaui/viva/app"
@@ -170,9 +169,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 							}).Grow(1).Label("启动显示方式")
 						})
 					})
-					if runtime.GOOS == "windows" {
-						memoryDiagnosticsSettings(c, &diagnosticsEnabled, &message)
-					}
+					memoryDiagnosticsSettings(c, &diagnosticsEnabled, &message)
 				})
 			})
 			ui.Row(c).FillWidth().Shrink(0).Items(ui.Center).Gap(12).

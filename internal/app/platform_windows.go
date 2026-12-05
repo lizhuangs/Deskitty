@@ -11,7 +11,7 @@ const sampleDirectory = `E:\images\wallpaper`
 
 func (*desktopVideo) backgroundOverridden() bool { return false }
 
-func initializePlatform() (func(), error) { return startMemoryDiagnostics(), nil }
+func initializePlatform() (func(), error) { return func() {}, nil }
 
 func openVideoPlayer(path string) (*video.Player, func(), error) {
 	recordMemoryDiagnostic("preview_open_begin", map[string]any{"file": filepath.Base(path)})

@@ -7,6 +7,32 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+func TestSettingsPageIncludesMemoryDiagnostics(t *testing.T) {
+	for _, height := range []int{580, 900} {
+		tray := &desktopTray{palette: windowTheme("graphite").palette()}
+		config := app.Config{Width: 540, Height: height, Title: "Deskitty — 设置"}
+		driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage(config.Title)), config), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(driver.Close)
+		wanted := map[string]bool{"记录内存诊断日志": false, "清除诊断日志": false, "保存": false}
+		if height == 580 {
+			delete(wanted, "清除诊断日志")
+		}
+		for _, hit := range driver.Snapshot().Hits {
+			if _, ok := wanted[hit.Label]; ok {
+				wanted[hit.Label] = true
+			}
+		}
+		for label, found := range wanted {
+			if !found {
+				t.Errorf("settings page at height %d missing %s", height, label)
+			}
+		}
+	}
+}
+
 func TestSettingsSaveFitsAtMinimumHeight(t *testing.T) {
 	tray := &desktopTray{palette: windowTheme("graphite").palette()}
 	config := app.Config{Width: 440, Height: 360, Title: "Deskitty — 设置"}

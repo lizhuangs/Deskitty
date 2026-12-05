@@ -384,6 +384,8 @@ func Run(version string) {
 		return
 	}
 	defer cleanup()
+	stopDiagnostics := startMemoryDiagnostics()
+	defer stopDiagnostics()
 	g := &gallery{cardSize: ui.SliderState{Value: 60}, apply: applyStaticWallpaper}
 	tray := &desktopTray{gallery: g}
 	defer func() {
