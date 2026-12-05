@@ -4,7 +4,7 @@
 
 | 触发方式 | 产物位置 |
 | --- | --- |
-| 推送 GitHub 的 `main` 分支，或在 Actions 页面选择分支后手动运行 | 测试与打包产物在该次 Actions 运行的 **Artifacts** 区域，测试构建版本为 `0.0.0`。 |
+| 推送 GitHub 的 `main` 分支，或在 Actions 页面选择分支后手动运行 | 测试与打包产物在该次 Actions 运行的 **Artifacts** 区域，构建版本取最新正式 Git tag（按版本号排序）。 |
 | 向 GitHub 推送 `v主版本.次版本.修订号` 格式的标签 | 所有平台通过后，发布任务将安装包与 `SHA256SUMS.txt` 上传到 **Releases**。安装包版本取标签去掉 `v` 后的三段数字。 |
 
 标签由发布者创建并推送。看到 Actions 构建成功、Releases 和 Tags 仍为空时，先检查这次运行是由分支推送还是标签推送触发。发布任务复用 GitHub 提供的 `GITHUB_TOKEN`，其 `contents: write` 权限仅在发布任务中启用。
@@ -39,3 +39,9 @@
 首发标签为 `v0.0.1`，指向提交 `1c2e97d`。对应的标签构建完成后自动发布了 Windows EXE、Deepin DEB、两份 macOS DMG 和 `SHA256SUMS.txt`。两种 DMG 都通过挂载验证，四个安装包的 GitHub SHA-256 记录都与校验文件一致。 [首发构建记录](https://github.com/lizhuangs/Deskitty/actions/runs/47367768246) · [v0.0.1 Release](https://github.com/lizhuangs/Deskitty/releases/tag/v0.0.1)
 
 Windows 本地构建命令和打包工具下载来源见 [Windows 安装包打包说明](windows-packaging.md)。
+
+## 本地打包版本
+
+先从发布远程同步标签：`git fetch git@github.com:lizhuangs/Deskitty.git --tags`。
+运行 `bash scripts/build-deb.sh`、`bash scripts/build-macos.sh` 或 `pwsh -File scripts/build-windows.ps1`，默认使用最新 `vMAJOR.MINOR.PATCH` 标签。显式版本参数必须对应已有标签；没有标签时停止打包。
+普通 `go build` 的版本为 `dev`；正式打包通过 `-X main.version` 写入标签版本。打包当前工作区代码，Debian 构建记录同时记录版本标签、源码提交和修改状态。

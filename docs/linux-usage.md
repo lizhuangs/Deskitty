@@ -13,7 +13,7 @@
 在安装包所在目录运行：
 
 ```bash
-sudo apt install ./deskitty_0.3.3_amd64.deb
+sudo apt install ./deskitty_<版本>_amd64.deb
 deskitty
 ```
 
@@ -70,7 +70,7 @@ sudo apt remove deskitty
 
 ```bash
 scripts/go-linux.sh test ./...
-bash scripts/build-deb.sh 0.3.3
+bash scripts/build-deb.sh
 ```
 
 可通过 `GO_BIN=/path/to/go` 指定 Go。输出在 `dist/`，包含 `.deb`、SHA-256 和构建记录。

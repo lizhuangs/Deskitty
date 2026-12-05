@@ -15,6 +15,9 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - id: version
         shell: bash
         run: |
@@ -25,7 +28,7 @@ jobs:
             fi
             echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
-            echo 'version=0.0.0' >> "$GITHUB_OUTPUT"
+            echo "version=$(bash scripts/release-version.sh)" >> "$GITHUB_OUTPUT"
           fi
 
   windows:
@@ -37,6 +40,8 @@ jobs:
       GOARCH: amd64
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -55,6 +60,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -86,6 +93,8 @@ jobs:
       CGO_ENABLED: '1'
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod

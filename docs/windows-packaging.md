@@ -15,7 +15,7 @@
 
 ## 构建 EXE 安装包
 
-在仓库根目录运行 `pwsh -File scripts/build-windows.ps1 -Version 1.0.2`，即可使用仓库中的 `packaging/deskitty.iss` 构建。安装包生成在 `dist/Deskitty-Setup-x64.exe`。以下保留手动步骤，便于检查编译器下载和安装配置。
+在仓库根目录运行 `pwsh -File scripts/build-windows.ps1`，即可使用仓库中的 `packaging/deskitty.iss` 构建。安装包生成在 `dist/Deskitty-Setup-x64.exe`。以下保留手动步骤，便于检查编译器下载和安装配置。
 
 在仓库根目录用 PowerShell 构建 Windows x64 应用，并把工具下载到同一个临时打包目录。
 
@@ -24,7 +24,9 @@ $pack = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('DeskittyPackag
 $env:GOOS = 'windows'
 $env:GOARCH = 'amd64'
 $env:CGO_ENABLED = '0'
-go build -ldflags '-H windowsgui -s -w' -o (Join-Path $pack.FullName 'Deskitty.exe') .
+$version = bash scripts/release-version.sh
+if ($LASTEXITCODE -ne 0) { throw 'Could not resolve release tag.' }
+go build -ldflags "-H windowsgui -s -w -X main.version=$version" -o (Join-Path $pack.FullName 'Deskitty.exe') .
 if ($LASTEXITCODE -ne 0) { throw 'Deskitty build failed.' }
 
 $compiler = Join-Path $pack.FullName 'innosetup-6.5.4.exe'

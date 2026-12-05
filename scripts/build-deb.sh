@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 022
 cd "$(dirname "$0")/.."
-version="${1:-0.3.0}"
+version="$(bash scripts/release-version.sh "${1:-}")"
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+~.-][a-zA-Z0-9.+~-]+)?$ ]]; then
   echo "Invalid Debian version: $version" >&2
   exit 1
@@ -52,6 +52,7 @@ Description: Local and online wallpaper gallery for Deepin X11
 EOF
 {
   echo "Deskitty $version"
+  echo "Version tag: v$version"
   echo "Source: $(git rev-parse HEAD)"
   echo "Tracked changes: $(git status --porcelain --untracked-files=no | wc -l)"
   "$go_bin" version

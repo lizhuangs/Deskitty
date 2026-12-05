@@ -1,11 +1,13 @@
 param(
-    [Parameter(Mandatory)]
     [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')]
     [string] $Version
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+$resolvedVersion = & bash (Join-Path $PSScriptRoot 'release-version.sh') $Version
+if ($LASTEXITCODE -ne 0) { throw 'Could not resolve release tag.' }
+$Version = $resolvedVersion.Trim()
 $stage = Join-Path $root '.build/windows-x64'
 $dist = Join-Path $root 'dist'
 New-Item -Force -ItemType Directory -Path $stage, $dist | Out-Null

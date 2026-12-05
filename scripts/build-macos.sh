@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version="${1:?Usage: build-macos.sh MAJOR.MINOR.PATCH}"
+version="$(bash scripts/release-version.sh "${1:-}")"
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Invalid application version: $version" >&2
   exit 1
