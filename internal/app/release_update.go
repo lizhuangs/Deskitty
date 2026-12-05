@@ -6,6 +6,7 @@ import (
 	"go/version"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -81,11 +83,52 @@ func (t *desktopTray) about(c ui.C) {
 	if t.update.tag != "" {
 		ui.Text(c, t.update.tag+" 更新说明")
 		ui.Scroll(c).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarLabels("更新说明滚动条", "").Children(func() {
-			ui.Column(c).FillWidth().Pad(8).Children(func() {
-				ui.Wrap(c, t.update.notes).FillWidth()
+			ui.Column(c).FillWidth().Pad(8).Gap(8).Children(func() {
+				t.releaseNotes(c)
 			})
 		})
 	}
+}
+
+var releaseNotesLink = regexp.MustCompile(`^\[([^\]]+)\]\((https?://[^\s]+)\)$`)
+
+func (t *desktopTray) releaseNotes(c ui.C) {
+	lines := strings.Split(strings.ReplaceAll(t.update.notes, "\r\n", "\n"), "\n")
+	start := 0
+	flush := func(end int) {
+		if start < end {
+			ui.Wrap(c, strings.Join(lines[start:end], "\n")).FillWidth()
+		}
+	}
+	for i, raw := range lines {
+		line := strings.TrimSpace(raw)
+		title := strings.TrimLeft(line, "#")
+		switch {
+		case line == "":
+			flush(i)
+		case len(line)-len(title) >= 1 && len(line)-len(title) <= 6 && strings.HasPrefix(title, " "):
+			flush(i)
+			ui.Wrap(c, strings.TrimSpace(title)).FillWidth()
+		default:
+			match := releaseNotesLink.FindStringSubmatch(line)
+			if match == nil {
+				continue
+			}
+			target, err := url.Parse(match[2])
+			if err != nil || target.Hostname() == "" || target.User != nil {
+				continue
+			}
+			flush(i)
+			if ui.Button(c, match[1]).Ghost().Color(c.Theme().Primary).Clicked() {
+				if err := app.OpenURL(target.String()); err != nil {
+					t.update.message = "无法打开链接：" + err.Error()
+					t.settingsWake.Invalidate()
+				}
+			}
+		}
+		start = i + 1
+	}
+	flush(len(lines))
 }
 
 func (t *desktopTray) checkRelease() {

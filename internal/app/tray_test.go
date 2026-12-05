@@ -27,6 +27,33 @@ func TestAboutLongReleaseNotesScrollbar(t *testing.T) {
 	t.Fatal("long release notes have no scrollbar")
 }
 
+func TestAboutReleaseNotesTitleAndLink(t *testing.T) {
+	const target = "https://github.com/lizhuangs/Deskitty/compare/v0.0.4...v0.0.5"
+	tray := &desktopTray{update: releaseUpdate{message: "发现新版本", tag: "v0.0.5", notes: "## 功能更新\r\n\r\n[完整代码变更](" + target + ")"}}
+	driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 680, Height: 540}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(driver.Close)
+	clickGalleryControl(t, driver, "关于", gfx.PointerButtonPrimary)
+	found := false
+	for _, item := range driver.Snapshot().Texts {
+		if strings.Contains(item.Value, "##") || strings.Contains(item.Value, target) {
+			t.Fatal("unexpected Markdown source", item.Value)
+		}
+		if item.Value == "功能更新" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("missing heading")
+	}
+	clickGalleryControl(t, driver, "完整代码变更", gfx.PointerButtonPrimary)
+	if got, ok := driver.LastOpenedURL(); !ok || got != target {
+		t.Fatalf("opened %q", got)
+	}
+}
+
 func TestSettingsThemePreviews(t *testing.T) {
 	saved, err := openWindowState(t.TempDir())
 	if err != nil {
