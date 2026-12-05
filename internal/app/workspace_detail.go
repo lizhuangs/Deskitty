@@ -1,0 +1,212 @@
+package app
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/vivaui/viva/ui"
+)
+
+type discoveryDetail struct {
+	item                      OnlineItem
+	hot, similar              []OnlineItem
+	loadingRelated, allHot    bool
+	detailError, relatedError string
+	cancel                    context.CancelFunc
+}
+
+func (g *gallery) openDiscoveryDetail(item OnlineItem) {
+	if item.ID == "" || g.detailPage != nil && item.ID == g.detailPage.item.ID {
+		return
+	}
+	if g.detailPage != nil {
+		g.detailTrail = append(g.detailTrail, g.detailPage.item)
+	}
+	g.loadDiscoveryDetail(item)
+}
+
+func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
+	if g.detailPage != nil && g.detailPage.cancel != nil {
+		g.detailPage.cancel()
+	}
+	page := &discoveryDetail{item: item}
+	g.detailPage = page
+	if g.client == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(g.lifetime)
+	page.cancel = cancel
+	page.loadingRelated = true
+	go func() {
+		detail, err := g.client.Detail(ctx, item.ID)
+		g.post(func() {
+			if g.detailPage != page || ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				page.detailError = "详情加载失败：" + err.Error()
+				return
+			}
+			if detail.Type == 0 {
+				detail.Type = item.Type
+			}
+			if detail.CoverURL == "" {
+				detail.CoverURL = item.CoverURL
+			}
+			if detail.Title == "" {
+				detail.Title = item.Title
+			}
+			page.item = detail
+		})
+	}()
+	go func() {
+		hot, similar, err := g.client.related(ctx, item.ID)
+		g.post(func() {
+			if g.detailPage != page || ctx.Err() != nil {
+				return
+			}
+			page.loadingRelated = false
+			if err != nil {
+				page.relatedError = "推荐加载失败：" + err.Error()
+				return
+			}
+			page.hot, page.similar = hot, similar
+		})
+	}()
+}
+
+func (g *gallery) leaveDiscoveryDetails() {
+	if g.detailPage != nil && g.detailPage.cancel != nil {
+		g.detailPage.cancel()
+	}
+	g.detailPage = nil
+	g.detailTrail = nil
+	g.lastGrid = nil
+}
+
+func (g *gallery) backDiscoveryDetail() {
+	last := len(g.detailTrail) - 1
+	if last < 0 {
+		g.leaveDiscoveryDetails()
+		return
+	}
+	item := g.detailTrail[last]
+	g.detailTrail = g.detailTrail[:last]
+	g.loadDiscoveryDetail(item)
+}
+
+func (g *gallery) discoveryDetailPage(c ui.C) {
+	page := g.detailPage
+	ui.Row(c).Items(ui.Center).Gap(10).Children(func() {
+		if ui.Button(c, "返回").Clicked() {
+			g.backDiscoveryDetail()
+		}
+		ui.Text(c, "壁纸详情")
+	})
+	if g.detailPage != page {
+		return
+	}
+	width := max(1, c.Bounds().Width-64)
+	ui.Scroll(c.Key("detail-scroll:" + page.item.ID)).Grow(1).FillWidth().Children(func() {
+		ui.Column(c).FillWidth().Gap(12).Children(func() {
+			if width >= 620 && len(page.hot) > 0 {
+				side := min(float32(260), width/3)
+				ui.Row(c).FillWidth().Gap(14).Children(func() {
+					g.discoveryMain(c, page.item, width-side-14)
+					g.discoveryHot(c, page, side)
+				})
+			} else {
+				g.discoveryMain(c, page.item, width)
+				if len(page.hot) > 0 {
+					g.discoveryHot(c, page, width)
+				}
+			}
+			if g.status != "" {
+				ui.Wrap(c, g.status).Muted()
+			}
+			if page.detailError != "" || page.relatedError != "" {
+				if page.detailError != "" {
+					ui.Wrap(c, page.detailError)
+				}
+				if page.relatedError != "" {
+					ui.Wrap(c, page.relatedError)
+				}
+				if ui.Button(c, "重新加载详情").Clicked() {
+					g.loadDiscoveryDetail(page.item)
+				}
+			}
+			ui.Text(c, "更多相似壁纸")
+			switch {
+			case page.loadingRelated:
+				ui.Text(c, "正在加载推荐…").Muted()
+			case len(page.similar) == 0 && page.relatedError == "":
+				ui.Text(c, "暂无相似壁纸").Muted()
+			default:
+				columns := max(1, min(4, int((width+10)/190)))
+				w := (width - float32(columns-1)*10) / float32(columns)
+				for i := 0; i < len(page.similar); i += columns {
+					ui.Row(c).Gap(10).Children(func() {
+						for _, item := range page.similar[i:min(i+columns, len(page.similar))] {
+							g.onlineCard(c, item, w)
+						}
+					})
+				}
+			}
+		})
+	})
+}
+
+func (g *gallery) discoveryMain(c ui.C, item OnlineItem, width float32) {
+	key := "online:" + item.ID
+	height := width * 9 / 16
+	ui.Column(c).Width(width).Gap(8).Children(func() {
+		ui.Column(c).Width(width).Height(height).Radius(8).Background(c.Theme().Card).Center().Children(func() {
+			if image := g.thumbnails[key]; image.Pix != nil {
+				showImage(c, image, width, height)
+			} else {
+				ui.Text(c, "壁纸封面").Muted()
+			}
+		})
+		ui.Wrap(c, item.Title)
+		ui.Row(c).Gap(8).Children(func() {
+			if ui.Button(c, "预览").Clicked() {
+				g.requestOnlinePreview(item)
+			}
+			if ui.Button(c, "设为壁纸").Disabled(g.applying).Clicked() {
+				g.startOnlineDownload(item, true)
+			}
+		})
+	})
+	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
+}
+
+func (g *gallery) discoveryHot(c ui.C, page *discoveryDetail, width float32) {
+	ui.Column(c).Width(width).Gap(6).Children(func() {
+		ui.Text(c, "热门壁纸推荐")
+		count := len(page.hot)
+		if !page.allHot {
+			count = min(3, count)
+		}
+		for i, item := range page.hot[:count] {
+			key := "online:" + item.ID
+			ui.Row(c.Key("detail-hot:" + item.ID)).FillWidth().Gap(6).Items(ui.Center).Children(func() {
+				if image := g.thumbnails[key]; image.Pix != nil {
+					showImage(c, image, 64, 40)
+				}
+				if ui.Button(c, fmt.Sprintf("%d  %s", i+1, item.Title)).Ghost().Grow(1).Clicked() {
+					g.openDiscoveryDetail(item)
+				}
+			})
+			g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
+		}
+		if len(page.hot) > 3 {
+			label := "展开热门推荐"
+			if page.allHot {
+				label = "收起热门推荐"
+			}
+			if ui.Button(c, label).Ghost().Clicked() {
+				page.allHot = !page.allHot
+			}
+		}
+	})
+}

@@ -25,6 +25,10 @@ func (g *gallery) workspacePage(c ui.C) {
 				g.stopDynamicWallpaper()
 			}
 		})
+		if g.tab != 0 && g.detailPage != nil {
+			g.discoveryDetailPage(c)
+			return
+		}
 		if g.tab == 0 {
 			g.localToolbar(c)
 		} else {

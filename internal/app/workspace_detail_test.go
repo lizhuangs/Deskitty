@@ -1,0 +1,114 @@
+package app
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/vivaui/viva/gfx"
+)
+
+func TestDiscoveryDetailOpensRelatedAndReturns(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			ID string `json:"content_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+			return
+		}
+		var data any
+		switch r.URL.Path {
+		case "/4668":
+			data = map[string]any{"detail": OnlineItem{ID: request.ID, Title: "Detail " + request.ID, Type: 1}}
+		case "/4669":
+			data = map[string]any{"hot_in_category": []OnlineItem{{ID: "b", Title: "Hot", Type: 1}}, "similar_by_tags": []OnlineItem{{ID: "c", Title: "Similar", Type: 1}}}
+		default:
+			data = map[string]any{}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": data})
+	}))
+	defer server.Close()
+	g := workspaceTestGallery(t)
+	g.tab = 1
+	g.feeds[1].loaded = true
+	g.client = &OnlineClient{BaseURL: server.URL + "/", HTTP: server.Client()}
+	driver := workspaceTestDriver(t, g)
+	waitPage := func(id string) {
+		t.Helper()
+		waitWorkspace(t, driver, func() bool {
+			p := g.detailPage
+			return p != nil && p.item.Title == "Detail "+id && len(p.hot) == 1 && len(p.similar) == 1
+		})
+		if err := driver.Paint(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g.openDiscoveryDetail(OnlineItem{ID: "a", Title: "Card a", Type: 1})
+	waitPage("a")
+	clickGalleryControl(t, driver, "1  Hot", gfx.PointerButtonPrimary)
+	waitPage("b")
+	clickGalleryControl(t, driver, "返回", gfx.PointerButtonPrimary)
+	waitPage("a")
+	clickGalleryControl(t, driver, "返回", gfx.PointerButtonPrimary)
+	if g.detailPage != nil || len(g.detailTrail) != 0 {
+		t.Fatal("return did not restore the feed")
+	}
+}
+
+func TestDiscoveryDetailIgnoresCancelledPage(t *testing.T) {
+	started := make(chan struct{})
+	finished := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			ID string `json:"content_id"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body.ID == "old" && r.URL.Path == "/4669" {
+			close(started)
+			<-r.Context().Done()
+			close(finished)
+			return
+		}
+		if r.URL.Path == "/4668" {
+			http.Error(w, "offline", http.StatusServiceUnavailable)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{
+			"similar_by_tags": []OnlineItem{{ID: "related-" + body.ID, Type: 1}},
+		}})
+	}))
+	defer server.Close()
+	g := workspaceTestGallery(t)
+	g.tab = 1
+	g.client = &OnlineClient{BaseURL: server.URL + "/", HTTP: server.Client()}
+	g.openDiscoveryDetail(OnlineItem{ID: "old", Title: "Old", Type: 1})
+	defer g.leaveDiscoveryDetails()
+	driver := workspaceTestDriver(t, g)
+	waitWorkspace(t, driver, func() bool {
+		select {
+		case <-started:
+			return true
+		default:
+			return false
+		}
+	})
+	g.openDiscoveryDetail(OnlineItem{ID: "current", Title: "Fallback", Type: 1})
+	waitWorkspace(t, driver, func() bool {
+		p := g.detailPage
+		return p.detailError != "" && !p.loadingRelated
+	})
+	waitWorkspace(t, driver, func() bool {
+		select {
+		case <-finished:
+			return true
+		default:
+			return false
+		}
+	})
+	p := g.detailPage
+	if p.item.Title != "Fallback" || len(p.similar) != 1 || p.similar[0].ID != "related-current" {
+		t.Fatalf("unexpected detail after cancellation: %+v", p)
+	}
+}

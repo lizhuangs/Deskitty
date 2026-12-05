@@ -3,12 +3,16 @@ package app
 import (
 	"context"
 	"fmt"
+
 	"github.com/vivaui/viva/ui"
 )
 
 func (g *gallery) onlineItems(tab int) []OnlineItem {
 	if g.feeds[tab].favoritesOnly && g.favorites != nil {
 		return g.favorites.List(tab)
+	}
+	if g.feeds[tab].discovery.fullRank {
+		return g.feeds[tab].discovery.currentRank()
 	}
 	return g.feeds[tab].items
 }
@@ -21,6 +25,7 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 	if feed.loading {
 		return
 	}
+	g.loadDiscovery(tab, false)
 	if !refresh && feed.loaded && !feed.hasMore {
 		return
 	}
@@ -29,6 +34,7 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 	}
 	feed.generation++
 	generation := feed.generation
+	category := feed.category
 	ctx, cancel := context.WithCancel(g.lifetime)
 	feed.cancel = cancel
 	cursor := feed.cursor
@@ -48,9 +54,10 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 		err := g.client.ReportExposures(ctx, viewed)
 		var page OnlinePage
 		if err == nil {
-			page, err = g.client.List(ctx, tab, cursor)
+			page, err = g.client.categoryPage(ctx, tab, category, cursor)
 		}
 		g.post(func() {
+			defer cancel()
 			if generation != feed.generation {
 				return
 			}
@@ -101,21 +108,21 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 			}
 			// 推荐流的空游标仅表示当前批次结束，仍可请求下一批推荐。
 			feed.hasMore = len(page.Items) > 0 && feed.emptyPages < 3
+			if category != 0 {
+				feed.hasMore = page.HasMore && feed.cursor != "" && feed.emptyPages < 3
+			}
 		})
 	}()
 }
 
 func (g *gallery) onlineToolbar(c ui.C) {
 	feed := &g.feeds[g.tab]
+	if !feed.favoritesOnly {
+		g.discoveryCategories(c, feed)
+	}
 	ui.Row(c).Gap(8).Children(func() {
-		if ui.Button(c, "推荐").Clicked() {
-			if feed.favoritesOnly {
-				g.lastGrid = nil
-			}
-			feed.favoritesOnly = false
-			if !feed.loaded {
-				g.loadOnline(g.tab, false)
-			}
+		if (feed.favoritesOnly || len(feed.discovery.categories) == 0) && ui.Button(c, "推荐").Clicked() {
+			g.selectCategory(g.tab, 0)
 		}
 		if ui.Button(c, "收藏").Clicked() {
 			if !feed.favoritesOnly {
@@ -124,7 +131,10 @@ func (g *gallery) onlineToolbar(c ui.C) {
 			feed.favoritesOnly = true
 		}
 		if ui.Button(c, "刷新").Disabled(feed.loading).Clicked() {
-			g.loadOnline(g.tab, true)
+			g.loadDiscovery(g.tab, true)
+			if !feed.discovery.fullRank && !feed.favoritesOnly {
+				g.loadOnline(g.tab, true)
+			}
 		}
 		if ui.Button(c, "下载目录…").Clicked() {
 			g.chooseDownloadDirectory()
@@ -135,6 +145,10 @@ func (g *gallery) onlineToolbar(c ui.C) {
 func (g *gallery) onlineCards(c ui.C) {
 	tab := g.tab
 	feed := &g.feeds[tab]
+	if feed.discovery.fullRank && !feed.favoritesOnly {
+		g.fullRankPage(c, feed)
+		return
+	}
 	items := g.onlineItems(tab)
 	listIndex := 0
 	if feed.favoritesOnly {
@@ -142,8 +156,27 @@ func (g *gallery) onlineCards(c ui.C) {
 	}
 	state := &feed.lists[listIndex]
 	rows := 0
-	if len(items) > 0 {
-		rows = g.grid(c, state, len(items), func(c ui.C, i int, w float32) {
+	var header func(ui.C)
+	heroIndex := -1
+	if feed.discovery.started && feed.category == 0 && !feed.favoritesOnly {
+		hero := selectedHero(feed)
+		for i, item := range items {
+			if hero.ID == item.ID {
+				heroIndex = i
+				break
+			}
+		}
+		header = func(c ui.C) { g.discoveryHeader(c, feed, hero) }
+	}
+	count := len(items)
+	if heroIndex >= 0 {
+		count--
+	}
+	if count > 0 || header != nil {
+		rows = g.gridWithHeader(c, state, count, header, func(c ui.C, i int, w float32) {
+			if heroIndex >= 0 && i >= heroIndex {
+				i++
+			}
 			if !feed.favoritesOnly {
 				if feed.viewed == nil {
 					feed.viewed = make(map[string]bool)

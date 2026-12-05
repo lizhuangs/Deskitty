@@ -122,8 +122,12 @@ func (c *OnlineClient) request(ctx context.Context, endpoint string, payload any
 }
 
 func (c *OnlineClient) List(ctx context.Context, kind int, cursor string) (OnlinePage, error) {
+	return c.categoryPage(ctx, kind, 0, cursor)
+}
+
+func (c *OnlineClient) categoryPage(ctx context.Context, kind, category int, cursor string) (OnlinePage, error) {
 	var p OnlinePage
-	err := c.request(ctx, "4665", map[string]any{"type": kind, "category_l1_id": 0, "category_l2_id": 0, "cursor": cursor, "page_size": 24}, &p)
+	err := c.request(ctx, "4665", map[string]any{"type": kind, "category_l1_id": category, "category_l2_id": 0, "cursor": cursor, "page_size": 24}, &p)
 	for n := range p.Items {
 		p.Items[n].Type = kind
 	}

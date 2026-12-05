@@ -20,6 +20,8 @@ import (
 
 type gallery struct {
 	workspaceState
+	detailPage   *discoveryDetail
+	detailTrail  []OnlineItem
 	application  *app.Application
 	wake         app.Invalidator
 	cancel       context.CancelFunc

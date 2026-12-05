@@ -27,13 +27,28 @@ func (g *gallery) cardIndex(key string) int {
 }
 
 func (g *gallery) grid(c ui.C, state *ui.ListState, count int, render func(ui.C, int, float32)) int {
+	return g.gridWithHeader(c, state, count, nil, render)
+}
+
+func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header func(ui.C), render func(ui.C, int, float32)) int {
 	width := min(140+(g.cardSize.Value-30)*420/70, max(1, c.Bounds().Width-56))
 	columns := max(1, int((c.Bounds().Width-40)/(width+10)))
 	rows := (count + columns - 1) / columns
+	if header != nil {
+		rows++
+	}
 	ui.Column(c.Key(fmt.Sprintf("gallery-grid-%d-%t", g.tab, g.feeds[g.tab].favoritesOnly))).Grow(1).FillWidth().Children(func() {
 		area := ui.List(c, state, rows, func(row ui.ListRow) {
+			index := row.Index
+			if header != nil {
+				if index == 0 {
+					row.Element.PadBottom(10).Children(func() { header(row.C) })
+					return
+				}
+				index--
+			}
 			row.Element.Gap(10).PadBottom(10).Children(func() {
-				for i := row.Index * columns; i < min(count, (row.Index+1)*columns); i++ {
+				for i := index * columns; i < min(count, (index+1)*columns); i++ {
 					render(row.C, i, width)
 				}
 			})

@@ -10,6 +10,8 @@ import (
 )
 
 type onlineFeed struct {
+	discovery                               discoveryHome
+	category                                int
 	viewed, reported                        map[string]bool
 	retryRefresh                            bool
 	items                                   []OnlineItem
@@ -96,6 +98,7 @@ func (g *gallery) switchTab(tab int) {
 		old.generation++
 		old.loading = false
 	}
+	g.leaveDiscoveryDetails()
 	g.lastGrid = nil
 	g.directoryPickerOpen, g.localDisplayOpen = false, false
 	g.tab = tab
