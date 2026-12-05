@@ -176,6 +176,10 @@ func (g *gallery) setDynamicWallpaper(path string) {
 }
 
 func (g *gallery) startDesktopVideo(path string, done func(error)) {
+	g.prepareDesktopVideoSwitch(func() { g.loadDesktopVideo(path, done) })
+}
+
+func (g *gallery) loadDesktopVideo(path string, done func(error)) {
 	session, err := openDesktopVideo(g.application, path)
 	if err != nil {
 		done(err)

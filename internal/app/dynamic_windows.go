@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
@@ -155,16 +157,21 @@ func attachDesktopWindow(window, host uintptr) error {
 }
 
 type desktopVideo struct {
-	window       *app.Window
-	player       *video.Player
-	handle, host uintptr
-	frames       uint64
+	window          *app.Window
+	player          *video.Player
+	handle, host    uintptr
+	frames          uint64
+	closing, closed bool
+	retired         func()
 }
 
 func (session *desktopVideo) close() {
-	if session != nil {
-		session.window.Close()
+	if session == nil || session.closing || session.closed {
+		return
 	}
+	session.closing = true
+	session.retired = retiringDesktopVideos.begin()
+	session.window.Close()
 }
 
 func (session *desktopVideo) healthy() bool {
@@ -181,11 +188,18 @@ func openDesktopVideo(application *app.Application, path string) (*desktopVideo,
 	if host == 0 {
 		return nil, errors.New("Explorer background WorkerW was not found")
 	}
+	recordMemoryDiagnostic("video_open_begin", map[string]any{"file": filepath.Base(path)})
 	player, err := video.Open(path)
 	if err != nil {
+		recordMemoryDiagnostic("video_open_failed", map[string]any{"error": err.Error()})
 		return nil, err
 	}
 	session := &desktopVideo{player: player, host: host}
+	activeDesktopVideoPlayers.Add(1)
+	closePlayer := sync.OnceFunc(func() {
+		player.Close()
+		activeDesktopVideoPlayers.Add(-1)
+	})
 	player.Fit(video.Cover)
 	player.SetMuted(true)
 	player.SetLoop(true)
@@ -194,7 +208,15 @@ func openDesktopVideo(application *app.Application, path string) (*desktopVideo,
 	page.SetApplication(application)
 	config := ui.Configure(page, app.Config{
 		Title: title, Width: 1, Height: 1, WindowMode: app.WindowNotification,
-		OnClosed: func() { player.Close() },
+		OnClosed: func() {
+			closePlayer()
+			session.closed = true
+			recordMemoryDiagnostic("video_closed", map[string]any{"session": title})
+			if session.retired != nil {
+				session.retired()
+				session.retired = nil
+			}
+		},
 	})
 	paint := config.Paint
 	config.Paint = func(canvas *gfx.Canvas, size gfx.Size) {
@@ -209,7 +231,7 @@ func openDesktopVideo(application *app.Application, path string) (*desktopVideo,
 	window, err := application.OpenWindow(config, new(gfx.Canvas))
 	if err != nil {
 		page.Close()
-		player.Close()
+		closePlayer()
 		return nil, err
 	}
 	session.window = window
@@ -232,6 +254,8 @@ func (session *desktopVideo) waitAndAttach(application *app.Application, done fu
 		case session.player.Err() != nil:
 			done(session.player.Err())
 		case session.frames != 0 && session.player.State() == video.Ready:
+			width, height := session.player.Size()
+			recordMemoryDiagnostic("video_ready", map[string]any{"handle": session.handle, "width": width, "height": height})
 			done(attachDesktopWindow(session.handle, session.host))
 		case time.Now().After(deadline):
 			done(errors.New("video did not start within 8 seconds"))

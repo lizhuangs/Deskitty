@@ -44,3 +44,44 @@ func TestPreviewWorkReleasesMediaLoadedAfterClose(t *testing.T) {
 		t.Fatal("late media must release handles before delete may continue")
 	}
 }
+
+func TestPreviewWorkCleansUpOnWindowThread(t *testing.T) {
+	task := newPreviewTask(nil)
+	var posted []func()
+	task.uiPost = func(fn func()) { posted = append(posted, fn) }
+	cleaned := false
+	task.loaded(func() { cleaned = true })
+	task.close()
+	if !cleaned {
+		t.Fatal("window close must release native player on its calling UI thread")
+	}
+	select {
+	case <-task.done:
+	default:
+		t.Fatal("completion must follow native cleanup")
+	}
+	if len(posted) != 0 {
+		t.Fatal("UI-thread close must not defer native cleanup")
+	}
+}
+
+func TestPreviewWorkDispatchesLateCleanupToWindowThread(t *testing.T) {
+	task := newPreviewTask(nil)
+	var posted []func()
+	task.uiPost = func(fn func()) { posted = append(posted, fn) }
+	task.close()
+	cleaned := false
+	task.loaded(func() { cleaned = true })
+	if cleaned || len(posted) != 1 {
+		t.Fatal("late native cleanup must be posted to UI thread")
+	}
+	posted[0]()
+	if !cleaned {
+		t.Fatal("posted cleanup must release native player")
+	}
+	select {
+	case <-task.done:
+	default:
+		t.Fatal("cleanup must signal completion")
+	}
+}

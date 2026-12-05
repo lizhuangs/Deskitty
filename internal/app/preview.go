@@ -2,6 +2,7 @@ package app
 
 import (
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -17,6 +18,7 @@ type previewTask struct {
 	mu              sync.Mutex
 	closed, working bool
 	cleanup         func()
+	uiPost          func(func())
 	callbacks       []func()
 	done            chan struct{}
 	once            sync.Once
@@ -63,7 +65,12 @@ func (task *previewTask) close() {
 	working, cleanup := task.working, task.cleanup
 	task.mu.Unlock()
 	if !working {
-		go task.finish(cleanup)
+		if task.uiPost != nil {
+			// OnClosed 已在 UI 线程，原生播放器必须在这里释放。
+			task.finish(cleanup)
+		} else {
+			go task.finish(cleanup)
+		}
 	}
 }
 
@@ -74,7 +81,11 @@ func (task *previewTask) loaded(cleanup func()) bool {
 	closed := task.closed
 	task.mu.Unlock()
 	if closed {
-		task.finish(cleanup)
+		if task.uiPost != nil {
+			task.uiPost(func() { task.finish(cleanup) })
+		} else {
+			task.finish(cleanup)
+		}
 	}
 	return !closed
 }
@@ -86,6 +97,9 @@ func registerPreviewTask(window *app.Window, task *previewTask) {
 
 func openVideoPreview(application *app.Application, path string, onClose ...func()) (*app.Window, error) {
 	task := newPreviewTask(onClose)
+	if runtime.GOOS == "windows" {
+		task.uiPost = application.Post
+	}
 	var wake app.Invalidator
 	var player *video.Player
 	var seek ui.SliderState
@@ -141,7 +155,7 @@ func openVideoPreview(application *app.Application, path string, onClose ...func
 		return nil, err
 	}
 	registerPreviewTask(window, task)
-	go func() {
+	load := func() {
 		loaded, cleanup, err := openVideoPlayer(path)
 		if !task.loaded(cleanup) {
 			return
@@ -159,6 +173,11 @@ func openVideoPreview(application *app.Application, path string, onClose ...func
 			player.SetMuted(true)
 			player.Play()
 		})
-	}()
+	}
+	if task.uiPost != nil {
+		task.uiPost(load)
+	} else {
+		go load()
+	}
 	return window, nil
 }
