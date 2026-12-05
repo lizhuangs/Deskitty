@@ -5,18 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
-
-var memoryDiagnostics struct {
-	sync.Mutex
-	path string
-}
 
 var getProcessMemoryInfo = windows.NewLazySystemDLL("kernel32.dll").NewProc("K32GetProcessMemoryInfo")
 
@@ -31,15 +25,22 @@ type processMemoryCounters struct {
 }
 
 func startMemoryDiagnostics() func() {
+	// 在启动采样前读取偏好，避免已关闭诊断的用户重启时仍写入启动记录。
+	var settings appSettings
+	if config, err := os.UserConfigDir(); err == nil {
+		if data, err := os.ReadFile(filepath.Join(config, "Deskitty", "settings.json")); err == nil {
+			_ = json.Unmarshal(data, &settings)
+		}
+	}
+	setMemoryDiagnosticsEnabled(!settings.Wallpaper.DiagnosticsDisabled)
 	base, err := os.UserCacheDir()
 	if err != nil {
 		return func() {}
 	}
 	dir := filepath.Join(base, "Deskitty", "diagnostics")
-	if os.MkdirAll(dir, 0700) != nil {
-		return func() {}
-	}
+	memoryDiagnostics.Lock()
 	memoryDiagnostics.path = filepath.Join(dir, "memory.jsonl")
+	memoryDiagnostics.Unlock()
 	stop, done := make(chan struct{}), make(chan struct{})
 	recordMemoryDiagnostic("startup", nil)
 	go func() {
@@ -61,7 +62,7 @@ func startMemoryDiagnostics() func() {
 func recordMemoryDiagnostic(event string, fields map[string]any) {
 	memoryDiagnostics.Lock()
 	defer memoryDiagnostics.Unlock()
-	if memoryDiagnostics.path == "" {
+	if memoryDiagnostics.path == "" || memoryDiagnostics.disabled {
 		return
 	}
 	if fields == nil {
@@ -84,6 +85,9 @@ func recordMemoryDiagnostic(event string, fields map[string]any) {
 	}
 	// 最多保留当前及上一份各约 1 MiB 的日志，避免诊断自身无限增长。
 	path := memoryDiagnostics.path
+	if os.MkdirAll(filepath.Dir(path), 0700) != nil {
+		return
+	}
 	if info, err := os.Stat(path); err == nil && info.Size() >= 1<<20 {
 		_ = os.Remove(path + ".previous")
 		if os.Rename(path, path+".previous") != nil {

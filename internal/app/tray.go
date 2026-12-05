@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"log"
+	"runtime"
 	"time"
 
 	"github.com/vivaui/viva/app"
@@ -109,6 +110,7 @@ func (t *desktopTray) openSettings() {
 
 func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 	draft := t.schedule.preferences
+	diagnosticsEnabled := !draft.DiagnosticsDisabled
 	enabled := draft.Interval != ""
 	if !enabled {
 		draft.Interval = "30m"
@@ -168,6 +170,9 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 							}).Grow(1).Label("启动显示方式")
 						})
 					})
+					if runtime.GOOS == "windows" {
+						memoryDiagnosticsSettings(c, &diagnosticsEnabled, &message)
+					}
 				})
 			})
 			ui.Row(c).FillWidth().Shrink(0).Items(ui.Center).Gap(12).
@@ -179,6 +184,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 				}
 				if ui.Button(c, "保存").Clicked() {
 					next := draft
+					next.DiagnosticsDisabled = !diagnosticsEnabled
 					if !enabled {
 						next.Interval = ""
 					}
@@ -218,6 +224,7 @@ func (t *desktopTray) save(prefs wallpaperPreferences) error {
 		return err
 	}
 	t.schedule.preferences = prefs
+	setMemoryDiagnosticsEnabled(!prefs.DiagnosticsDisabled)
 	t.schedule.start(t.gallery, false)
 	return nil
 }

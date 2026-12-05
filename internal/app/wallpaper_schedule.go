@@ -9,13 +9,14 @@ import (
 )
 
 type wallpaperPreferences struct {
-	Interval  string          `json:"interval"`
-	Source    wallpaperSource `json:"source,omitempty"`
-	Dynamic   bool            `json:"dynamic"`
-	Static    bool            `json:"static"`
-	Favorites bool            `json:"favorites"`
-	Autostart bool            `json:"autostart"`
-	Launch    string          `json:"launch"`
+	Interval            string          `json:"interval"`
+	Source              wallpaperSource `json:"source,omitempty"`
+	Dynamic             bool            `json:"dynamic"`
+	Static              bool            `json:"static"`
+	Favorites           bool            `json:"favorites"`
+	Autostart           bool            `json:"autostart"`
+	Launch              string          `json:"launch"`
+	DiagnosticsDisabled bool            `json:"memory_diagnostics_disabled,omitempty"`
 }
 
 type wallpaperSource string
