@@ -70,3 +70,15 @@
 24. 吉卜力风夏日风景
 
 调用关系可在发布版脚本中核对。[接口及分类树](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/index-Bo5Y95Ht.js) · [首页与榜单切换](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-C7EqvrNs.js) · [详情页请求与字段分配](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/setting-black-8PwzNRxH.js) · [详情页展示](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Detail-JuHWU9FT.js)
+## 顶部搜索和结果页
+
+小鹅桌面将联想词与壁纸结果分成两个 JSON POST 请求，地址前缀为 `https://jprx.m.qq.com/api/v1/`。用“吉卜力”实测，两者均返回业务码 0。
+
+| 操作 | 接口 | 请求与响应 |
+| --- | --- | --- |
+| 输入关键词 | `4670` | 发送 `{"query":"吉卜力"}`，从 `data.suggestions[].source_text` 读取联想词，本次包含“吉卜力风”。 |
+| 提交或翻页 | `4671` | 传 `query`、`types`、`only_4k`、`cursor`、`page_size`。动态类型为 1，静态为 2。客户端每页请求 20 张，首屏游标为空，后续使用 `next_cursor`，结合 `has_more` 停止。 |
+
+发布版搜索页在关键词改变时还用两种壁纸类型、关闭 4K 筛选且每页 1 条查询总量。此次不限定类型的“吉卜力”查询返回 `total=500`。更换筛选条件会清空列表并回到顶部。[小鹅桌面搜索页代码](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Search-i6s3e94-.js)
+
+Deskitty 在顶部导航右端提供在线搜索。结果页显示当前筛选的服务端总量，支持类型和 4K 筛选、继续加载、打开详情及返回。向下滚动后显示回到顶部按钮。
