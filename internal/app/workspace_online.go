@@ -213,9 +213,6 @@ func (g *gallery) onlineCards(c ui.C) {
 		ui.Text(c, "已全部加载").Muted()
 		return
 	}
-	if ui.Button(c, "加载更多").Clicked() {
-		g.loadOnline(tab, false)
-	}
 	_, last := state.Visible()
 	if !feed.loaded || state.AtEnd() || last >= rows-2 {
 		g.post(func() {

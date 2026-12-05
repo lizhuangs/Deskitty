@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"log"
-	"path/filepath"
 	"time"
 
 	"github.com/vivaui/viva/app"
@@ -180,7 +179,7 @@ func (g *gallery) applyWallpaperRequest(req wallpaperRequest) {
 				g.status = "设置壁纸失败：" + err.Error()
 			} else {
 				state.message = "应用成功"
-				g.status = "已设置壁纸：" + filepath.Base(req.path)
+				g.status = ""
 			}
 		} else {
 			state.message = "设置已取消"

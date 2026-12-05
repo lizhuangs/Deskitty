@@ -245,6 +245,7 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 				g.previewOnDesktop(item)
 			}
 		})
+		wallpaperCorners(c, width, height, 8, c.Theme().Card)
 	})
 	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
 	if card.Clicked() {
