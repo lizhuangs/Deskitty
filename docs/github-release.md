@@ -22,6 +22,8 @@
 
 ## 发版步骤
 
+推送正式标签后，发布工作流会读取从上一个可达正式版本到当前标签的提交标题和正文，按功能、修复、性能和其他改进生成中文 Release 说明。首个版本从仓库历史起点生成。提交正文可以补充操作入口、行为变化和平台限制，这些细节也会出现在用户看到的说明中。「关于」页在检查版本时读取同一份 GitHub Release 正文。
+
 在仓库根目录确认 GitHub 远程名为 `github`，地址为 `git@github.com:lizhuangs/Deskitty.git`。当前仓库的 `origin` 指向 Gitee，以下发布命令显式使用 `github`。
 
 1. 用 `git push github HEAD:main` 将待发布提交推送到 GitHub，在 [Actions](https://github.com/lizhuangs/Deskitty/actions) 中确认该提交的构建通过。

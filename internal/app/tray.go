@@ -145,7 +145,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 					ui.Column(c).FillWidth().Pad(16).Gap(12).Children(func() {
 						switch tab {
 						case "主题":
-							t.themeSelector(c, t.saved)
+							t.themePreviews(c)
 						case "诊断":
 							memoryDiagnosticsSettings(c, &diagnosticsEnabled, &message)
 						case "壁纸切换":

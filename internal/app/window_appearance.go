@@ -147,16 +147,54 @@ func (t *desktopTray) windowPage(config *app.Config, saved *windowState) ui.Page
 }
 
 func (t *desktopTray) themeSelector(c ui.C, saved *windowState) {
-	previous := t.theme
-	ui.Select(c, &t.theme, windowThemes, windowTheme.label).Width(96).Label("主题")
-	if t.theme != previous {
-		t.palette = t.theme.palette()
-		if saved != nil {
-			saved.mu.Lock()
-			saved.geometry.Theme = t.theme
-			saved.mu.Unlock()
-		}
-		t.gallery.wake.Invalidate()
-		t.settingsWake.Invalidate()
+	selected := t.theme
+	ui.Select(c, &selected, windowThemes, windowTheme.label).Width(96).Label("主题")
+	if selected != t.theme {
+		t.applyTheme(selected, saved)
 	}
+}
+
+func (t *desktopTray) themePreviews(c ui.C) {
+	for offset := 0; offset < len(windowThemes); offset += 3 {
+		ui.Row(c).FillWidth().Gap(8).Children(func() {
+			for i, theme := range windowThemes[offset:min(offset+3, len(windowThemes))] {
+				p := theme.palette()
+				selected := theme == t.theme
+				border := p.Border
+				if selected {
+					border = p.Primary
+				}
+				card := ui.Column(c).Width(0).Grow(1).Radius(8).Pad(6).Gap(4).
+					Background(p.Background).Border(2, border).
+					Hit(gfx.Item(offset+i+1), theme.label())
+				card.Children(func() {
+					ui.Row(c).FillWidth().Height(12).Radius(3).Background(p.Muted)
+					ui.Row(c).FillWidth().Height(28).Radius(4).Pad(6).Gap(5).Items(ui.Center).Background(p.Card).Children(func() {
+						ui.Spacer(c).Width(20).Height(10).Radius(3).Background(p.Primary)
+						ui.Spacer(c).Grow(1).Height(4).Radius(2).Background(p.Muted)
+					})
+					label := theme.label()
+					if selected {
+						label += " ✓"
+					}
+					ui.Text(c, label).Color(p.Foreground)
+				})
+				if card.Clicked() && !selected {
+					t.applyTheme(theme, t.saved)
+				}
+			}
+		})
+	}
+}
+
+func (t *desktopTray) applyTheme(theme windowTheme, saved *windowState) {
+	t.theme = theme
+	t.palette = theme.palette()
+	if saved != nil {
+		saved.mu.Lock()
+		saved.geometry.Theme = t.theme
+		saved.mu.Unlock()
+	}
+	t.gallery.wake.Invalidate()
+	t.settingsWake.Invalidate()
 }

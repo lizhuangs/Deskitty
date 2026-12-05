@@ -27,6 +27,29 @@ func TestAboutLongReleaseNotesScrollbar(t *testing.T) {
 	t.Fatal("long release notes have no scrollbar")
 }
 
+func TestSettingsThemePreviews(t *testing.T) {
+	saved, err := openWindowState(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tray := &desktopTray{gallery: &gallery{}, theme: "light", palette: windowTheme("light").palette(), saved: saved}
+	driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 680, Height: 540}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(driver.Close)
+	clickGalleryControl(t, driver, "主题", gfx.PointerButtonPrimary)
+	for _, theme := range windowThemes {
+		clickGalleryControl(t, driver, theme.label(), gfx.PointerButtonPrimary)
+		if tray.theme != theme || tray.palette != theme.palette() {
+			t.Fatalf("theme %s was not applied", theme)
+		}
+	}
+	if saved.geometry.Theme != "graphite" {
+		t.Fatal("last selected theme not recorded")
+	}
+}
+
 func TestSettingsPageIncludesMemoryDiagnostics(t *testing.T) {
 	for _, height := range []int{580, 900} {
 		tray := &desktopTray{palette: windowTheme("graphite").palette()}
