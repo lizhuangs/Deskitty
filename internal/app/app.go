@@ -22,6 +22,7 @@ type gallery struct {
 	workspaceState
 	searchBox    searchInput
 	searchPage   *searchResults
+	infoDialog   *wallpaperInfoDialog
 	desktopTrial *desktopPreviewTrial
 	detailPage   *discoveryDetail
 	detailTrail  []OnlineItem
@@ -252,7 +253,7 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 		action = "设为动态壁纸"
 	}
 	set := func() { g.startLocalWallpaper(picture.path, picture.isVideo) }
-	card := g.coverCard(c, picture.path, gfx.Item(index+1), picture.name, width, g.thumbnails[picture.path], picture.isVideo, g.wallpaperState(picture.path), set)
+	card := g.coverCard(c, picture.path, gfx.Item(index+1), picture.name, width, g.thumbnails[picture.path], picture.isVideo, g.wallpaperState(picture.path), set, nil)
 	if card.Clicked() {
 		preview(picture.path)
 	}

@@ -1,0 +1,94 @@
+package app
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+
+	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/ui"
+)
+
+func TestOnlineCardAndRankActions(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		rank          int
+		width, height float32
+	}{
+		{"grid", 0, 140, 0}, {"hero", 0, 580, 0}, {"rank leader", 1, 280, 158}, {"rank strip", 2, 280, 25},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := workspaceTestGallery(t)
+			item := OnlineItem{ID: "42", Title: "测试壁纸", Type: 1}
+			page := ui.NewPage(ui.PageConfig{View: func(c ui.C) {
+				ui.Column(c).Fill().Pad(12).Children(func() {
+					if tc.rank > 0 {
+						g.rankCoverCard(c, item, tc.rank, tc.width, tc.height)
+					} else {
+						g.onlineCard(c, item, tc.width)
+					}
+				})
+			}})
+			driver, err := app.NewDriver(ui.Configure(page, app.Config{Width: 740, Height: 540, Invalidator: &g.wake}), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer driver.Close()
+			label := "预览 " + item.Title
+			if tc.rank > 0 {
+				label = item.Title
+			}
+			var card, button gfx.Rect
+			for _, hit := range driver.Snapshot().Hits {
+				if hit.Label == label && !hit.IsLabel {
+					card = hit.Bounds
+				}
+				if hit.Label == desktopPreviewLabel && !hit.IsLabel {
+					button = hit.Bounds
+				}
+			}
+			if card.Width == 0 || button.Height < 19 || button.X <= card.X || button.Y < card.Y || button.X+button.Width > card.X+card.Width || button.Y+button.Height > card.Y+card.Height {
+				t.Fatalf("preview outside card: card=%+v preview=%+v", card, button)
+			}
+			if tc.rank == 2 && button.Width >= 70 {
+				t.Fatalf("rank strip needs compact button: %+v", button)
+			}
+			if desktopPreviewLabel == "桌面预览" {
+				// 网络等待让测试停在准备阶段，无需改变本机桌面。
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+				defer server.Close()
+				g.application = &app.Application{}
+				g.downloads = NewDownloadManager(&OnlineClient{BaseURL: server.URL + "/", HTTP: server.Client()}, t.TempDir(), t.TempDir())
+				defer g.cancelDesktopPreview()
+			}
+			clickGalleryControl(t, driver, desktopPreviewLabel, gfx.PointerButtonPrimary)
+			if g.detailPage != nil || g.intent != 0 || (desktopPreviewLabel == "桌面预览" && g.desktopTrial == nil) {
+				t.Fatal("preview did not use its own action")
+			}
+			g.cancelDesktopPreview()
+			g.downloads = nil
+			clickGalleryControl(t, driver, label, gfx.PointerButtonSecondary)
+			var menu []string
+			for _, hit := range driver.Snapshot().Hits {
+				if hit.Role == gfx.RoleMenuItem && !hit.IsLabel {
+					menu = append(menu, hit.Label)
+				}
+			}
+			want := []string{"预览"}
+			if desktopPreviewLabel != "预览" {
+				want = append(want, desktopPreviewLabel)
+			}
+			want = append(want, "设为动态壁纸", "加入收藏", "下载", "详情")
+			if !slices.Equal(menu, want) {
+				t.Fatalf("context menu = %q, want %q", menu, want)
+			}
+			clickGalleryControl(t, driver, "详情", gfx.PointerButtonPrimary)
+			if g.infoDialog == nil || g.infoDialog.data.ID != item.ID || g.detailPage != nil {
+				t.Fatal("details did not open the source item's information dialog")
+			}
+			g.closeWallpaperInfo()
+		})
+	}
+}

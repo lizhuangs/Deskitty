@@ -57,6 +57,7 @@ func (g *gallery) watchPreferences() {
 }
 
 func (g *gallery) closeWorkspace() {
+	g.closeWallpaperInfo()
 	g.clearSearchInput()
 	g.closeSearch()
 	g.leaveDiscoveryDetails()

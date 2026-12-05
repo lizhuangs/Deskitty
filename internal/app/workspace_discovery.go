@@ -234,16 +234,23 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().FillWidth()
 			})
 		} else {
-			ui.Row(c).Absolute().Left(0).Top(0).Size(width, height).PadX(10).Items(ui.Center).Gap(8).Background(ui.RGBA(0, 0, 0, .52)).Children(func() {
+			ui.Row(c).Absolute().Left(0).Top(0).Size(width, height).PadLeft(10).PadRight(44).Items(ui.Center).Gap(8).Background(ui.RGBA(0, 0, 0, .52)).Children(func() {
 				ui.Text(c, fmt.Sprint(position)).Width(16).Bold().Color(ui.RGB(255, 212, 111))
 				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Ellipsis().Grow(1)
 			})
 		}
+		buttonHeight := min(float32(24), height-4)
+		ui.Row(c).Absolute().Right(6).Top(min(float32(6), (height-buttonHeight)/2)).Children(func() {
+			if g.coverPreviewButton(c, "rank:"+item.ID, position > 1, buttonHeight).Clicked() {
+				g.previewOnDesktop(item)
+			}
+		})
 	})
 	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
 	if card.Clicked() {
 		g.openDiscoveryDetail(item)
 	}
+	g.onlineCardMenu(c, card, item)
 }
 
 func (g *gallery) rankStatus(c ui.C, h *discoveryHome) {

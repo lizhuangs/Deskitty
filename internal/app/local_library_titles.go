@@ -2,7 +2,7 @@ package app
 
 // 路径和内容摘要共同标识素材。旧客户端重建扫描索引时也能保留标题。
 type libraryTitle struct {
-	md5, text string
+	md5, text, contentID string
 }
 
 const createLibraryTitles = `CREATE TABLE IF NOT EXISTS wallpaper_titles (
@@ -16,7 +16,7 @@ func loadLibraryTitles(dir string) (map[string]libraryTitle, error) {
 		return nil, err
 	}
 	defer db.Close()
-	rows, err := db.Query("SELECT path, md5, title FROM wallpaper_titles")
+	rows, err := db.Query("SELECT path, md5, title, content_id FROM wallpaper_titles")
 	if err != nil {
 		return nil, err
 	}
@@ -25,12 +25,26 @@ func loadLibraryTitles(dir string) (map[string]libraryTitle, error) {
 	for rows.Next() {
 		var path string
 		var title libraryTitle
-		if err := rows.Scan(&path, &title.md5, &title.text); err != nil {
+		if err := rows.Scan(&path, &title.md5, &title.text, &title.contentID); err != nil {
 			return nil, err
 		}
 		titles[path] = title
 	}
 	return titles, rows.Err()
+}
+
+// 下载目录更换后，旧文件仍可通过库中登记的内容 ID 找到。
+func (l *localLibrary) downloadedPaths(item OnlineItem) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var paths []string
+	for _, entry := range l.entries[""] {
+		title, ok := l.titles[entry.Path]
+		if ok && title.contentID == item.ID && title.md5 == entry.MD5 && entry.Video == (item.Type == 1) {
+			paths = append(paths, entry.Path)
+		}
+	}
+	return paths
 }
 
 func storeLibraryTitle(dir string, entry libraryEntry, item OnlineItem) error {
