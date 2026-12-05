@@ -1,8 +1,6 @@
 package app
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"go/version"
@@ -33,23 +31,38 @@ type releaseUpdate struct {
 	message    string
 	busy       bool
 	asset      releaseAsset
+	progress   downloadProgress
 }
 
 func (t *desktopTray) about(c ui.C) {
 	ui.Text(c, "Deskitty "+t.version)
 	ui.Wrap(c, t.update.message)
+	if p := t.update.progress; p.total > 0 {
+		ui.Progress(c, float32(p.bytes)/float32(p.total)).FillWidth()
+		ui.Text(c, fmt.Sprintf("%.1f%%　%.2f / %.2f MiB　%.1f KiB/s", 100*float64(p.bytes)/float64(p.total), float64(p.bytes)/(1<<20), float64(p.total)/(1<<20), p.speed/1024))
+	}
 	if ui.Button(c, "检查更新").Disabled(t.update.busy).Clicked() {
 		t.checkRelease()
 	}
 	if t.update.asset.URL != "" && ui.Button(c, "下载并安装更新").Disabled(t.update.busy).Clicked() {
 		asset := t.update.asset
 		t.update.busy = true
-		t.update.message = "正在下载并校验安装包…"
+		t.update.message = "正在连接下载服务器…"
+		t.update.progress = downloadProgress{total: asset.Size}
+		proxy := t.updateProxy()
 		go func() {
-			path, err := downloadInstaller(asset)
+			client, err := updateHTTPClient(proxy, 0)
+			var path string
+			if err == nil {
+				defer client.CloseIdleConnections()
+				path, err = downloadInstaller(client, asset, func(p downloadProgress) {
+					t.gallery.application.Post(func() { t.update.progress = p; t.update.message = p.message; t.settingsWake.Invalidate() })
+				})
+			}
 			if err == nil {
 				err = startInstaller(path)
 				if err != nil {
+					err = fmt.Errorf("启动安装程序失败：%w", err)
 					os.RemoveAll(filepath.Dir(path))
 				}
 			}
@@ -59,7 +72,8 @@ func (t *desktopTray) about(c ui.C) {
 					return
 				}
 				t.update.busy = false
-				t.update.message = "更新失败，请检查网络或安装授权后重试。"
+				t.update.message = "更新失败：" + err.Error()
+				t.update.progress.speed = 0
 				t.settingsWake.Invalidate()
 			})
 		}()
@@ -76,8 +90,16 @@ func (t *desktopTray) about(c ui.C) {
 
 func (t *desktopTray) checkRelease() {
 	t.update = releaseUpdate{busy: true, message: "正在检查 GitHub 版本…"}
+	proxy := t.updateProxy()
 	go func() {
-		result := latestRelease(&http.Client{Timeout: 20 * time.Second}, t.version)
+		client, err := updateHTTPClient(proxy, 20*time.Second)
+		var result releaseUpdate
+		if err != nil {
+			result.message = err.Error()
+		} else {
+			defer client.CloseIdleConnections()
+			result = latestRelease(client, t.version)
+		}
 		t.gallery.application.Post(func() { t.update = result; t.settingsWake.Invalidate() })
 	}()
 }
@@ -86,7 +108,7 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 	failed := releaseUpdate{message: "无法获取 GitHub 正式版本，请稍后重试。"}
 	resp, err := client.Get(releaseAPI)
 	if err != nil {
-		return failed
+		return releaseUpdate{message: "版本检查失败：" + networkCause(err).Error()}
 	}
 	defer resp.Body.Close()
 	var info struct {
@@ -94,8 +116,11 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 		Assets []releaseAsset
 		Body   string
 	}
-	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info) != nil {
-		return failed
+	if resp.StatusCode != 200 {
+		return releaseUpdate{message: fmt.Sprintf("版本检查失败：HTTP %d", resp.StatusCode)}
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info); err != nil {
+		return releaseUpdate{message: "版本信息解析失败：" + err.Error()}
 	}
 	latest := strings.TrimPrefix(info.Tag, "v")
 	if !releaseNumber.MatchString(latest) {
@@ -122,37 +147,4 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 		}
 	}
 	return result
-}
-
-func downloadInstaller(asset releaseAsset) (string, error) {
-	digest := strings.TrimPrefix(asset.Digest, "sha256:")
-	if len(digest) != 64 || asset.Size <= 0 || asset.Size > 512<<20 {
-		return "", fmt.Errorf("invalid release metadata")
-	}
-	resp, err := (&http.Client{Timeout: 10 * time.Minute}).Get(asset.URL)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("download returned %d", resp.StatusCode)
-	}
-	dir, err := os.MkdirTemp("", "deskitty-update-")
-	if err != nil {
-		return "", err
-	}
-	path := filepath.Join(dir, installerName)
-	file, err := os.Create(path)
-	if err != nil {
-		os.Remove(dir)
-		return "", err
-	}
-	hash := sha256.New()
-	size, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(resp.Body, asset.Size+1))
-	closeErr := file.Close()
-	if err != nil || closeErr != nil || size != asset.Size || hex.EncodeToString(hash.Sum(nil)) != digest {
-		os.RemoveAll(dir)
-		return "", fmt.Errorf("installer verification failed")
-	}
-	return path, nil
 }

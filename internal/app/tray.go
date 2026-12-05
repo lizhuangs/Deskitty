@@ -111,6 +111,7 @@ func (t *desktopTray) openSettings() {
 }
 
 func (t *desktopTray) settingsPage(title string) ui.PageConfig {
+	proxy := t.updateProxy()
 	draft := t.schedule.preferences
 	diagnosticsEnabled := !draft.DiagnosticsDisabled
 	enabled := draft.Interval != ""
@@ -128,7 +129,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 			windowTitlebar(c, title, nil)
 			ui.Row(c).Grow(1).FillWidth().Children(func() {
 				ui.Column(c).Width(112).Pad(8).Gap(8).Children(func() {
-					for _, name := range []string{"壁纸切换", "主题", "诊断", "关于"} {
+					for _, name := range []string{"壁纸切换", "主题", "诊断", "高级", "关于"} {
 						if ui.Button(c, name).FillWidth().Disabled(tab == name).Clicked() {
 							tab = name
 							if name == "关于" && t.update.message == "" {
@@ -144,6 +145,10 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 				ui.Scroll(c).Grow(1).FillWidth().Children(func() {
 					ui.Column(c).FillWidth().Pad(16).Gap(12).Children(func() {
 						switch tab {
+						case "高级":
+							ui.Text(c, "更新代理")
+							ui.TextField(c, &proxy, "代理地址", "http://127.0.0.1:7890").FillWidth()
+							ui.Wrap(c, "支持 HTTP、HTTPS 和 SOCKS5，无需填写账号密码。留空使用默认网络。保存后用于版本检查和安装包下载。")
 						case "主题":
 							t.themePreviews(c)
 						case "诊断":
@@ -212,7 +217,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 						next.Interval = ""
 					}
 					t.gallery.application.Post(func() {
-						if err := t.save(next); err != nil {
+						if err := t.save(next, proxy); err != nil {
 							message = "保存失败：" + err.Error()
 							t.settingsWake.Invalidate()
 						} else if t.settings != nil {
@@ -225,7 +230,15 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 	}}
 }
 
-func (t *desktopTray) save(prefs wallpaperPreferences) error {
+func (t *desktopTray) save(prefs wallpaperPreferences, proxy string) error {
+	address, err := parseUpdateProxy(proxy)
+	if err != nil {
+		return err
+	}
+	proxy = ""
+	if address != nil {
+		proxy = address.String()
+	}
 	if t.gallery.library == nil {
 		return errors.New("设置存储不可用")
 	}
@@ -238,7 +251,7 @@ func (t *desktopTray) save(prefs wallpaperPreferences) error {
 			return err
 		}
 	}
-	if err := t.gallery.library.UpdatePreferences(func(s *appSettings) { s.Wallpaper = prefs }); err != nil {
+	if err := t.gallery.library.UpdatePreferences(func(s *appSettings) { s.Wallpaper = prefs; s.UpdateProxy = proxy }); err != nil {
 		if prefs.Autostart != previous.Autostart {
 			if restoreErr := setLoginStartup(previous.Autostart); restoreErr != nil {
 				log.Printf("Restore login startup: %v", restoreErr)

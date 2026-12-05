@@ -15,6 +15,7 @@ type libraryDirectory struct {
 }
 
 type appSettings struct {
+	UpdateProxy       string               `json:"update_proxy,omitempty"`
 	Version           int                  `json:"version"`
 	Directories       []libraryDirectory   `json:"directories"`
 	LatestDirectory   string               `json:"latest_directory"`

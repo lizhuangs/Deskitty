@@ -19,7 +19,7 @@ func TestMemoryDiagnosticsSettingsPersistAndApply(t *testing.T) {
 		t.Fatal("diagnostics must default to enabled")
 	}
 	for _, disabled := range []bool{true, false} {
-		if err := tray.save(wallpaperPreferences{DiagnosticsDisabled: disabled}); err != nil {
+		if err := tray.save(wallpaperPreferences{DiagnosticsDisabled: disabled}, ""); err != nil {
 			t.Fatal(err)
 		}
 		reopened, err := openLocalLibrary(dir, nil)

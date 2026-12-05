@@ -31,7 +31,7 @@ func TestDownloadInstallerIntegrity(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, data) }))
 	defer server.Close()
 	asset := releaseAsset{URL: server.URL, Size: int64(len(data)), Digest: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(data)))}
-	path, err := downloadInstaller(asset)
+	path, err := downloadInstaller(server.Client(), asset, func(downloadProgress) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,81 @@ func TestDownloadInstallerIntegrity(t *testing.T) {
 		t.Fatalf("download: %q %v", got, err)
 	}
 	asset.Digest = "sha256:" + strings.Repeat("0", 64)
-	if _, err := downloadInstaller(asset); err == nil {
+	if _, err := downloadInstaller(server.Client(), asset, func(downloadProgress) {}); err == nil {
 		t.Fatal("accepted incorrect checksum")
+	}
+}
+
+func TestUpdateProxy(t *testing.T) {
+	for _, bad := range []string{"localhost:7890", "http://user:secret@example.org", "ftp://localhost", "https://localhost/path"} {
+		if _, err := updateHTTPClient(bad, 0); err == nil {
+			t.Errorf("accepted invalid proxy")
+		}
+	}
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Host != "update.invalid" {
+			t.Errorf("unexpected proxy target %s", r.URL.Host)
+		}
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer proxy.Close()
+	client, err := updateHTTPClient(proxy.URL, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.CloseIdleConnections()
+	_, err = downloadInstaller(client, releaseAsset{URL: "http://update.invalid/file", Size: 1, Digest: strings.Repeat("0", 64)}, func(downloadProgress) {})
+	if err == nil || !strings.Contains(err.Error(), "HTTP 403") || !strings.Contains(err.Error(), "第 1 次") {
+		t.Fatalf("unexpected error %v", err)
+	}
+}
+
+func TestDownloadReconnect(t *testing.T) {
+	const data = "12345678"
+	for _, resume := range []bool{true, false} {
+		t.Run(fmt.Sprint(resume), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Range") == "" {
+					w.Header().Set("Content-Length", "8")
+					io.WriteString(w, data[:3])
+					return
+				}
+				if got := r.Header.Get("Range"); got != "bytes=3-" {
+					t.Errorf("unexpected range %s", got)
+				}
+				if resume {
+					w.Header().Set("Content-Range", "bytes 3-7/8")
+					w.WriteHeader(206)
+					io.WriteString(w, data[3:])
+					return
+				}
+				io.WriteString(w, data)
+			}))
+			defer server.Close()
+			retried, complete := false, false
+			path, err := downloadInstaller(server.Client(), releaseAsset{URL: server.URL, Size: 8, Digest: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(data)))}, func(p downloadProgress) {
+				retried = retried || strings.Contains(p.message, "重试") && p.bytes == 3
+				complete = complete || p.bytes == 8 && p.speed > 0
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer os.RemoveAll(filepath.Dir(path))
+			if !retried || !complete {
+				t.Fatalf("retry=%v complete=%v", retried, complete)
+			}
+		})
+	}
+}
+
+func TestDownloadRetryLimit(t *testing.T) {
+	calls := 0
+	client := &http.Client{Transport: onlineRoundTripFunc(func(*http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: 503, Body: http.NoBody}, nil
+	})}
+	_, err := downloadInstaller(client, releaseAsset{URL: "https://update.invalid/file", Size: 8, Digest: strings.Repeat("0", 64)}, func(downloadProgress) {})
+	if calls != 4 || err == nil || !strings.Contains(err.Error(), "HTTP 503") {
+		t.Fatalf("calls=%d err=%v", calls, err)
 	}
 }
