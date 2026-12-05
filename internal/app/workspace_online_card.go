@@ -20,13 +20,11 @@ func (g *gallery) onlineCard(c ui.C, item OnlineItem, width float32) {
 			} else {
 				ui.Text(c, "加载封面…").Muted()
 			}
-			ui.Row(c).Absolute().Left(0).Bottom(0).Width(w).Pad(4).Background(c.Theme().Card).Children(func() {
-				ui.Text(c, item.Title).Bold().Ellipsis()
-			})
+			thumbnailTitle(c, item.Title, w)
 		})
 		label := "图片"
 		if item.Type == 1 {
-			label = "▶ 视频"
+			label = "动态"
 		}
 		if g.favorites != nil && g.favorites.Contains(item.ID) {
 			label += " · 已收藏"

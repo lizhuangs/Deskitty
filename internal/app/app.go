@@ -285,7 +285,7 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 	kind, action := "图片", "设为静态壁纸"
 	if picture.isVideo {
 		preview = g.previewVideo
-		kind, action = "视频", "设为动态壁纸"
+		kind, action = "动态", "设为动态壁纸"
 	}
 	card := ui.Column(c.Key(picture.path)).Width(width).Gap(6).Pad(8).Radius(8).Background(c.Theme().Card)
 	card.Hit(gfx.Item(index+1), "预览 "+picture.name)
@@ -299,16 +299,17 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 			} else {
 				ui.Text(c, kind).Muted()
 			}
+			title := thumbnailTitle(c, picture.name, imageWidth)
+			if title.Hit(ui.ID(c.Key(picture.path).Part("title")), picture.name).Clicked() {
+				preview(picture.path)
+			}
 		})
-		if ui.Button(c, picture.name).Ghost().Absolute().Left(8).Bottom(8).Width(imageWidth).Background(c.Theme().Card).Clicked() {
-			preview(picture.path)
-		}
 		label := mediaSizeLabel(picture.size)
 		if resolution := g.mediaLabels[picture.path]; resolution != "" {
 			label = resolution + " · " + label
 		}
 		if picture.isVideo {
-			label = "▶ 视频 · " + label
+			label = "动态 · " + label
 		}
 		if picture.path == g.active {
 			label += " · 当前壁纸"
@@ -330,6 +331,10 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 			g.deleteOpen = true
 		}
 	})
+}
+
+func thumbnailTitle(c ui.C, title string, width float32) ui.Box {
+	return ui.Text(c, title).Absolute().Left(10).Bottom(8).MaxWidth(max(1, width-20)).Bold().Color(ui.RGB(255, 255, 255)).Ellipsis()
 }
 
 func thumbnailBadge(c ui.C, label string, width float32) {
