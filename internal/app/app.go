@@ -20,6 +20,8 @@ import (
 
 type gallery struct {
 	workspaceState
+	searchBox    searchInput
+	searchPage   *searchResults
 	desktopTrial *desktopPreviewTrial
 	detailPage   *discoveryDetail
 	detailTrail  []OnlineItem

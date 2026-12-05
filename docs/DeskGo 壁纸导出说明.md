@@ -72,7 +72,7 @@
 调用关系可在发布版脚本中核对。[接口及分类树](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/index-Bo5Y95Ht.js) · [首页与榜单切换](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-C7EqvrNs.js) · [详情页请求与字段分配](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/setting-black-8PwzNRxH.js) · [详情页展示](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Detail-JuHWU9FT.js)
 ## 顶部搜索和结果页
 
-小鹅桌面将联想词与壁纸结果分成两个 JSON POST 请求，地址前缀为 `https://jprx.m.qq.com/api/v1/`。用“吉卜力”实测，两者均返回业务码 0。
+小鹅桌面将联想词与壁纸结果分成两个 JSON POST 请求，地址前缀为 `https://jprx.m.qq.com/api/v1/`。输入停顿 300 毫秒后查询，最多显示 5 个联想词。按 Enter 可提交当前词或选中的建议。原版还将最近搜索保存在本机 `localStorage` 的 `wallpaper:search-history` 中。用“吉卜力”实测，两个接口均返回业务码 0。[小鹅桌面 SearchBox 实现](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/index-Bo5Y95Ht.js)
 
 | 操作 | 接口 | 请求与响应 |
 | --- | --- | --- |

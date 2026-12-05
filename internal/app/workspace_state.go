@@ -88,6 +88,11 @@ func (g *gallery) post(fn func()) {
 }
 
 func (g *gallery) switchTab(tab int) {
+	if g.searchPage != nil {
+		g.leaveDiscoveryDetails()
+		g.closeSearch()
+	}
+	g.clearSearchInput()
 	if g.tab == tab {
 		return
 	}

@@ -7,13 +7,14 @@ import (
 
 func (g *gallery) workspacePage(c ui.C) {
 	ui.Column(c).Fill().Pad(20).Gap(10).Children(func() {
-		ui.Row(c).Gap(8).Children(func() {
+		wide := c.Bounds().Width >= 720
+		ui.Row(c).FillWidth().Gap(8).Children(func() {
 			for _, entry := range []struct {
 				label string
 				tab   int
 			}{{"动态壁纸", 1}, {"静态壁纸", 2}, {"本地目录", 0}} {
 				button := ui.Button(c, entry.label)
-				if g.tab != entry.tab {
+				if g.tab != entry.tab || g.searchPage != nil {
 					button.Outline()
 				}
 				if button.Clicked() {
@@ -24,9 +25,20 @@ func (g *gallery) workspacePage(c ui.C) {
 				g.intent++
 				g.stopDynamicWallpaper()
 			}
+			if wide {
+				g.searchInputBar(c)
+			}
 		})
-		if g.tab != 0 && g.detailPage != nil {
+		if !wide {
+			ui.Row(c).FillWidth().Gap(6).Children(func() { g.searchInputBar(c) })
+		}
+		g.searchSuggestions(c)
+		if g.detailPage != nil {
 			g.discoveryDetailPage(c)
+			return
+		}
+		if g.searchPage != nil {
+			g.searchResultsPage(c)
 			return
 		}
 		if g.tab == 0 {
