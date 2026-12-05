@@ -1,6 +1,6 @@
 # 主窗口与主题
 
-主窗口使用 Viva 的 `WindowCustomTitlebar`。Deskitty 绘制标题和主题选择器，Viva 提供窗口控制按钮。通过 `TitlebarInsets` 给窗口按钮留出空间，标题所在区域支持拖动，主题选择器保留点击和键盘操作。
+主窗口使用 Viva 的 `WindowCustomTitlebar`。Deskitty 绘制标题和设置齿轮按钮，Viva 提供窗口控制按钮。通过 `TitlebarInsets` 给窗口按钮留出空间，标题所在区域支持拖动。点击齿轮后，在设置页选择“主题”即可预览并切换配色。
 
 ## 主题
 

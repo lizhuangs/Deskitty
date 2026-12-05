@@ -130,28 +130,33 @@ func windowTitlebar(c ui.C, title string, actions func()) {
 	})
 }
 
-func (t *desktopTray) windowPage(config *app.Config, saved *windowState) ui.PageConfig {
+var settingsIcon = gfx.Icon{
+	ViewBox: 24, Stroke: 1.7, Cap: gfx.CapRound, Join: gfx.JoinRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(10, 2), gfx.LineTo(14, 2), gfx.LineTo(14.6, 5), gfx.LineTo(16, 5.8),
+		gfx.LineTo(19, 5), gfx.LineTo(21, 8.5), gfx.LineTo(18.8, 10.6), gfx.LineTo(18.8, 13.4),
+		gfx.LineTo(21, 15.5), gfx.LineTo(19, 19), gfx.LineTo(16, 18.2), gfx.LineTo(14.6, 19),
+		gfx.LineTo(14, 22), gfx.LineTo(10, 22), gfx.LineTo(9.4, 19), gfx.LineTo(8, 18.2),
+		gfx.LineTo(5, 19), gfx.LineTo(3, 15.5), gfx.LineTo(5.2, 13.4), gfx.LineTo(5.2, 10.6),
+		gfx.LineTo(3, 8.5), gfx.LineTo(5, 5), gfx.LineTo(8, 5.8), gfx.LineTo(9.4, 5), gfx.ClosePath(),
+		gfx.MoveTo(15.5, 12), gfx.CubicTo(15.5, 16.7, 8.5, 16.7, 8.5, 12),
+		gfx.CubicTo(8.5, 7.3, 15.5, 7.3, 15.5, 12), gfx.ClosePath(),
+	},
+}
+
+func (t *desktopTray) windowPage(config *app.Config) ui.PageConfig {
 	g := t.gallery
 	configureWindowAppearance(config, &t.palette)
 	return ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
 		ui.Column(c).Fill().Children(func() {
 			windowTitlebar(c, config.Title, func() {
-				if g.openSettings != nil && ui.Button(c, "设置").Outline().Clicked() {
+				if g.openSettings != nil && ui.Button(c, "设置").IconOnly().Icon(settingsIcon).Ghost().Size(36, 36).Tooltip("设置").Clicked() {
 					g.application.Post(g.openSettings)
 				}
-				t.themeSelector(c, saved)
 			})
 			g.page(c)
 		})
 	}}
-}
-
-func (t *desktopTray) themeSelector(c ui.C, saved *windowState) {
-	selected := t.theme
-	ui.Select(c, &selected, windowThemes, windowTheme.label).Width(96).Label("主题")
-	if selected != t.theme {
-		t.applyTheme(selected, saved)
-	}
 }
 
 func (t *desktopTray) themePreviews(c ui.C) {

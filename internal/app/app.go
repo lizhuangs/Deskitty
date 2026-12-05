@@ -469,7 +469,7 @@ func Run(version string) {
 		}
 		mainWake := &app.Invalidator{}
 		tray.showMain = func() error {
-			page := tray.windowPage(&config, windowState)
+			page := tray.windowPage(&config)
 			window, err := ui.OpenWindow(application, config, page)
 			if err == nil {
 				tray.main = window
