@@ -78,18 +78,10 @@ jobs:
 
   macos:
     needs: version
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            arch: arm64
-          - runner: macos-15-intel
-            arch: amd64
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      GOARCH: ${{ matrix.arch }}
+      GOARCH: arm64
       CGO_ENABLED: '1'
     steps:
       - uses: actions/checkout@v5
@@ -102,8 +94,8 @@ jobs:
       - run: bash scripts/build-macos.sh "$VERSION"
       - uses: actions/upload-artifact@v4
         with:
-          name: deskitty-macos-${{ matrix.arch }}
-          path: dist/Deskitty-macos-${{ matrix.arch }}.dmg
+          name: deskitty-macos-arm64
+          path: dist/Deskitty-macos-arm64.dmg
           if-no-files-found: error
 
   release:
@@ -125,12 +117,12 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-      - name: Publish the four platform packages
+      - name: Publish the three platform packages
         shell: bash
         working-directory: artifacts
         run: |
           shopt -s nullglob
-          assets=(Deskitty-Setup-x64.exe deskitty_*_amd64.deb Deskitty-macos-arm64.dmg Deskitty-macos-amd64.dmg)
-          [[ ${#assets[@]} -eq 4 ]]
+          assets=(Deskitty-Setup-x64.exe deskitty_*_amd64.deb Deskitty-macos-arm64.dmg)
+          [[ ${#assets[@]} -eq 3 ]]
           sha256sum "${assets[@]}" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file "$RUNNER_TEMP/release-notes.md" "${assets[@]}" SHA256SUMS.txt

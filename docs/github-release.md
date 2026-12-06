@@ -16,7 +16,6 @@
 | Windows x64 | `Deskitty-Setup-x64.exe` | 在 Windows runner 上运行 `scripts/build-windows.ps1`。脚本下载并核验 Inno Setup 编译器，再生成中文安装向导。 |
 | Deepin 25 X11 x64 | `deskitty_<版本>_amd64.deb` | 在 Ubuntu x64 runner 上安装 FFmpeg 测试依赖，再运行 `scripts/build-deb.sh`。 |
 | macOS Apple Silicon | `Deskitty-macos-arm64.dmg` | 在 Apple Silicon runner 上开启 CGO 原生构建，由 `scripts/build-macos.sh` 创建并挂载验证 DMG。 |
-| macOS Intel | `Deskitty-macos-amd64.dmg` | 在 Intel runner 上以相同方式原生构建和验证。 |
 
 打开 macOS DMG 后，将 `Deskitty.app` 拖到镜像里的「应用程序」快捷方式。macOS 版本支持静态壁纸、视频预览、视频缩略图和系统废纸篓，设置动态桌面壁纸时会提示暂不支持。macOS 应用使用临时签名，未配置 Developer ID 签名和 Apple 公证。Windows 安装包未配置数字签名。
 
@@ -34,7 +33,7 @@
    git push github refs/tags/v0.0.2
    ~~~
 
-3. 打开对应标签的 Actions 运行，确认 Windows、Linux、两种 macOS 架构以及 `release` 任务均通过。随后在 [Releases](https://github.com/lizhuangs/Deskitty/releases) 检查四个安装包与 `SHA256SUMS.txt`。如果某个任务仍在排队或失败，Release 会等构建通过后才创建。
+3. 打开对应标签的 Actions 运行，确认 Windows、Linux、macOS Apple Silicon 以及 `release` 任务均通过。随后在 [Releases](https://github.com/lizhuangs/Deskitty/releases) 检查三个安装包与 `SHA256SUMS.txt`。
 
 ## 首次发布记录
 
