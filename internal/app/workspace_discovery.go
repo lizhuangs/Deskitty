@@ -10,6 +10,7 @@ import (
 type discoveryHome struct {
 	started, fullRank   bool
 	pending, rank, hero int
+	expandedRankCard    int
 	categories          []browseCategory
 	heroes              []OnlineItem
 	ranks               [2][]OnlineItem
@@ -152,6 +153,9 @@ func (g *gallery) rankTabs(c ui.C, h *discoveryHome) {
 				button.Ghost()
 			}
 			if button.Clicked() {
+				if h.rank != i {
+					h.expandedRankCard = 0
+				}
 				h.rank = i
 			}
 		}
@@ -195,7 +199,8 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 		if !stacked && hero.ID != "" {
 			rankWidth = width - 12 - heroWidth
 		}
-		ui.Column(c).Width(rankWidth).Pad(8).Gap(6).Radius(10).Background(c.Theme().Card).Children(func() {
+		panelID := gfx.Item(g.cardIndex("discovery-rank-panel") + 1)
+		ui.Column(c).Width(rankWidth).Pad(8).Gap(6).Radius(10).Background(c.Theme().Card).Hit(panelID, "发现榜单").Children(func() {
 			ui.Row(c).Items(ui.Center).FillWidth().Children(func() {
 				g.rankTabs(c, h)
 				ui.Column(c).Grow(1)
@@ -214,6 +219,9 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 			items = items[:min(len(items), 5)]
 			expanded := 0
 			hover := c.Canvas().Hovered()
+			if hover == panelID && h.expandedRankCard < len(items) {
+				expanded = h.expandedRankCard
+			}
 			for i, item := range items {
 				key := "rank:" + item.ID
 				if hover == gfx.Item(g.cardIndex(key)+1) || hover == gfx.Item(g.cardIndex("preview:"+key)+1) {
@@ -221,11 +229,15 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 					break
 				}
 			}
+			h.expandedRankCard = expanded
 			for i, item := range items {
-				height := stripHeight
+				var target float32
 				if i == expanded {
-					height = firstHeight
+					target = 1
 				}
+				id := gfx.Item(g.cardIndex("rank:"+item.ID) + 1)
+				progress := c.Canvas().Animate(id, 0, target, gfx.DefaultMotion())
+				height := stripHeight + (firstHeight-stripHeight)*progress
 				g.rankCoverCard(c, item, i+1, cardWidth, height, i == expanded)
 			}
 			g.rankStatus(c, h)
