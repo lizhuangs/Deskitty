@@ -13,10 +13,23 @@ type windowTheme string
 var windowThemes = []windowTheme{
 	"light", "dark", "ocean", "forest",
 	"lavender", "sakura", "amber", "terracotta", "graphite",
+	"aurora", "mint", "linen", "plum", "berry", "porcelain",
 }
 
 func (theme windowTheme) label() string {
 	switch theme {
+	case "aurora":
+		return "极光渐变"
+	case "mint":
+		return "薄荷微风"
+	case "linen":
+		return "亚麻"
+	case "plum":
+		return "青梅"
+	case "berry":
+		return "莓果"
+	case "porcelain":
+		return "青瓷"
 	case "dark":
 		return "深色"
 	case "ocean":
@@ -41,6 +54,36 @@ func (theme windowTheme) label() string {
 func (theme windowTheme) palette() gfx.Theme {
 	palette := gfx.LightTheme()
 	switch theme {
+	case "aurora":
+		palette.Background = gfx.RGB24(0xeeefff)
+		palette.Card = gfx.RGB24(0xfafaff)
+		palette.Muted = gfx.RGB24(0xd5d4ff)
+		palette.Primary = gfx.RGB24(0x504393)
+	case "mint":
+		palette.Background = gfx.RGB24(0xe9faf3)
+		palette.Card = gfx.RGB24(0xf8fffb)
+		palette.Muted = gfx.RGB24(0xcdefe1)
+		palette.Primary = gfx.RGB24(0x246852)
+	case "linen":
+		palette.Background = gfx.RGB24(0xf4efe6)
+		palette.Card = gfx.RGB24(0xfffcf6)
+		palette.Muted = gfx.RGB24(0xe6ddcc)
+		palette.Primary = gfx.RGB24(0x71583b)
+	case "plum":
+		palette.Background = gfx.RGB24(0xf0f5dc)
+		palette.Card = gfx.RGB24(0xfcfff1)
+		palette.Muted = gfx.RGB24(0xe0eac0)
+		palette.Primary = gfx.RGB24(0x52691e)
+	case "berry":
+		palette.Background = gfx.RGB24(0xf7e8ef)
+		palette.Card = gfx.RGB24(0xfff8fc)
+		palette.Muted = gfx.RGB24(0xedcede)
+		palette.Primary = gfx.RGB24(0x852550)
+	case "porcelain":
+		palette.Background = gfx.RGB24(0xe6f1f0)
+		palette.Card = gfx.RGB24(0xf8fdfc)
+		palette.Muted = gfx.RGB24(0xcde1df)
+		palette.Primary = gfx.RGB24(0x386664)
 	case "dark":
 		return gfx.DarkTheme()
 	case "ocean":
@@ -116,11 +159,19 @@ func configureWindowAppearance(config *app.Config, palette *gfx.Theme) {
 	}
 }
 
+func applyAuroraGradient(box ui.Box, palette *gfx.Theme) ui.Box {
+	if palette.Background == gfx.RGB24(0xeeefff) {
+		return box.Gradient(ui.ToRight, palette.Muted, gfx.RGB24(0xbceee2))
+	}
+	return box
+}
+
 func windowTitlebar(c ui.C, title string, actions func()) {
 	leading, trailing := c.TitlebarInsets()
-	ui.Row(c).Height(windowTitlebarHeight).Shrink(0).
+	bar := ui.Row(c).Height(windowTitlebarHeight).Shrink(0).
 		PadSides(0, trailing+10, 0, leading+10).Gap(8).
-		Items(ui.Center).Background(c.Theme().Muted).Children(func() {
+		Items(ui.Center).Background(c.Theme().Muted)
+	applyAuroraGradient(bar, c.Theme()).Children(func() {
 		ui.Row(c).Grow(1).Height(windowTitlebarHeight).Items(ui.Center).MovesWindow().Children(func() {
 			ui.Text(c, title).Ellipsis().Shrink(1)
 		})
@@ -166,7 +217,7 @@ func (t *desktopTray) themePreviews(c ui.C) {
 					Background(c.Theme().Background).Border(1, border).
 					Hit(gfx.Item(offset+i+1), theme.label())
 				card.Children(func() {
-					ui.Row(c).FillWidth().Height(12).Radius(3).Background(p.Muted)
+					applyAuroraGradient(ui.Row(c).FillWidth().Height(12).Radius(3).Background(p.Muted), &p)
 					ui.Row(c).FillWidth().Height(28).Radius(4).Pad(6).Gap(5).Items(ui.Center).Background(p.Card).Children(func() {
 						ui.Spacer(c).Width(20).Height(10).Radius(3).Background(p.Primary)
 						ui.Spacer(c).Grow(1).Height(4).Radius(2).Background(p.Muted)

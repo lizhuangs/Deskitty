@@ -87,7 +87,7 @@ func TestSettingsThemePreviews(t *testing.T) {
 			t.Fatalf("theme %s was not applied", theme)
 		}
 	}
-	if saved.geometry.Theme != "graphite" {
+	if saved.geometry.Theme != windowThemes[len(windowThemes)-1] {
 		t.Fatal("last selected theme not recorded")
 	}
 }

@@ -7,7 +7,8 @@ func (g *gallery) workspacePage(c ui.C) {
 	width := c.Bounds().Width - leading - trailing
 	inlineNav, inlineSearch := width >= 450, width >= 720
 	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).FillWidth().Height(windowTitlebarHeight).Shrink(0).PadSides(0, trailing+8, 0, leading+16).Gap(6).Items(ui.Center).Children(func() {
+		bar := ui.Row(c).FillWidth().Height(windowTitlebarHeight).Shrink(0).PadSides(0, trailing+8, 0, leading+16).Gap(6).Items(ui.Center)
+		applyAuroraGradient(bar, c.Theme()).Children(func() {
 			ui.Row(c).Height(windowTitlebarHeight).Items(ui.Center).MovesWindow().Children(func() {
 				ui.Text(c, "Deskitty")
 			})

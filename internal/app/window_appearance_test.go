@@ -21,6 +21,8 @@ func TestWindowThemePresets(t *testing.T) {
 	}{
 		{"lavender", "薰衣草"}, {"sakura", "樱花"}, {"amber", "琥珀"},
 		{"terracotta", "赤陶"}, {"graphite", "石墨"},
+		{"aurora", "极光渐变"}, {"mint", "薄荷微风"}, {"linen", "亚麻"},
+		{"plum", "青梅"}, {"berry", "莓果"}, {"porcelain", "青瓷"},
 	} {
 		if !slices.Contains(windowThemes, preset.id) || preset.id.label() != preset.label {
 			t.Errorf("preset %q should appear as %q", preset.id, preset.label)
