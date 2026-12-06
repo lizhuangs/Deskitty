@@ -13,9 +13,9 @@
 
 | 平台 | Release 附件 | 构建方式 |
 | --- | --- | --- |
-| Windows x64 | `Deskitty-Setup-x64.exe` | 在 Windows runner 上运行 `scripts/build-windows.ps1`。脚本下载并核验 Inno Setup 编译器，再生成中文安装向导。 |
+| Windows x64 | `Deskitty-Setup-v<版本>-x64.exe` | 在 Windows runner 上运行 `scripts/build-windows.ps1`。脚本下载并核验 Inno Setup 编译器，再生成中文安装向导。 |
 | Deepin 25 X11 x64 | `deskitty_<版本>_amd64.deb` | 在 Ubuntu x64 runner 上安装 FFmpeg 测试依赖，再运行 `scripts/build-deb.sh`。 |
-| macOS Apple Silicon | `Deskitty-macos-arm64.dmg` | 在 Apple Silicon runner 上开启 CGO 原生构建，由 `scripts/build-macos.sh` 创建并挂载验证 DMG。 |
+| macOS Apple Silicon | `Deskitty-v<版本>-macos-arm64.dmg` | 在 Apple Silicon runner 上开启 CGO 原生构建，由 `scripts/build-macos.sh` 创建并挂载验证 DMG。 |
 
 打开 macOS DMG 后，将 `Deskitty.app` 拖到镜像里的「应用程序」快捷方式。macOS 版本支持静态壁纸、视频预览、视频缩略图和系统废纸篓，设置动态桌面壁纸时会提示暂不支持。macOS 应用使用临时签名，未配置 Developer ID 签名和 Apple 公证。Windows 安装包未配置数字签名。
 

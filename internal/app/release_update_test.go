@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -24,6 +25,23 @@ func TestReleaseVersionStatus(t *testing.T) {
 	for current, want := range map[string]string{"0.9.9": "发现新版本", "0.10.0": "当前已是最新版本", "1.0.0": "当前已是最新版本", "dev": "开发版本"} {
 		if got := latestRelease(client, current); !strings.Contains(got.message, want) || got.notes != "第一段\n\n第二段" || got.tag != "v0.10.0" {
 			t.Errorf("%s: %s", current, got.message)
+		}
+	}
+}
+
+func TestReleaseInstallerNames(t *testing.T) {
+	for name, valid := range map[string]bool{
+		"Deskitty-Setup-v1.2.3-x64.exe": true,
+		"Deskitty-Setup-x64.exe":        true,
+		"Deskitty-Setup-v1.2.2-x64.exe": false,
+	} {
+		client := &http.Client{Transport: onlineRoundTripFunc(func(*http.Request) (*http.Response, error) {
+			body := fmt.Sprintf(`{"tag_name":"v1.2.3","assets":[{"name":%q,"browser_download_url":"https://github.com/lizhuangs/Deskitty/releases/download/v1.2.3/%s"}]}`, name, name)
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})}
+		selected := latestRelease(client, "1.0.0").asset.Name == name
+		if selected != (runtime.GOOS == "windows" && valid) {
+			t.Errorf("installer %q selected = %t", name, selected)
 		}
 	}
 }

@@ -28,7 +28,8 @@ jobs:
             fi
             echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=$(bash scripts/release-version.sh)" >> "$GITHUB_OUTPUT"
+            version=$(bash scripts/release-version.sh)
+            echo "version=$version" >> "$GITHUB_OUTPUT"
           fi
 
   windows:
@@ -47,10 +48,11 @@ jobs:
           go-version-file: go.mod
       - run: go test ./...
       - run: ./scripts/build-windows.ps1 -Version $env:VERSION
+      - run: Rename-Item -LiteralPath dist/Deskitty-Setup-x64.exe -NewName "Deskitty-Setup-v$env:VERSION-x64.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: deskitty-windows-x64
-          path: dist/Deskitty-Setup-x64.exe
+          name: deskitty-v${{ env.VERSION }}-windows-x64
+          path: dist/Deskitty-Setup-v${{ env.VERSION }}-x64.exe
           if-no-files-found: error
 
   linux:
@@ -72,8 +74,8 @@ jobs:
       - run: bash scripts/build-deb.sh "$VERSION"
       - uses: actions/upload-artifact@v4
         with:
-          name: deskitty-linux-amd64
-          path: dist/deskitty_*_amd64.deb
+          name: deskitty-v${{ env.VERSION }}-linux-amd64
+          path: dist/deskitty_${{ env.VERSION }}_amd64.deb
           if-no-files-found: error
 
   macos:
@@ -92,10 +94,11 @@ jobs:
           go-version-file: go.mod
       - run: go test -tags vivahead ./...
       - run: bash scripts/build-macos.sh "$VERSION"
+      - run: mv dist/Deskitty-macos-arm64.dmg "dist/Deskitty-v$VERSION-macos-arm64.dmg"
       - uses: actions/upload-artifact@v4
         with:
-          name: deskitty-macos-arm64
-          path: dist/Deskitty-macos-arm64.dmg
+          name: deskitty-v${{ env.VERSION }}-macos-arm64
+          path: dist/Deskitty-v${{ env.VERSION }}-macos-arm64.dmg
           if-no-files-found: error
 
   release:
@@ -121,8 +124,6 @@ jobs:
         shell: bash
         working-directory: artifacts
         run: |
-          shopt -s nullglob
-          assets=(Deskitty-Setup-x64.exe deskitty_*_amd64.deb Deskitty-macos-arm64.dmg)
-          [[ ${#assets[@]} -eq 3 ]]
+          assets=("Deskitty-Setup-$GITHUB_REF_NAME-x64.exe" "deskitty_${GITHUB_REF_NAME#v}_amd64.deb" "Deskitty-$GITHUB_REF_NAME-macos-arm64.dmg")
           sha256sum "${assets[@]}" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file "$RUNNER_TEMP/release-notes.md" "${assets[@]}" SHA256SUMS.txt
