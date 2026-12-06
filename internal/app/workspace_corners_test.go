@@ -5,6 +5,8 @@ package app
 import (
 	"fmt"
 	"math"
+	"os"
+	"runtime"
 	"testing"
 
 	"github.com/vivaui/viva/app"
@@ -13,7 +15,36 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+// Intel 虚拟机可能报告支持 Metal，却无法从离屏纹理读回像素。
+// 用独立纯色画面检查读回能力，避免用壁纸本身的结果决定是否跳过断言。
+func requireWallpaperPixelReadback(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "darwin" || runtime.GOARCH != "amd64" || os.Getenv("GITHUB_ACTIONS") != "true" {
+		return
+	}
+	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) {
+		ui.Column(c).Fill().Background(ui.RGB(255, 0, 0))
+	}})
+	session, err := headless.Open(ui.Configure(page, app.Config{Width: 64, Height: 64}), nil, headless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	frame, err := session.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := frame.RGBAAt(32, 32)
+	if p.R == 0 && p.G == 0 && p.B == 0 {
+		t.Skip("Intel runner returned black for the solid red Metal readback control")
+	}
+	if p.R < 200 || p.G > 30 || p.B > 30 {
+		t.Fatalf("invalid Metal readback control: %v", p)
+	}
+}
+
 func TestWallpaperCoverRoundedPixels(t *testing.T) {
+	requireWallpaperPixelReadback(t)
 	g := workspaceTestGallery(t)
 	bitmap := gfx.Bitmap{Width: 1, Height: 1, Stride: 4, Pix: []byte{24, 80, 128, 255}, ID: bitmapID.Add(1)}
 	item := OnlineItem{ID: "sample"}
@@ -51,6 +82,7 @@ func TestWallpaperCoverRoundedPixels(t *testing.T) {
 }
 
 func TestWallpaperCornersAtFractionalSizes(t *testing.T) {
+	requireWallpaperPixelReadback(t)
 	for _, scale := range []float64{1, 1.25, 1.5, 1.75, 2} {
 		for _, kind := range []string{"card", "rank", "detail"} {
 			t.Run(fmt.Sprintf("%s/%.2f", kind, scale), func(t *testing.T) {
