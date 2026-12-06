@@ -17,15 +17,11 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 		if bitmap.Pix != nil {
 			wallpaperCover(c, bitmap, width, height)
 		}
-		if dynamic || preview != nil {
-			ui.Row(c).Absolute().Right(6).Top(5).Gap(4).Items(ui.Center).Children(func() {
-				if dynamic {
-					ui.Text(c, "动态").Color(white).FontSize(12).PadX(7).PadY(2).Radius(12).Background(glass)
-				}
-				if preview != nil && g.coverPreviewButton(c, key, width < 135, 24).Clicked() {
-					preview()
-				}
-			})
+		if dynamic {
+			ui.Text(c, "动态").Absolute().Left(6).Top(5).Color(white).FontSize(12).PadX(7).PadY(2).Radius(12).Background(glass)
+		}
+		if preview != nil && g.coverPreviewButton(c, key, width < 145, 24).Absolute().Right(6).Top(5).Clicked() {
+			preview()
 		}
 		titleWidth := width - 20
 		compactFeedback := feedback.message != "" && height < 100
@@ -72,7 +68,7 @@ var cardPreviewIcon = gfx.Icon{
 
 func (g *gallery) coverPreviewButton(c ui.C, key string, compact bool, height float32) ui.Box {
 	id := gfx.Item(g.cardIndex("preview:"+key) + 1)
-	button := ui.Button(c, desktopPreviewLabel).Hit(id, desktopPreviewLabel).Icon(cardPreviewIcon).Pad(0).Height(height).Radius(height / 2).FontSize(12).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76)).Tooltip(desktopPreviewLabel)
+	button := ui.Button(c, desktopPreviewLabel).Hit(id, desktopPreviewLabel).Icon(cardPreviewIcon).Pad(0).Height(height).Radius(height / 2).FontSize(12).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76))
 	if compact {
 		return button.IconOnly().Width(30)
 	}

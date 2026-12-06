@@ -26,6 +26,15 @@ var searchClearIcon = gfx.Icon{
 	Commands: []gfx.PathCommand{gfx.MoveTo(6, 6), gfx.LineTo(18, 18), gfx.MoveTo(18, 6), gfx.LineTo(6, 18)},
 }
 
+var searchIcon = gfx.Icon{
+	ViewBox: 24, Stroke: 2, Cap: gfx.CapRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(17, 10), gfx.CubicTo(17, 14, 14, 17, 10, 17), gfx.CubicTo(6, 17, 3, 14, 3, 10),
+		gfx.CubicTo(3, 6, 6, 3, 10, 3), gfx.CubicTo(14, 3, 17, 6, 17, 10), gfx.ClosePath(),
+		gfx.MoveTo(15, 15), gfx.LineTo(21, 21),
+	},
+}
+
 func (s *searchInput) dismiss() {
 	if s.timer != nil {
 		s.timer.Stop()
@@ -89,13 +98,20 @@ func (g *gallery) updateSuggestions(query string) {
 }
 
 func (g *gallery) searchInputBar(c ui.C) {
+	ui.Row(c).Width(min(float32(260), c.Bounds().Width/2)).Radius(18).PadX(3).Items(ui.Center).
+		Background(c.Theme().Background).Border(1, c.Theme().Border).Children(func() {
+		g.searchControls(c)
+	})
+}
+
+func (g *gallery) searchControls(c ui.C) {
 	s := &g.searchBox
 	if s.editor == nil {
 		s.editor = text.NewEditor("")
 		s.field.Bind(s.editor)
 	}
 	field := ui.TextField(c.Key("wallpaper-search"), &s.field, "壁纸搜索", "搜索想要的壁纸").
-		Width(min(float32(240), c.Bounds().Width/3)).Radius(16)
+		Width(0).Grow(1).Radius(16).Border(0, c.Theme().Background)
 	value := s.field.Text()
 	_, composing := s.editor.Composition()
 	if value != "" {
@@ -113,7 +129,7 @@ func (g *gallery) searchInputBar(c ui.C) {
 		g.updateSuggestions(strings.TrimSpace(value))
 	}
 	enter := field.Submitted()
-	clicked := ui.Button(c, "搜索").Disabled(strings.TrimSpace(value) == "" || composing).Clicked()
+	clicked := ui.Button(c, "搜索").IconOnly().Icon(searchIcon).Ghost().Size(30, 30).Radius(15).Disabled(strings.TrimSpace(value) == "" || composing).Clicked()
 	if !composing && (enter || clicked) {
 		g.submitSearchText(value)
 	}

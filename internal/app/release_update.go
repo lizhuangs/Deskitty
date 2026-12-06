@@ -152,7 +152,7 @@ func (t *desktopTray) releaseNotes(c ui.C) {
 }
 
 func (t *desktopTray) checkRelease() {
-	t.update = releaseUpdate{busy: true, message: "正在检查 GitHub 版本…"}
+	t.update = releaseUpdate{busy: true, message: "正在检查最新版本…"}
 	proxy := t.updateProxy()
 	go func() {
 		client, err := updateHTTPClient(proxy, 20*time.Second)
