@@ -8,7 +8,7 @@ import (
 // 标题、类型和操作共用封面的边界，窗口缩放时仍然贴在图内。
 func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, width float32, bitmap gfx.Bitmap, dynamic bool, feedback downloadStatus, apply, preview func()) ui.Box {
 	height := width * 9 / 16
-	card := ui.Column(c.Key(key)).Size(width, height).Radius(16).Clip().Background(ui.RGB(39, 46, 50)).Hit(cardID, "预览 "+title)
+	card := wallpaperPanel(c.Key(key), width, height, 16, c.Theme().Background).Background(ui.RGB(39, 46, 50)).Hit(cardID, "预览 "+title)
 	applyID := gfx.Item(g.cardIndex("apply:"+key) + 1)
 	hover := c.Canvas().Hovered()
 	white := ui.RGB(255, 255, 255)
@@ -58,32 +58,8 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 			}
 		}
 		ui.Text(c, title).Absolute().Left(10).Bottom(9).MaxWidth(max(1, titleWidth)).Bold().Color(white).Ellipsis()
-		wallpaperCorners(c, width, height, 16, c.Theme().Background)
 	})
 	return card
-}
-
-// Viva 的 Clip 按矩形裁切子元素。最后绘制四个外角，让封面、视频帧和浮层共用圆角。
-var wallpaperCornerIcons = func() [4]gfx.Icon {
-	var icons [4]gfx.Icon
-	for i := range icons {
-		x, y := float32(i%2), float32(i/2)
-		dx, dy := 1-2*x, 1-2*y
-		const arc = 0.448 // 四分之一圆的三次贝塞尔控制点
-		icons[i] = gfx.Icon{ViewBox: 1, Commands: []gfx.PathCommand{
-			gfx.MoveTo(x, y), gfx.LineTo(x+dx, y),
-			gfx.CubicTo(x+arc*dx, y, x, y+arc*dy, x, y+dy), gfx.ClosePath(),
-		}}
-	}
-	return icons
-}()
-
-func wallpaperCorners(c ui.C, width, height, radius float32, background gfx.Color) {
-	radius = min(radius, width/2, height/2)
-	for i, icon := range wallpaperCornerIcons {
-		ui.Icon(c, icon).Absolute().Size(radius, radius).Color(background).
-			Left(float32(i%2)*(width-radius)).Top(float32(i/2)*(height-radius))
-	}
 }
 
 var cardPreviewIcon = gfx.Icon{

@@ -222,7 +222,7 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 
 func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, height float32) {
 	key := "online:" + item.ID
-	card := ui.Column(c.Key("rank:"+item.ID)).Size(width, height).Radius(8).Clip().Background(ui.RGB(43, 48, 60))
+	card := wallpaperPanel(c.Key("rank:"+item.ID), width, height, 8, c.Theme().Card).Background(ui.RGB(43, 48, 60))
 	card.Hit(gfx.Item(g.cardIndex("rank:"+item.ID)+1), item.Title).Tooltip(item.Title)
 	card.Children(func() {
 		if bitmap := g.thumbnails[key]; bitmap.Pix != nil {
@@ -245,7 +245,6 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 				g.previewOnDesktop(item)
 			}
 		})
-		wallpaperCorners(c, width, height, 8, c.Theme().Card)
 	})
 	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
 	if card.Clicked() {
