@@ -55,27 +55,52 @@ func togglePreviewDesktop(restore bool) error {
 }
 
 func (g *gallery) previewOnDesktop(item OnlineItem) {
-	if g.stopped || g.application == nil || g.downloads == nil || item.ID == "" {
+	if g.downloads == nil || item.ID == "" {
 		return
 	}
-	g.cancelDesktopPreview()
-	ctx, cancel := context.WithCancel(g.lifetime)
-	trial := &desktopPreviewTrial{cancel: cancel}
-	g.desktopTrial = trial
-	g.status = "正在准备桌面预览…"
 	manager := g.downloads
-	go func() {
+	g.startDesktopPreview(item.Type == 1, func(ctx context.Context) (string, func(), error) {
 		path := manager.FullPath(item)
 		var err error
 		if path == "" {
 			path, err = manager.Fetch(ctx, item, "preview", nil)
 		}
+		if err != nil {
+			return "", nil, err
+		}
+		return path, manager.Pin(path), nil
+	}, func() { g.startOnlineDownload(item, true) })
+}
+
+func (g *gallery) previewLocalOnDesktop(p picture) {
+	if p.path == "" {
+		return
+	}
+	g.startDesktopPreview(p.isVideo, func(context.Context) (string, func(), error) {
+		return p.path, nil, nil
+	}, func() { g.startLocalWallpaper(p.path, p.isVideo) })
+}
+
+func (g *gallery) startDesktopPreview(video bool, resolve func(context.Context) (string, func(), error), confirm func()) {
+	if g.stopped || g.application == nil {
+		return
+	}
+	g.cancelDesktopPreview()
+	ctx, cancel := context.WithCancel(g.lifetime)
+	trial := &desktopPreviewTrial{cancel: cancel, confirm: confirm}
+	g.desktopTrial = trial
+	g.status = "正在准备桌面预览…"
+	go func() {
+		path, release, err := resolve(ctx)
+		if release == nil {
+			release = func() {}
+		}
 		if ctx.Err() != nil {
+			release()
 			return
 		}
 		var bitmap gfx.Bitmap
-		release := manager.Pin(path)
-		if err == nil && item.Type != 1 {
+		if err == nil && !video {
 			bitmap, err = loadBitmap(path, 3840)
 		}
 		g.application.Post(func() {
@@ -100,13 +125,13 @@ func (g *gallery) previewOnDesktop(item OnlineItem) {
 					return
 				}
 				if err == nil {
-					err = g.showTrialControls(trial, item)
+					err = g.showTrialControls(trial)
 				}
 				if err != nil {
 					fail(err)
 				}
 			}
-			if item.Type == 1 {
+			if video {
 				session, err := openDesktopVideo(g.application, path)
 				if err != nil {
 					release()
@@ -139,7 +164,7 @@ func (g *gallery) previewOnDesktop(item OnlineItem) {
 	}()
 }
 
-func (g *gallery) showTrialControls(trial *desktopPreviewTrial, item OnlineItem) error {
+func (g *gallery) showTrialControls(trial *desktopPreviewTrial) error {
 	if err := togglePreviewDesktop(false); err != nil {
 		return err
 	}
@@ -150,7 +175,7 @@ func (g *gallery) showTrialControls(trial *desktopPreviewTrial, item OnlineItem)
 		g.application.Post(func() {
 			var confirm func()
 			if apply && time.Now().Before(until) {
-				confirm = func() { g.startOnlineDownload(item, true) }
+				confirm = trial.confirm
 			}
 			g.finishDesktopTrial(trial, confirm)
 		})

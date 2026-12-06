@@ -60,6 +60,10 @@ func (g *gallery) performDelete() {
 			err = trashLocalFile(target.path)
 		}
 		deleted := err == nil
+		var favoriteErr error
+		if favorite := localFavoriteItem(target); deleted && g.favorites != nil && g.favorites.Contains(favorite.ID) {
+			favoriteErr = g.favorites.Set(favorite, false)
+		}
 		if deleted && g.library != nil {
 			err = g.library.ForgetFile(target.path)
 		}
@@ -94,6 +98,9 @@ func (g *gallery) performDelete() {
 				}
 			}
 			g.status = "已删除：" + target.name
+			if favoriteErr != nil {
+				g.status += "（收藏记录移除失败）"
+			}
 		})
 	}()
 }

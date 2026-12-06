@@ -61,6 +61,7 @@ type workspaceState struct {
 	tab                                   int
 	cardIDs                               map[string]int
 	localScope                            string
+	localFavoritesOnly                    bool
 	localList                             ui.ListState
 	feeds                                 [3]onlineFeed
 	directoryPickerOpen, localDisplayOpen bool

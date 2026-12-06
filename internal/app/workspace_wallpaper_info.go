@@ -20,25 +20,45 @@ func (g *gallery) closeWallpaperInfo() {
 }
 
 func (g *gallery) openWallpaperInfo(item OnlineItem) {
-	g.closeWallpaperInfo()
-	ctx, cancel := context.WithCancel(g.lifetime)
-	dialog := &wallpaperInfoDialog{open: true, cancel: cancel, data: wallpaperInfoData{
+	manager, library := g.downloads, g.library
+	g.showWallpaperInfo(wallpaperInfoData{
 		ID: item.ID, Title: item.Title, Resolution: resolutionLabel(item.Width, item.Height),
 		Size: "读取中…", Downloaded: "读取中…",
-	}}
-	g.infoDialog = dialog
-	manager := g.downloads
-	if manager == nil {
-		dialog.data.Size, dialog.data.Downloaded = "未知", "未知"
-		return
-	}
-	library := g.library
-	go func() {
+	}, func(ctx context.Context) wallpaperInfoData {
+		if manager == nil {
+			return wallpaperInfoData{
+				ID: item.ID, Title: item.Title, Resolution: resolutionLabel(item.Width, item.Height),
+				Size: "未知", Downloaded: "未知",
+			}
+		}
 		var paths []string
 		if library != nil {
 			paths = library.downloadedPaths(item)
 		}
-		data := manager.wallpaperInfo(ctx, item, paths...)
+		return manager.wallpaperInfo(ctx, item, paths...)
+	})
+}
+
+func (g *gallery) openLocalWallpaperInfo(p picture) {
+	library := g.library
+	g.showWallpaperInfo(wallpaperInfoData{
+		Title: p.name, Size: "读取中…", Downloaded: "读取中…",
+	}, func(ctx context.Context) wallpaperInfoData {
+		return localWallpaperInfo(ctx, library, p)
+	})
+}
+
+func (g *gallery) showWallpaperInfo(initial wallpaperInfoData, load func(context.Context) wallpaperInfoData) {
+	g.closeWallpaperInfo()
+	parent := g.lifetime
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parent)
+	dialog := &wallpaperInfoDialog{open: true, cancel: cancel, data: initial}
+	g.infoDialog = dialog
+	go func() {
+		data := load(ctx)
 		if ctx.Err() == nil {
 			g.post(func() {
 				if g.infoDialog == dialog {

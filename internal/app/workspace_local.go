@@ -114,6 +114,14 @@ func (g *gallery) localToolbar(c ui.C) {
 			}
 		})
 		g.localDisplayOptions(c)
+		button := ui.Button(c, "收藏")
+		if !g.localFavoritesOnly {
+			button.Outline()
+		}
+		if button.Clicked() {
+			g.localFavoritesOnly = !g.localFavoritesOnly
+			g.localList.ScrollTo(0, ui.ListStart)
+		}
 	})
 	if g.libraryStatus != "" {
 		ui.Wrap(c, g.libraryStatus).Muted()

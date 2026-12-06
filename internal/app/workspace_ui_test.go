@@ -94,6 +94,50 @@ func TestWorkspaceOnlineContextFavorite(t *testing.T) {
 	}
 }
 
+func TestLocalCardFavoritePreviewAfterReload(t *testing.T) {
+	g := workspaceTestGallery(t)
+	dir := t.TempDir()
+	file := picture{path: filepath.Join(dir, "local.png"), name: "本地壁纸"}
+	writeLibraryTestPNG(t, file.path)
+	g.pictures = []picture{file}
+	store := filepath.Join(dir, "favorites.json")
+	var err error
+	g.favorites, err = NewFavoritesStore(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var previewed string
+	g.previewImage = func(path string) { previewed = path }
+	driver := workspaceTestDriver(t, g)
+	menu := func() { clickGalleryControl(t, driver, "预览 本地壁纸", gfx.PointerButtonSecondary) }
+	menu()
+	for _, hit := range driver.Snapshot().Hits {
+		if hit.Role == gfx.RoleMenuItem && hit.Label == "下载" {
+			t.Fatal("download action shown for a local file")
+		}
+	}
+	clickGalleryControl(t, driver, "预览", gfx.PointerButtonPrimary)
+	if previewed != file.path {
+		t.Fatalf("previewed %q", previewed)
+	}
+	menu()
+	clickGalleryControl(t, driver, "加入收藏", gfx.PointerButtonPrimary)
+	waitWorkspace(t, driver, func() bool { return g.status != "" && g.favorites.Contains(localFavoriteItem(file).ID) })
+	g.favorites, err = NewFavoritesStore(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clickGalleryControl(t, driver, "收藏", gfx.PointerButtonPrimary)
+	if !g.localFavoritesOnly || !g.matches(file) || g.matches(picture{path: "other.png"}) {
+		t.Fatal("local favorites filter lost the saved selection")
+	}
+	clickGalleryControl(t, driver, "静态壁纸", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "收藏", gfx.PointerButtonPrimary)
+	menu()
+	clickGalleryControl(t, driver, "取消收藏", gfx.PointerButtonPrimary)
+	waitWorkspace(t, driver, func() bool { return len(g.favorites.List(2)) == 0 })
+}
+
 func TestWorkspaceCoverText(t *testing.T) {
 	cover := workspaceDownloadPNG(t, 60)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

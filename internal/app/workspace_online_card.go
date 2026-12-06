@@ -39,13 +39,7 @@ func (g *gallery) onlineCardMenu(c ui.C, card ui.Box, item OnlineItem) {
 		if menu.Item(action).Clicked() {
 			g.startOnlineDownload(item, true)
 		}
-		favorite := "加入收藏"
-		if g.favorites != nil && g.favorites.Contains(item.ID) {
-			favorite = "取消收藏"
-		}
-		if menu.Item(favorite).Clicked() {
-			g.toggleFavorite(item)
-		}
+		g.favoriteMenuItem(menu, item)
 		if menu.Item("下载").Clicked() {
 			g.startOnlineDownload(item, false)
 		}
@@ -53,4 +47,14 @@ func (g *gallery) onlineCardMenu(c ui.C, card ui.Box, item OnlineItem) {
 			g.openWallpaperInfo(item)
 		}
 	})
+}
+
+func (g *gallery) favoriteMenuItem(menu *ui.MenuItems, item OnlineItem) {
+	label := "加入收藏"
+	if g.favorites != nil && g.favorites.Contains(item.ID) {
+		label = "取消收藏"
+	}
+	if menu.Item(label).Clicked() {
+		g.toggleFavorite(item)
+	}
 }

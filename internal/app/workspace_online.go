@@ -183,7 +183,12 @@ func (g *gallery) onlineCards(c ui.C) {
 				}
 				feed.viewed[items[i].ID] = true
 			}
-			g.onlineCard(c, items[i], w)
+			item := items[i]
+			if feed.favoritesOnly && item.localPath != "" {
+				g.localPictureCard(c, picture{path: item.localPath, name: item.Title, isVideo: item.Type == 1}, w)
+			} else {
+				g.onlineCard(c, item, w)
+			}
 		})
 	} else {
 		text := "暂无素材"
