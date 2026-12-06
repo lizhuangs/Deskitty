@@ -1,3 +1,5 @@
+//go:build !darwin || vivahead
+
 package app
 
 import (

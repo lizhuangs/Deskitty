@@ -111,13 +111,20 @@ func TestLocalCardFavoritePreviewAfterReload(t *testing.T) {
 	driver := workspaceTestDriver(t, g)
 	menu := func() { clickGalleryControl(t, driver, "预览 本地壁纸", gfx.PointerButtonSecondary) }
 	menu()
+	clickedPreview := false
 	for _, hit := range driver.Snapshot().Hits {
 		if hit.Role == gfx.RoleMenuItem && hit.Label == "下载" {
 			t.Fatal("download action shown for a local file")
 		}
+		if hit.Role == gfx.RoleMenuItem && hit.Label == "预览" && !hit.IsLabel {
+			b := hit.Bounds
+			if err := driver.ClickButton(b.X+b.Width/2, b.Y+b.Height/2, gfx.PointerButtonPrimary); err != nil {
+				t.Fatal(err)
+			}
+			clickedPreview = true
+		}
 	}
-	clickGalleryControl(t, driver, "预览", gfx.PointerButtonPrimary)
-	if previewed != file.path {
+	if !clickedPreview || previewed != file.path {
 		t.Fatalf("previewed %q", previewed)
 	}
 	menu()
