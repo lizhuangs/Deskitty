@@ -53,6 +53,13 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 		width = (available - float32(columns-1)*10) / float32(columns)
 	}
 	rows := (count + columns - 1) / columns
+	mixed := header != nil && columns >= 3
+	// 一个循环包含一行普通卡片，以及一块双列大图和若干列上下叠放的小图。
+	group := 3*columns - 3
+	if mixed {
+		tail := count % group
+		rows = 2*(count/group) + (tail+columns-1)/columns
+	}
 	if header != nil {
 		rows++
 	}
@@ -67,7 +74,20 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 				index--
 			}
 			row.Element.Gap(10).PadBottom(10).Children(func() {
-				for i := index * columns; i < min(count, (index+1)*columns); i++ {
+				start := index * columns
+				if mixed {
+					fullRows := 2 * (count / group)
+					if index >= fullRows {
+						start = count/group*group + (index-fullRows)*columns
+					} else {
+						start = index / 2 * group
+						if index%2 == 1 {
+							renderDiscoveryGroup(row.C, start+columns, columns, width, index/2%2 == 1, render)
+							return
+						}
+					}
+				}
+				for i := start; i < min(count, start+columns); i++ {
 					render(row.C, i, width)
 				}
 			})
@@ -92,6 +112,25 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 		}
 	})
 	return rows
+}
+
+func renderDiscoveryGroup(c ui.C, start, columns int, width float32, largeFirst bool, render func(ui.C, int, float32)) {
+	largeWidth := width*2 + 10
+	if largeFirst {
+		render(c, start, largeWidth)
+		start++
+	}
+	for range columns - 2 {
+		// 封面固定为 16:9，两张小图加间距后与大图等高。
+		ui.Column(c).Width(width).Gap(10 * 9.0 / 16).Children(func() {
+			render(c, start, width)
+			render(c, start+1, width)
+		})
+		start += 2
+	}
+	if !largeFirst {
+		render(c, start, largeWidth)
+	}
 }
 
 func (g *gallery) localCards(c ui.C) {

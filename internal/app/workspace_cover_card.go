@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
+	"strings"
 )
 
 // 标题、类型和操作共用封面的边界，窗口缩放时仍然贴在图内。
@@ -24,6 +25,10 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 			preview()
 		}
 		titleWidth := width - 20
+		carousel := strings.HasPrefix(key, "home-hero:") && len(g.feeds[g.tab].discovery.heroes) > 1
+		if carousel {
+			titleWidth -= float32(len(g.feeds[g.tab].discovery.heroes)*14 + 24)
+		}
 		compactFeedback := feedback.message != "" && height < 100
 		if feedback.message != "" {
 			panelWidth, panelHeight := min(float32(140), max(1, width-18)), float32(26)
@@ -46,6 +51,9 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 			buttonHeight, bottom := float32(29), float32(8)
 			if compactFeedback {
 				buttonHeight, bottom = 24, 3
+			}
+			if carousel {
+				bottom = 32
 			}
 			button := ui.Button(c, "设为壁纸").Hit(applyID, "设为壁纸").Absolute().Right(8).Bottom(bottom).Width(buttonWidth).Height(buttonHeight).Pad(0).Radius(15).Color(white).Background(glass)
 			button.Hover(ui.Look{}.Color(white).Background(gfx.RGBA(18, 26, 29, 0.84)))

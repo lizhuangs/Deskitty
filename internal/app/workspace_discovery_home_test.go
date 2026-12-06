@@ -115,6 +115,43 @@ func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
 	checkRow(paint())
 }
 
+func TestDiscoveryCarouselAndMixedRows(t *testing.T) {
+	g := workspaceTestGallery(t)
+	g.tab, g.cardSize.Value = 1, 55
+	f := &g.feeds[1]
+	f.loaded, f.discovery.started = true, true
+	f.discovery.heroes = []OnlineItem{{ID: "a", Title: "A"}, {ID: "b", Title: "B"}, {ID: "c", Title: "C"}}
+	for i := range 14 {
+		id := fmt.Sprint(i)
+		f.items = append(f.items, OnlineItem{ID: id, Title: id})
+	}
+	driver := workspaceTestDriver(t, g)
+	if err := driver.Resize(1000, 2100); err != nil {
+		t.Fatal(err)
+	}
+	clickGalleryControl(t, driver, "切换到第 3 张", gfx.PointerButtonPrimary)
+	if f.discovery.hero != 2 || g.detailPage != nil {
+		t.Fatal("indicator click did not select the third slide")
+	}
+	if err := driver.Advance(5 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if f.discovery.hero != 0 {
+		t.Fatal("carousel did not wrap")
+	}
+	bounds := map[string]gfx.Rect{}
+	for _, hit := range driver.Snapshot().Hits {
+		if !hit.IsLabel {
+			bounds[hit.Label] = hit.Bounds
+		}
+	}
+	right, small := bounds["预览 5"], bounds["预览 3"]
+	left, other := bounds["预览 9"], bounds["预览 10"]
+	if right.Width < 2*small.Width || right.X <= small.X || left.Width < 2*other.Width || left.X >= other.X || other.Width == 0 {
+		t.Fatalf("unexpected alternating geometry: %v %v %v %v", small, right, left, other)
+	}
+}
+
 func TestWorkspaceBrowseDiscovery(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data := "{}"

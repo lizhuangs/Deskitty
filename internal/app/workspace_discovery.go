@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -11,6 +12,7 @@ type discoveryHome struct {
 	started, fullRank   bool
 	pending, rank, hero int
 	expandedRankCard    int
+	nextHero            time.Duration
 	categories          []browseCategory
 	heroes              []OnlineItem
 	ranks               [2][]OnlineItem
@@ -64,6 +66,7 @@ func (g *gallery) loadDiscovery(tab int, refresh bool) {
 			if err == nil {
 				h.heroes = items
 				h.hero = 0
+				h.nextHero = 0
 			}
 		})
 	}()
@@ -212,21 +215,14 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 	}
 	row.FillWidth().Gap(12).Children(func() {
 		if hero.ID != "" {
-			ui.Column(c).Width(heroWidth).Gap(4).Children(func() {
+			ui.Column(c).Size(heroWidth, heroWidth*9/16).Children(func() {
 				if feed.viewed == nil {
 					feed.viewed = make(map[string]bool)
 				}
 				feed.viewed[hero.ID] = true
 				g.onlineCardIn(c, hero, heroWidth, "home-hero")
 				if len(h.heroes) > 1 {
-					ui.Row(c).Gap(6).Children(func() {
-						if ui.Button(c, "上一张").Ghost().Clicked() {
-							h.hero = (h.hero + len(h.heroes) - 1) % len(h.heroes)
-						}
-						if ui.Button(c, "下一张").Ghost().Clicked() {
-							h.hero = (h.hero + 1) % len(h.heroes)
-						}
-					})
+					h.carouselControls(c)
 				}
 			})
 		}
@@ -278,6 +274,37 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 			g.rankStatus(c, h)
 		})
 	})
+}
+
+func (h *discoveryHome) carouselControls(c ui.C) {
+	const interval = 5 * time.Second
+	now := c.Canvas().Now()
+	if h.nextHero == 0 {
+		h.nextHero = now + interval
+	}
+	selectHero := func(index int) {
+		h.hero = index
+		h.nextHero = now + interval
+		c.Canvas().RequestFrame()
+	}
+	if now >= h.nextHero {
+		selectHero((h.hero + 1) % len(h.heroes))
+	}
+	ui.Row(c).Absolute().Right(8).Bottom(6).Items(ui.Center).Radius(12).PadX(4).Background(gfx.RGBA(18, 26, 29, .55)).Children(func() {
+		for i := range h.heroes {
+			width, color := float32(6), gfx.RGBA(255, 255, 255, .65)
+			if i == h.hero {
+				width, color = 18, ui.RGB(255, 203, 28)
+			}
+			label := fmt.Sprintf("切换到第 %d 张", i+1)
+			button := ui.Button(c.Key(label), "").Ghost().Label(label).Pad(0).Size(width+8, 20).Center()
+			button.Children(func() { ui.Column(c).Size(width, 6).Radius(3).Background(color) })
+			if button.Clicked() {
+				selectHero(i)
+			}
+		}
+	})
+	c.Canvas().RequestFrameIn(h.nextHero - now)
 }
 
 func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, height float32, expanded bool) {
