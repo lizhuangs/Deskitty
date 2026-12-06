@@ -95,6 +95,9 @@ func TestWallpaperCardTracksTransferAndPlatformResult(t *testing.T) {
 	waitWorkspace(t, driver, func() bool { return g.applying && hasText("正在应用") })
 	results <- nil
 	waitWorkspace(t, driver, func() bool { return g.active != "" && hasText("应用成功") })
+	if hasText("已设置壁纸") || hasText("已加载 ") || hasText("加载更多") {
+		t.Fatal("unexpected persistent feed status or paging button")
+	}
 	if mediaHits.Load() != 1 || g.wallpaperBusy(item.ID) {
 		t.Fatal("cached retry issued another transfer or remained busy")
 	}

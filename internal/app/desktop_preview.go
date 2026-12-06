@@ -9,6 +9,7 @@ const desktopPreviewDuration = 10 * time.Second
 
 type desktopPreviewTrial struct {
 	cancel       context.CancelFunc
+	confirm      func()
 	closeLayer   func()
 	closeControl func()
 	restore      func() error

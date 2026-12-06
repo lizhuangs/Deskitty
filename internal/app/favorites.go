@@ -10,8 +10,9 @@ import (
 )
 
 type FavoriteRecord struct {
-	Item    OnlineItem `json:"item"`
-	AddedAt time.Time  `json:"added_at"`
+	Item      OnlineItem `json:"item"`
+	AddedAt   time.Time  `json:"added_at"`
+	LocalPath string     `json:"local_path,omitempty"`
 }
 type FavoritesStore struct {
 	mu        sync.Mutex
@@ -60,6 +61,7 @@ func (s *FavoritesStore) List(kind int) []OnlineItem {
 	sort.Slice(records, func(i, j int) bool { return records[i].AddedAt.After(records[j].AddedAt) })
 	items := make([]OnlineItem, 0, len(records))
 	for _, r := range records {
+		r.Item.localPath = r.LocalPath
 		items = append(items, r.Item)
 	}
 	return items
@@ -75,7 +77,7 @@ func (s *FavoritesStore) Set(item OnlineItem, favorite bool) error {
 	s.mu.Unlock()
 	if favorite {
 		if _, ok := next[item.ID]; !ok {
-			next[item.ID] = FavoriteRecord{Item: item, AddedAt: time.Now()}
+			next[item.ID] = FavoriteRecord{Item: item, AddedAt: time.Now(), LocalPath: item.localPath}
 		}
 	} else {
 		delete(next, item.ID)

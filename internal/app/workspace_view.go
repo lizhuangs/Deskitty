@@ -1,9 +1,6 @@
 package app
 
-import (
-	"fmt"
-	"github.com/vivaui/viva/ui"
-)
+import "github.com/vivaui/viva/ui"
 
 func (g *gallery) workspacePage(c ui.C) {
 	ui.Column(c).Fill().Pad(20).Gap(10).Children(func() {
@@ -46,7 +43,7 @@ func (g *gallery) workspacePage(c ui.C) {
 		} else {
 			g.onlineToolbar(c)
 			ui.Row(c).Gap(10).Items(ui.Center).Children(func() {
-				ui.Text(c, fmt.Sprintf("已加载 %d 个", len(g.onlineItems(g.tab)))).Grow(1).Muted()
+				ui.Column(c).Grow(1)
 				ui.Text(c, "卡片大小")
 				ui.Slider(c, &g.cardSize).Range(30, 100).Step(5).Width(130).Label("卡片大小")
 			})
@@ -67,4 +64,5 @@ func (g *gallery) workspacePage(c ui.C) {
 		}
 	})
 	g.deleteDialog(c)
+	g.drawWallpaperInfo(c)
 }

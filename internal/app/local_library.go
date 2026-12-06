@@ -285,7 +285,7 @@ func (l *localLibrary) registerOnlineFile(path string, item OnlineItem) error {
 		err = storeLibraryTitle(l.configDir, entry, item)
 		l.mu.Lock()
 		if err == nil {
-			l.titles[path] = libraryTitle{entry.MD5, item.Title}
+			l.titles[path] = libraryTitle{md5: entry.MD5, text: item.Title, contentID: item.ID}
 		}
 	}
 	l.mu.Unlock()

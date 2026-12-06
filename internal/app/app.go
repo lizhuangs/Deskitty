@@ -22,6 +22,7 @@ type gallery struct {
 	workspaceState
 	searchBox    searchInput
 	searchPage   *searchResults
+	infoDialog   *wallpaperInfoDialog
 	desktopTrial *desktopPreviewTrial
 	detailPage   *discoveryDetail
 	detailTrail  []OnlineItem
@@ -217,7 +218,8 @@ func (g *gallery) retryDesktopVideo(path string, attempts int) {
 }
 
 func (g *gallery) matches(picture picture) bool {
-	return g.filter == 0 || (g.filter == 2) == picture.isVideo
+	return (g.filter == 0 || (g.filter == 2) == picture.isVideo) &&
+		(!g.localFavoritesOnly || g.favorites != nil && g.favorites.Contains(localFavoriteItem(picture).ID))
 }
 
 func (g *gallery) page(c ui.C) { g.workspacePage(c) }
@@ -244,6 +246,14 @@ func (g *gallery) cards(c ui.C) {
 	})
 }
 
+func localFavoriteItem(p picture) OnlineItem {
+	kind := 2
+	if p.isVideo {
+		kind = 1
+	}
+	return OnlineItem{ID: "local:" + filepath.Clean(p.path), Title: p.name, Type: kind, localPath: p.path}
+}
+
 func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 	preview := g.previewImage
 	action := "设为静态壁纸"
@@ -252,19 +262,30 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 		action = "设为动态壁纸"
 	}
 	set := func() { g.startLocalWallpaper(picture.path, picture.isVideo) }
-	card := g.coverCard(c, picture.path, gfx.Item(index+1), picture.name, width, g.thumbnails[picture.path], picture.isVideo, g.wallpaperState(picture.path), set)
+	desktop := func() { g.previewLocalOnDesktop(picture) }
+	card := g.coverCard(c, picture.path, gfx.Item(index+1), picture.name, width, g.thumbnails[picture.path], picture.isVideo, g.wallpaperState(picture.path), set, desktop)
 	if card.Clicked() {
 		preview(picture.path)
 	}
 	ui.ContextMenu(c, card, func(menu *ui.MenuItems) {
+		if menu.Item("预览").Clicked() {
+			preview(picture.path)
+		}
+		if desktopPreviewLabel != "预览" && menu.Item(desktopPreviewLabel).Clicked() {
+			desktop()
+		}
 		if menu.Item(action).Clicked() {
 			set()
 		}
+		g.favoriteMenuItem(menu, localFavoriteItem(picture))
 		if menu.Item("删除…").Clicked() && !g.deleting {
 			g.deleteTarget = picture
 			g.permanentDelete = false
 			g.deleteError = ""
 			g.deleteOpen = true
+		}
+		if menu.Item("详情").Clicked() {
+			g.openLocalWallpaperInfo(picture)
 		}
 	})
 }

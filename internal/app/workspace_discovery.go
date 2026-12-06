@@ -222,7 +222,7 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 
 func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, height float32) {
 	key := "online:" + item.ID
-	card := ui.Column(c.Key("rank:"+item.ID)).Size(width, height).Radius(8).Clip().Background(ui.RGB(43, 48, 60))
+	card := wallpaperPanel(c.Key("rank:"+item.ID), width, height, 8, c.Theme().Card).Background(ui.RGB(43, 48, 60))
 	card.Hit(gfx.Item(g.cardIndex("rank:"+item.ID)+1), item.Title).Tooltip(item.Title)
 	card.Children(func() {
 		if bitmap := g.thumbnails[key]; bitmap.Pix != nil {
@@ -234,16 +234,23 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().FillWidth()
 			})
 		} else {
-			ui.Row(c).Absolute().Left(0).Top(0).Size(width, height).PadX(10).Items(ui.Center).Gap(8).Background(ui.RGBA(0, 0, 0, .52)).Children(func() {
+			ui.Row(c).Absolute().Left(0).Top(0).Size(width, height).PadLeft(10).PadRight(44).Items(ui.Center).Gap(8).Background(ui.RGBA(0, 0, 0, .52)).Children(func() {
 				ui.Text(c, fmt.Sprint(position)).Width(16).Bold().Color(ui.RGB(255, 212, 111))
 				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Ellipsis().Grow(1)
 			})
 		}
+		buttonHeight := min(float32(24), height-4)
+		ui.Row(c).Absolute().Right(6).Top(min(float32(6), (height-buttonHeight)/2)).Children(func() {
+			if g.coverPreviewButton(c, "rank:"+item.ID, position > 1, buttonHeight).Clicked() {
+				g.previewOnDesktop(item)
+			}
+		})
 	})
 	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
 	if card.Clicked() {
 		g.openDiscoveryDetail(item)
 	}
+	g.onlineCardMenu(c, card, item)
 }
 
 func (g *gallery) rankStatus(c ui.C, h *discoveryHome) {

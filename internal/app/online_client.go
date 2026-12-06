@@ -13,6 +13,8 @@ import (
 )
 
 type OnlineItem struct {
+	// 仅由本地收藏库填充，网络响应无法指定本机文件。
+	localPath   string
 	ID          string            `json:"id"`
 	Title       string            `json:"title"`
 	CoverURL    string            `json:"cover_url"`

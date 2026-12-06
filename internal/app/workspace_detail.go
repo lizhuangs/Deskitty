@@ -185,7 +185,7 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 	key := "online:" + item.ID
 	height := width * 9 / 16
 	ui.Column(c).Width(width).Gap(8).Children(func() {
-		ui.Column(c).Width(width).Height(height).Radius(8).Background(c.Theme().Card).Center().Children(func() {
+		wallpaperPanel(c, width, height, 16, c.Theme().Background).Background(c.Theme().Card).Center().Children(func() {
 			if page.player != nil && page.player.Err() == nil {
 				video.View(c, "动态壁纸播放", page.player).Width(width).Height(height)
 			} else if page.image.Pix != nil {

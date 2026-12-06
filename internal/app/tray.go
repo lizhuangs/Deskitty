@@ -13,25 +13,35 @@ import (
 const minimizeRetryDelay = 50 * time.Millisecond
 
 type desktopTray struct {
-	version        string
-	saved          *windowState
-	update         releaseUpdate
-	gallery        *gallery
-	schedule       wallpaperSchedule
-	item           *app.StatusItem
-	main, settings *app.Window
-	theme          windowTheme
-	palette        gfx.Theme
-	settingsWake   app.Invalidator
-	flushProxy     func()
-	showMain       func() error
+	logo             string
+	logoChoice       string
+	showReleaseNotes bool
+	logoMessage      string
+	version          string
+	saved            *windowState
+	update           releaseUpdate
+	gallery          *gallery
+	schedule         wallpaperSchedule
+	item             *app.StatusItem
+	main, settings   *app.Window
+	theme            windowTheme
+	palette          gfx.Theme
+	settingsWake     app.Invalidator
+	flushProxy       func()
+	showMain         func() error
 }
 
 func (t *desktopTray) register() {
 	application := t.gallery.application
+	if t.gallery.library != nil {
+		t.logo = knownLogo(t.gallery.library.Settings().Logo)
+	}
+	if err := syncDesktopLogo(knownLogo(t.logo)); err != nil {
+		t.logoMessage = "桌面图标同步失败：" + err.Error()
+	}
 	icon, err := application.AddStatusItem(app.StatusItemConfig{
 		Tooltip: "Deskitty",
-		Icon:    trayIcon(),
+		Icon:    logoArt(t.logo).tray,
 		OnClick: func(click app.StatusClick) {
 			if click.Button == gfx.PointerButtonPrimary {
 				t.openMain()
@@ -51,24 +61,6 @@ func (t *desktopTray) register() {
 		return
 	}
 	t.item = icon
-}
-
-func trayIcon() app.StatusIcon {
-	const size = 32
-	pixels := make([]byte, size*size*4)
-	for y := 4; y < 28; y++ {
-		for x := 3; x < 29; x++ {
-			color := [4]byte{39, 94, 172, 255}
-			if y > 24-x/2 && y > 9+x/3 {
-				color = [4]byte{126, 219, 190, 255}
-			}
-			if (x-22)*(x-22)+(y-11)*(y-11) <= 9 {
-				color = [4]byte{255, 222, 145, 255}
-			}
-			copy(pixels[(y*size+x)*4:], color[:])
-		}
-	}
-	return app.StatusIcon{Size: size, RGBA: pixels}
 }
 
 func (t *desktopTray) openMain() {
