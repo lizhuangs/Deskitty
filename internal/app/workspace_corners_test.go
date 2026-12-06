@@ -95,8 +95,9 @@ func TestWallpaperCornersAtFractionalSizes(t *testing.T) {
 					t.Fatal(err)
 				}
 				pixel := func(a float32) int { return int(math.Round(float64(a) * scale)) }
-				left, bottom := pixel(pixelEdge(x)), pixel(pixelEdge(y+h))
-				right, top := pixel(pixelEdge(x+w)), pixel(pixelEdge(y))
+				layout := wallpaperPixelLayout{scale: float32(scale)}
+				left, bottom := pixel(layout.edge(x, 1)), pixel(layout.edge(y+h, -1))
+				right, top := pixel(layout.edge(x+w, -1)), pixel(layout.edge(y, 1))
 				midX := pixel(x + w/2)
 				bg := frame.RGBAAt(3, 3)
 				inside := frame.RGBAAt(midX, bottom-4)
