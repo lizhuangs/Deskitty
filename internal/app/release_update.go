@@ -54,6 +54,8 @@ func (t *desktopTray) about(c ui.C) {
 		ui.Image(c, logoArt(t.logo).bitmap).Size(88, 88)
 		ui.Text(c, "Deskitty").FontSize(24).Bold()
 		ui.Text(c, "把桌面最暖的一角留给你。").Muted()
+		ui.Text(c, "作者：很拽的土豆")
+		ui.Text(c, "联系邮箱：le.z@foxmail.com")
 	})
 	ui.Spacer(c).Grow(1)
 	ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Pad(12).Radius(12).Background(c.Theme().Muted).Children(func() {
