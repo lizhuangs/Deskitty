@@ -174,9 +174,6 @@ func selectedHero(feed *onlineFeed) OnlineItem {
 	if len(h.heroes) > 0 {
 		return h.heroes[h.hero]
 	}
-	if len(feed.items) > 0 {
-		return feed.items[0]
-	}
 	return OnlineItem{}
 }
 
@@ -225,9 +222,11 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 					h.carouselControls(c)
 				}
 			})
+		} else if !stacked {
+			wallpaperPanel(c.Key("empty-hero"), heroWidth, heroWidth*9/16, 16, c.Theme().Card)
 		}
 		rankWidth := width
-		if !stacked && hero.ID != "" {
+		if !stacked {
 			rankWidth = width - 12 - heroWidth
 		}
 		panelID := gfx.Item(g.cardIndex("discovery-rank-panel") + 1)

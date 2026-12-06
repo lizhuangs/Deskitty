@@ -82,7 +82,16 @@
 发布版搜索页在关键词改变时还用两种壁纸类型、关闭 4K 筛选且每页 1 条查询总量。此次不限定类型的“吉卜力”查询返回 `total=500`。更换筛选条件会清空列表并回到顶部。[小鹅桌面搜索页代码](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Search-i6s3e94-.js)
 
 Deskitty 在顶部导航右端提供在线搜索。结果页显示当前筛选的服务端总量，支持类型和 4K 筛选、继续加载、打开详情及返回。向下滚动后显示回到顶部按钮。
+## 首页轮播与标签合集
+
+按截图中的标题查询并核对详情，“深空电梯暮色”对应动态壁纸 `538265056756480`，前五个标签依次为“3D渲染、震撼、壮阔、夜间、蓝色”。这确认了壁纸身份；它是否出现在某次轮播中，仍以当次 `4663` 的响应为准。
+
+首页读取 `4663`，动态与静态分别传 `type=1` 和 `type=2`，两个分类 ID 均为 0。发布脚本从同一条轮播记录读取标题、媒体和 `tags`。点击大图通过 `target_content_id` 打开壁纸详情，点击标签则携带 `tag_id`、名称和当前壁纸类型打开合集。[首页发布脚本](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-C7EqvrNs.js)
+
+合集使用 `4667`，提交数值型 `tag_id`、`type`、`only_4k=false`、游标和 `page_size=24`，从响应读取 `total` 和下一页游标。本次只读查询中，动态标签“治愈”（149）返回 2437 张。随机匿名 GUID 查询轮播得到空数组，使用发布脚本的公开默认 GUID 则得到 5 张动态轮播卡。线上返回内容可能变化。Deskitty 使用该公开标识读取轮播与合集，空轮播时保留普通推荐在列表中的原位置。[合集发布脚本](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Collection-ppheQxLQ.js) · [接口与默认请求头](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/index-Bo5Y95Ht.js)
+
 ## 首页卡片的“不感兴趣”
+
 
 发布版的卡片菜单触发 `dislike` 事件。首页处理函数 `Yr` 发送 JSON POST 到 `4682`，字段为 `content_ids`（当前壁纸 ID 的字符串数组）、`action=6` 和 `scene`（推荐列表为 1，分类列表为 3，轮播入口为 5）。请求成功后，客户端按 ID 移除卡片，清除以 `wallpaper:feed:` 开头的会话缓存，并提示“已减少此类推荐”。请求失败时保留卡片，提示“操作失败，请稍后重试”。这是对发布脚本的静态观察，服务端对后续推荐的加权方式未知。[卡片菜单](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperCard-oBBfAlil.js) · [行为请求](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperMediaVideo-sjjwhTb0.js) · [首页回调](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-C7EqvrNs.js)
 

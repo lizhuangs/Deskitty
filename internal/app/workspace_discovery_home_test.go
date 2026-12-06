@@ -23,6 +23,7 @@ func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
 		feed.items = append(feed.items, item)
 	}
 	feed.discovery.ranks[0] = feed.items[10:15]
+	feed.discovery.heroes = feed.items[:1]
 	driver := workspaceTestDriver(t, g)
 	if err := driver.Resize(1540, 1080); err != nil {
 		t.Fatal(err)
@@ -156,6 +157,18 @@ func TestWorkspaceBrowseDiscovery(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data := "{}"
 		switch r.URL.Path {
+		case "/4663":
+			data = `{"cards":[{"target_content_id":"900","title":"轮播封面","thumbnail_url":"poster","hero_image_url":"video","tags":[{"tag_id":149,"name":"轮播标签"}]}]}`
+		case "/4667":
+			var body struct {
+				ID   int64 `json:"tag_id"`
+				Kind int   `json:"type"`
+				Size int   `json:"page_size"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID != 149 || body.Kind != 1 || body.Size != 24 {
+				t.Errorf("unexpected collection request: %+v %v", body, err)
+			}
+			data = `{"items":[{"id":"901","title":"标签结果","type":1}],"total":"2437"}`
 		case "/4697":
 			data = `{"tree":[{"id":0,"children":[{"id":-1,"name":"发现"},{"id":-2,"name":"热榜"},{"id":5,"name":"治愈"}]}]}`
 		case "/4891", "/4892":
@@ -178,9 +191,15 @@ func TestWorkspaceBrowseDiscovery(t *testing.T) {
 	clickGalleryControl(t, driver, "动态壁纸", gfx.PointerButtonPrimary)
 	f := &g.feeds[1]
 	waitWorkspace(t, driver, func() bool { return f.loaded && f.discovery.pending == 0 })
-	if hero := selectedHero(f); hero.ID != "wall-0" {
-		t.Fatalf("unexpected fallback hero %+v", hero)
+	if hero := selectedHero(f); hero.ID != "900" {
+		t.Fatalf("unexpected carousel hero %+v", hero)
 	}
+	clickGalleryControl(t, driver, "轮播标签", gfx.PointerButtonPrimary)
+	waitWorkspace(t, driver, func() bool { return g.searchPage != nil && g.searchPage.loaded })
+	if p := g.searchPage; p.total != 2437 || len(p.items) != 1 || p.items[0].ID != "901" || g.detailPage != nil {
+		t.Fatal("tag did not open its collection")
+	}
+	clickGalleryControl(t, driver, "返回", gfx.PointerButtonPrimary)
 	if f.discovery.rank != 1 {
 		t.Fatal("expected rising rank by default")
 	}

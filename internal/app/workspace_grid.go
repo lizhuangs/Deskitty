@@ -53,7 +53,8 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 		width = (available - float32(columns-1)*10) / float32(columns)
 	}
 	rows := (count + columns - 1) / columns
-	mixed := header != nil && columns >= 3
+	collection := g.searchPage != nil && state == &g.searchPage.list && g.searchPage.tagID != 0
+	mixed := (header != nil || collection) && columns >= 3
 	// 一个循环包含一行普通卡片，以及一块双列大图和若干列上下叠放的小图。
 	group := 3*columns - 3
 	if mixed {

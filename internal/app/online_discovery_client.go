@@ -10,6 +10,18 @@ type browseCategory struct {
 	Name string `json:"name"`
 }
 
+type wallpaperTag struct {
+	ID   int64  `json:"tag_id"`
+	Name string `json:"name"`
+}
+
+// 匿名展示接口沿用发布版无登录会话时的默认标识；用户行为仍使用自己的标识。
+func (c *OnlineClient) publicCatalog() OnlineClient {
+	catalog := *c
+	catalog.Guid = "test_12345678"
+	return catalog
+}
+
 func (c *OnlineClient) categories(ctx context.Context, kind int) ([]browseCategory, error) {
 	var data struct {
 		Tree []struct {
@@ -32,20 +44,22 @@ func (c *OnlineClient) categories(ctx context.Context, kind int) ([]browseCatego
 func (c *OnlineClient) heroes(ctx context.Context, kind int) ([]OnlineItem, error) {
 	var data struct {
 		Cards []struct {
-			ID        json.Number `json:"target_content_id"`
-			Kind      int         `json:"target_type"`
-			Title     string      `json:"title"`
-			MediaURL  string      `json:"hero_image_url"`
-			Thumbnail string      `json:"thumbnail_url"`
+			ID        json.Number    `json:"target_content_id"`
+			Kind      int            `json:"target_type"`
+			Title     string         `json:"title"`
+			MediaURL  string         `json:"hero_image_url"`
+			Thumbnail string         `json:"thumbnail_url"`
+			Tags      []wallpaperTag `json:"tags"`
 		} `json:"cards"`
 	}
-	err := c.request(ctx, "4663", map[string]int{"type": kind, "category_l1_id": 0, "category_l2_id": 0}, &data)
+	catalog := c.publicCatalog()
+	err := catalog.request(ctx, "4663", map[string]int{"type": kind, "category_l1_id": 0, "category_l2_id": 0}, &data)
 	if err != nil {
 		return nil, err
 	}
 	var items []OnlineItem
 	for _, card := range data.Cards {
-		item := OnlineItem{ID: card.ID.String(), Title: card.Title, Type: card.Kind, CoverURL: card.Thumbnail}
+		item := OnlineItem{ID: card.ID.String(), Title: card.Title, Type: card.Kind, CoverURL: card.Thumbnail, Tags: card.Tags}
 		if item.Type == 0 {
 			item.Type = kind
 		}

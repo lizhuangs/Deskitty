@@ -23,11 +23,20 @@ func (c *OnlineClient) search(ctx context.Context, query string, kind int, only4
 	body := map[string]any{
 		"query": strings.TrimSpace(query), "types": types, "only_4k": only4K, "cursor": cursor, "page_size": 20,
 	}
+	return c.resultPage(ctx, "4671", body, cursor)
+}
+
+func (c *OnlineClient) collection(ctx context.Context, tagID int64, kind int, cursor string) (searchResponse, error) {
+	catalog := c.publicCatalog()
+	return catalog.resultPage(ctx, "4667", map[string]any{"tag_id": tagID, "type": kind, "only_4k": false, "cursor": cursor, "page_size": 24}, cursor)
+}
+
+func (c *OnlineClient) resultPage(ctx context.Context, endpoint string, body any, cursor string) (searchResponse, error) {
 	var data struct {
 		OnlinePage
 		Total json.Number `json:"total"`
 	}
-	if err := c.request(ctx, "4671", body, &data); err != nil {
+	if err := c.request(ctx, endpoint, body, &data); err != nil {
 		return searchResponse{}, err
 	}
 	total := 0

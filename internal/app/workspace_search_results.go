@@ -9,6 +9,7 @@ import (
 )
 
 type searchResults struct {
+	tagID                                      int64
 	query, cursor, err                         string
 	kind, total                                int
 	only4K, loaded, loading, hasMore, autoPage bool
@@ -28,8 +29,12 @@ func (g *gallery) startSearch(query string) {
 }
 
 func (g *gallery) replaceSearch(query string, kind int, only4K bool) {
+	g.openResults(&searchResults{query: query, kind: kind, only4K: only4K})
+}
+
+func (g *gallery) openResults(page *searchResults) {
 	g.closeSearch()
-	page := &searchResults{query: query, kind: kind, only4K: only4K, readCursors: make(map[string]bool)}
+	page.readCursors = make(map[string]bool)
 	g.searchPage = page
 	g.loadSearchPage(page)
 }
@@ -62,7 +67,13 @@ func (g *gallery) loadSearchPage(p *searchResults) {
 	p.cancel, p.loading, p.err = cancel, true, ""
 	go func() {
 		defer cancel()
-		result, err := g.client.search(ctx, query, kind, only4K, cursor)
+		var result searchResponse
+		var err error
+		if p.tagID != 0 {
+			result, err = g.client.collection(ctx, p.tagID, kind, cursor)
+		} else {
+			result, err = g.client.search(ctx, query, kind, only4K, cursor)
+		}
 		g.post(func() {
 			if p != g.searchPage {
 				return
@@ -90,7 +101,11 @@ func (g *gallery) searchResultsPage(c ui.C) {
 		if ui.Button(c, "返回").Outline().Clicked() {
 			g.closeSearch()
 		}
-		ui.Text(c, fmt.Sprintf("“%s”的搜索结果", p.query)).Bold().Grow(1).Ellipsis()
+		title := p.query
+		if p.tagID == 0 {
+			title = fmt.Sprintf("“%s”的搜索结果", p.query)
+		}
+		ui.Text(c, title).Bold().Ellipsis()
 		if p.loaded {
 			ui.Text(c, fmt.Sprintf("共 %d 张", p.total)).Muted()
 		}
@@ -98,20 +113,22 @@ func (g *gallery) searchResultsPage(c ui.C) {
 	if g.searchPage != p {
 		return
 	}
-	ui.Row(c).Gap(6).Items(ui.Center).Children(func() {
-		for kind, label := range []string{"全部", "动态", "静态"} {
-			button := ui.Button(c, label)
-			if kind != p.kind {
-				button.Ghost()
+	if p.tagID == 0 {
+		ui.Row(c).Gap(6).Items(ui.Center).Children(func() {
+			for kind, label := range []string{"全部", "动态", "静态"} {
+				button := ui.Button(c, label)
+				if kind != p.kind {
+					button.Ghost()
+				}
+				if button.Clicked() && kind != p.kind {
+					g.replaceSearch(p.query, kind, p.only4K)
+				}
 			}
-			if button.Clicked() && kind != p.kind {
-				g.replaceSearch(p.query, kind, p.only4K)
+			if ui.Checkbox(c, &p.only4K, "仅看 4K").Changed() {
+				g.replaceSearch(p.query, p.kind, p.only4K)
 			}
-		}
-		if ui.Checkbox(c, &p.only4K, "仅看 4K").Changed() {
-			g.replaceSearch(p.query, p.kind, p.only4K)
-		}
-	})
+		})
+	}
 	if g.searchPage != p {
 		return
 	}

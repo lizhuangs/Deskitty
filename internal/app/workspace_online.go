@@ -208,8 +208,9 @@ func (g *gallery) onlineCards(c ui.C) {
 	}
 	_, last := state.Visible()
 	if !feed.loaded || state.AtEnd() || last >= rows-2 {
+		generation := feed.generation
 		g.post(func() {
-			if g.tab == tab {
+			if g.tab == tab && feed.generation == generation {
 				g.loadOnline(tab, false)
 			}
 		})

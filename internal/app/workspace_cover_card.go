@@ -7,7 +7,7 @@ import (
 )
 
 // 标题、类型和操作共用封面的边界，窗口缩放时仍然贴在图内。
-func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, width float32, bitmap gfx.Bitmap, dynamic bool, feedback downloadStatus, apply, preview func()) ui.Box {
+func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, width float32, bitmap gfx.Bitmap, dynamic bool, feedback downloadStatus, apply, preview func(), tags ...wallpaperTag) ui.Box {
 	height := width * 9 / 16
 	card := wallpaperPanel(c.Key(key), width, height, 16, c.Theme().Background).Background(ui.RGB(39, 46, 50)).Hit(cardID, "预览 "+title)
 	applyID := gfx.Item(g.cardIndex("apply:"+key) + 1)
@@ -25,10 +25,12 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 			preview()
 		}
 		titleWidth := width - 20
-		carousel := strings.HasPrefix(key, "home-hero:") && len(g.feeds[g.tab].discovery.heroes) > 1
+		hero := strings.HasPrefix(key, "home-hero:")
+		carousel := hero && len(g.feeds[g.tab].discovery.heroes) > 1
 		if carousel {
 			titleWidth -= float32(len(g.feeds[g.tab].discovery.heroes)*14 + 24)
 		}
+		tagWidth := titleWidth
 		compactFeedback := feedback.message != "" && height < 100
 		if feedback.message != "" {
 			panelWidth, panelHeight := min(float32(140), max(1, width-18)), float32(26)
@@ -52,7 +54,7 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 			if compactFeedback {
 				buttonHeight, bottom = 24, 3
 			}
-			if carousel {
+			if carousel || hero && len(tags) > 0 {
 				bottom = 32
 			}
 			button := ui.Button(c, "设为壁纸").Hit(applyID, "设为壁纸").Absolute().Right(8).Bottom(bottom).Width(buttonWidth).Height(buttonHeight).Pad(0).Radius(15).Color(white).Background(glass)
@@ -61,7 +63,30 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 				apply()
 			}
 		}
-		ui.Text(c, title).Absolute().Left(10).Bottom(9).MaxWidth(max(1, titleWidth)).Bold().Color(white).Ellipsis()
+		bottom, font := float32(9), float32(14)
+		if hero {
+			font = 24
+			if len(tags) > 0 {
+				bottom = 38
+				ui.Row(c).Absolute().Left(10).Bottom(6).Gap(4).Children(func() {
+					remaining := tagWidth
+					for _, tag := range tags[:min(len(tags), 5)] {
+						if tag.ID <= 0 || tag.Name == "" {
+							continue
+						}
+						w := min(float32(120), float32(len([]rune(tag.Name))*14+18))
+						if remaining < w {
+							break
+						}
+						remaining -= w + 4
+						if ui.Button(c, tag.Name).Width(w).Height(24).Pad(0).Radius(12).FontSize(13).Background(glass).Color(white).Clicked() {
+							g.openResults(&searchResults{tagID: tag.ID, query: tag.Name, kind: g.tab})
+						}
+					}
+				})
+			}
+		}
+		ui.Text(c, title).Absolute().Left(10).Bottom(bottom).FontSize(font).MaxWidth(max(1, titleWidth)).Bold().Color(white).Ellipsis()
 	})
 	return card
 }

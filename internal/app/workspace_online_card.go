@@ -18,7 +18,7 @@ func (g *gallery) onlineCardIn(c ui.C, item OnlineItem, width float32, scope str
 		g.startOnlineDownload(item, true)
 	}, func() {
 		g.previewOnDesktop(item)
-	})
+	}, item.Tags...)
 	if card.Clicked() {
 		g.openDiscoveryDetail(item)
 	}
