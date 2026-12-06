@@ -42,6 +42,12 @@ func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
 		return bounds
 	}
 	bounds := paint()
+	for _, label := range []string{"动态壁纸", "静态壁纸", "本地目录", "壁纸搜索"} {
+		b := bounds[label]
+		if b.Width <= 0 || b.Y < 0 || b.Y+b.Height > windowTitlebarHeight {
+			t.Fatalf("%s outside title bar: %v", label, b)
+		}
+	}
 	hero, top, strip := bounds["预览 素材 1"], bounds["素材 11"], bounds["素材 12"]
 	if hero.Width <= top.Width || top.X < hero.X+hero.Width || top.Width < 300 || top.Height < 3*strip.Height || top.Width != strip.Width || strip.Y < top.Y+top.Height {
 		t.Fatalf("unexpected hero/rank geometry: hero=%v top=%v strip=%v", hero, top, strip)

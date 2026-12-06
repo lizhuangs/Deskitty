@@ -148,14 +148,7 @@ func (t *desktopTray) windowPage(config *app.Config) ui.PageConfig {
 	g := t.gallery
 	configureWindowAppearance(config, &t.palette)
 	return ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
-		ui.Column(c).Fill().Children(func() {
-			windowTitlebar(c, config.Title, func() {
-				if g.openSettings != nil && ui.Button(c, "设置").IconOnly().Icon(settingsIcon).Ghost().Size(36, 36).Tooltip("设置").Clicked() {
-					g.application.Post(g.openSettings)
-				}
-			})
-			g.page(c)
-		})
+		g.page(c)
 	}}
 }
 

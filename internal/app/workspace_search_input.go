@@ -94,7 +94,6 @@ func (g *gallery) searchInputBar(c ui.C) {
 		s.editor = text.NewEditor("")
 		s.field.Bind(s.editor)
 	}
-	ui.Spacer(c).Grow(1)
 	field := ui.TextField(c.Key("wallpaper-search"), &s.field, "壁纸搜索", "搜索想要的壁纸").
 		Width(min(float32(240), c.Bounds().Width/3)).Radius(16)
 	value := s.field.Text()
