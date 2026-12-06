@@ -11,6 +11,7 @@ import (
 )
 
 type onlineFeed struct {
+	dislikesPending                         map[string]bool
 	discovery                               discoveryHome
 	category                                int
 	viewed, reported                        map[string]bool

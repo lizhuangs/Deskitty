@@ -82,3 +82,8 @@
 发布版搜索页在关键词改变时还用两种壁纸类型、关闭 4K 筛选且每页 1 条查询总量。此次不限定类型的“吉卜力”查询返回 `total=500`。更换筛选条件会清空列表并回到顶部。[小鹅桌面搜索页代码](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Search-i6s3e94-.js)
 
 Deskitty 在顶部导航右端提供在线搜索。结果页显示当前筛选的服务端总量，支持类型和 4K 筛选、继续加载、打开详情及返回。向下滚动后显示回到顶部按钮。
+## 首页卡片的“不感兴趣”
+
+发布版的卡片菜单触发 `dislike` 事件。首页处理函数 `Yr` 发送 JSON POST 到 `4682`，字段为 `content_ids`（当前壁纸 ID 的字符串数组）、`action=6` 和 `scene`（推荐列表为 1，分类列表为 3，轮播入口为 5）。请求成功后，客户端按 ID 移除卡片，清除以 `wallpaper:feed:` 开头的会话缓存，并提示“已减少此类推荐”。请求失败时保留卡片，提示“操作失败，请稍后重试”。这是对发布脚本的静态观察，服务端对后续推荐的加权方式未知。[卡片菜单](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperCard-oBBfAlil.js) · [行为请求](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperMediaVideo-sjjwhTb0.js) · [首页回调](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-C7EqvrNs.js)
+
+REA 证据编号为 `ev_9608e7cf8cfa36d7cade8255a282db165e985101a3e0da06d4453ab0f8675d8b`。

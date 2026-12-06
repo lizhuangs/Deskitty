@@ -24,10 +24,14 @@ func (c *OnlineClient) ReportExposures(ctx context.Context, ids []string) error 
 			end = len(unique)
 		}
 		for _, action := range []int{5, 7} {
-			if err := c.request(ctx, "4682", map[string]any{"content_ids": unique[start:end], "action": action, "scene": 1}, nil); err != nil {
+			if err := c.reportBehavior(ctx, unique[start:end], action, 1); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+func (c *OnlineClient) reportBehavior(ctx context.Context, ids []string, action, scene int) error {
+	return c.request(ctx, "4682", map[string]any{"content_ids": ids, "action": action, "scene": scene}, nil)
 }

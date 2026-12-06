@@ -186,6 +186,8 @@ func (g *gallery) onlineCards(c ui.C) {
 			item := items[i]
 			if feed.favoritesOnly && item.localPath != "" {
 				g.localPictureCard(c, picture{path: item.localPath, name: item.Title, isVideo: item.Type == 1}, w)
+			} else if !feed.favoritesOnly {
+				g.onlineCardIn(c, item, w, "home-list")
 			} else {
 				g.onlineCard(c, item, w)
 			}

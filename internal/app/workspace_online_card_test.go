@@ -1,12 +1,56 @@
 package app
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/vivaui/viva/gfx"
 )
+
+func TestHomeDislikeFeedback(t *testing.T) {
+	for _, tc := range []struct {
+		name                  string
+		category, scene, code int
+		hero                  bool
+	}{
+		{"feed", 0, 1, 0, false},
+		{"category", 2, 3, 0, false},
+		{"hero", 0, 5, 0, true},
+		{"rejected", 0, 1, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := workspaceTestGallery(t)
+			driver := workspaceTestDriver(t, g)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					IDs           []string `json:"content_ids"`
+					Action, Scene int
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil || r.URL.Path != "/4682" || len(body.IDs) != 1 || body.IDs[0] != "42" || body.Action != 6 || body.Scene != tc.scene {
+					t.Errorf("unexpected request %s %+v (%v)", r.URL.Path, body, err)
+				}
+				fmt.Fprintf(w, `{"code":%d}`, tc.code)
+			}))
+			defer server.Close()
+			g.client = &OnlineClient{BaseURL: server.URL + "/", HTTP: server.Client()}
+			g.tab = 1
+			f := &g.feeds[1]
+			f.loaded, f.discovery.started, f.category = true, true, tc.category
+			f.items = []OnlineItem{{ID: "42"}, {ID: "43"}}
+			g.dislikeHomeItem("42", tc.hero)
+			waitWorkspace(t, driver, func() bool { return !f.dislikesPending["42"] })
+			if tc.code == 0 && (len(f.items) != 1 || f.items[0].ID != "43" || g.status != "已减少此类推荐") {
+				t.Fatal("accepted dislike did not remove the selected item")
+			}
+			if tc.code != 0 && (len(f.items) != 2 || g.status != "操作失败，请稍后重试") {
+				t.Fatal("failed dislike did not preserve the list")
+			}
+		})
+	}
+}
 
 func TestOnlineCardHoverAndOpen(t *testing.T) {
 	g := workspaceTestGallery(t)

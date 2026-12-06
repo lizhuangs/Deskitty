@@ -178,7 +178,7 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 					feed.viewed = make(map[string]bool)
 				}
 				feed.viewed[hero.ID] = true
-				g.onlineCard(c, hero, heroWidth)
+				g.onlineCardIn(c, hero, heroWidth, "home-hero")
 				if len(h.heroes) > 1 {
 					ui.Row(c).Gap(6).Children(func() {
 						if ui.Button(c, "上一张").Ghost().Clicked() {
@@ -263,7 +263,7 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 	if card.Clicked() {
 		g.openDiscoveryDetail(item)
 	}
-	g.onlineCardMenu(c, card, item)
+	g.onlineCardMenu(c, card, item, "")
 }
 
 func (g *gallery) rankStatus(c ui.C, h *discoveryHome) {

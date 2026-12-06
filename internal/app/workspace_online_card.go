@@ -1,6 +1,8 @@
 package app
 
 import (
+	"slices"
+
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
@@ -20,11 +22,11 @@ func (g *gallery) onlineCardIn(c ui.C, item OnlineItem, width float32, scope str
 	if card.Clicked() {
 		g.openDiscoveryDetail(item)
 	}
-	g.onlineCardMenu(c, card, item)
+	g.onlineCardMenu(c, card, item, scope)
 	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
 }
 
-func (g *gallery) onlineCardMenu(c ui.C, card ui.Box, item OnlineItem) {
+func (g *gallery) onlineCardMenu(c ui.C, card ui.Box, item OnlineItem, scope string) {
 	ui.ContextMenu(c, card, func(menu *ui.MenuItems) {
 		if menu.Item("预览").Clicked() {
 			g.requestOnlinePreview(item)
@@ -40,6 +42,9 @@ func (g *gallery) onlineCardMenu(c ui.C, card ui.Box, item OnlineItem) {
 			g.startOnlineDownload(item, true)
 		}
 		g.favoriteMenuItem(menu, item)
+		if (scope == "home-list" || scope == "home-hero") && menu.Item("不感兴趣").Clicked() {
+			g.dislikeHomeItem(item.ID, scope == "home-hero")
+		}
 		if menu.Item("下载").Clicked() {
 			g.startOnlineDownload(item, false)
 		}
@@ -47,6 +52,39 @@ func (g *gallery) onlineCardMenu(c ui.C, card ui.Box, item OnlineItem) {
 			g.openWallpaperInfo(item)
 		}
 	})
+}
+
+func (g *gallery) dislikeHomeItem(id string, hero bool) {
+	feed := &g.feeds[g.tab]
+	if id == "" || g.client == nil || feed.dislikesPending[id] {
+		return
+	}
+	if feed.dislikesPending == nil {
+		feed.dislikesPending = make(map[string]bool)
+	}
+	feed.dislikesPending[id] = true
+	scene := 1
+	if hero {
+		scene = 5
+	} else if feed.category != 0 {
+		scene = 3
+	}
+	go func() {
+		err := g.client.reportBehavior(g.lifetime, []string{id}, 6, scene)
+		g.post(func() {
+			delete(feed.dislikesPending, id)
+			if err != nil {
+				g.status = "操作失败，请稍后重试"
+				return
+			}
+			match := func(item OnlineItem) bool { return item.ID == id }
+			feed.items = slices.DeleteFunc(feed.items, match)
+			h := &feed.discovery
+			h.heroes = slices.DeleteFunc(h.heroes, match)
+			h.hero = min(h.hero, max(0, len(h.heroes)-1))
+			g.status = "已减少此类推荐"
+		})
+	}()
 }
 
 func (g *gallery) favoriteMenuItem(menu *ui.MenuItems, item OnlineItem) {
