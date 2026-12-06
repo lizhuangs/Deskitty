@@ -32,6 +32,8 @@
 
 ## 构建 EXE 安装包
 
+手动双击安装包升级时，安装向导在替换文件前按目标 EXE 的完整路径识别正在运行的 Deskitty，通过 Viva 的应用事件循环请求退出，并等待进程释放文件。主窗口可见和仅在托盘运行都支持。维护 Viva 依赖时需复测这两种状态，尤其是托盘窗口类名和应用退出消息。超时会停在准备阶段，可重试安装。
+
 在仓库根目录运行 `pwsh -File scripts/build-windows.ps1`，即可使用仓库中的 `packaging/deskitty.iss` 构建。安装包生成在 `dist/Deskitty-Setup-x64.exe`。以下保留手动步骤，便于检查编译器下载和安装配置。
 
 在仓库根目录用 PowerShell 构建 Windows x64 应用，并把工具下载到同一个临时打包目录。
