@@ -19,3 +19,66 @@
 脚本用 Pillow 读取图片尺寸。如果提示缺少 `PIL`，在终端运行 `python -m pip install Pillow`。
 
 旧版导出的缓存图片和移出的低分辨率静图保存在 `E:\images\DeskGo\previous-static-export-ublwftrn`。远程列表翻页和原文件下载方法见同目录的 [README.md](README.md)。
+
+## 动态壁纸首页和详情页接口
+
+页面使用 JSON POST，请求地址为 `https://jprx.m.qq.com/api/v1/{接口编号}`。下表使用截图中的动态壁纸页参数。2026-12-06 核对了腾讯发布的前端代码，并用匿名 `X-Guid` 请求了分类树、两个榜单和详情推荐，四次均返回 `code = 0`。
+
+| 页面入口 | 接口 | 请求与展示 |
+| --- | --- | --- |
+| 顶部分类栏 | `4697` | 请求体为 `{}`。从 `data.tree` 中取动态壁纸节点（树节点 ID 为 0）的 `children`，按顺序展示分类。 |
+| 发现页左侧轮播 | `4663` | 传 `type=1, category_l1_id=0, category_l2_id=0`，从 `data.cards` 读取轮播卡片。 |
+| 发现页下方卡片、普通分类页 | `4665` | 传 `type=1`、两级分类 ID、`cursor` 和 `page_size=24`。发现页两级 ID 均为 0，有偏好时还传 `preference_categories`。普通分类传选中的 ID，“全部”对应二级 ID 0。首屏游标为空字符串，后续按 `data.next_cursor` 取 `data.items`。 |
+| 近期热门 | `4891` | `{"type":1,"limit":30}`。返回 `data.items` 和按位置对应的 `data.recent_stats`。 |
+| 新品飙升 | `4892` | 同样传 `{"type":1,"limit":30}`。返回 `data.items` 和按位置对应的 `data.badges`。 |
+| 查看更多 | 沿用 `4891` 或 `4892` | 首页并行加载两榜，各取前 5 项展示。“查看更多”切到“热榜”并保留当前子榜，展开该榜已有列表。两榜均成功时，客户端按壁纸类型缓存结果 5 分钟。 |
+| 详情页主壁纸 | `4668` | 传当前壁纸的 `content_id`，读取 `data.detail`，包括标题、标签和各清晰度资源。 |
+| 详情页右侧“热门壁纸推荐” | `4669` | 与主详情并行请求，传同一个 `content_id`。右栏取响应的 `data.hot_in_category`。 |
+| 详情页底部“更多相似壁纸” | 同一次 `4669` | 取另一组 `data.similar_by_tags`。点击推荐卡片后，客户端以新卡片 ID 进入详情，重新取该壁纸的两组推荐。 |
+
+分类树实测依次返回“发现” `-1`、“热榜” `-2`、“动漫插画” `2`、“治愈” `5`、“趣味打工人” `3`、“科幻未来” `4`、“美女人像” `7`、“萌宠” `6`、“风光美景” `1`、“游戏” `22`。例如点“治愈 → 全部”时，列表请求用 `category_l1_id=5, category_l2_id=0`。动态壁纸在分类树中的节点 ID 为 0，在列表请求体中使用 `type=1`。
+
+以文档中已知的动态壁纸 `904419046670592` 实测，向 `4669` 发送 `{"content_id":"904419046670592"}`，一次收到 8 条分类热门和 24 条标签相似推荐。客户端只提交当前壁纸 ID，具体标签权重和排序算法无法从前端确定。
+
+### “吉卜力乡间小楼”的底部推荐
+
+通过 `4671` 搜索完整标题，命中动态壁纸 `876523368136960`。`4668` 返回的标题和 6 个标签均与截图一致（赛璐璐、治愈、清新、放松、居家、暖色调）。向 `4669` 提交 `{"content_id":"876523368136960"}`，本次匿名请求的 `data.similar_by_tags` 按以下顺序返回。
+
+1. 夏日湖畔治愈村庄
+2. 春日湖畔小屋
+3. 乡间小屋柳下眠
+4. 夏日青藤庭院
+5. 吉卜力樱花山谷
+6. 夏日溪畔小屋
+7. 吉卜力秋山暮居
+8. 夏日山谷田园
+9. 吉卜力溪谷黄昏
+10. 林荫街角小屋
+11. 吉卜力黄昏林径
+12. 夏日庭院微风
+13. 夏日田园牧歌
+14. 初夏花树丘陵
+15. 暮光溪谷吉卜力
+16. 吉卜力夏日阳台
+17. 吉卜力春樱晨雾
+18. 山崖木屋橘猫远眺
+19. 黄昏雏菊小屋
+20. 吉卜力秋日山谷
+21. 夏日单车少年
+22. 暖金乡村庭院
+23. 吉卜力海岸微风
+24. 吉卜力风夏日风景
+
+调用关系可在发布版脚本中核对。[接口及分类树](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/index-Bo5Y95Ht.js) · [首页与榜单切换](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-C7EqvrNs.js) · [详情页请求与字段分配](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/setting-black-8PwzNRxH.js) · [详情页展示](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Detail-JuHWU9FT.js)
+## 顶部搜索和结果页
+
+小鹅桌面将联想词与壁纸结果分成两个 JSON POST 请求，地址前缀为 `https://jprx.m.qq.com/api/v1/`。输入停顿 300 毫秒后查询，最多显示 5 个联想词。按 Enter 可提交当前词或选中的建议。原版还将最近搜索保存在本机 `localStorage` 的 `wallpaper:search-history` 中。用“吉卜力”实测，两个接口均返回业务码 0。[小鹅桌面 SearchBox 实现](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/index-Bo5Y95Ht.js)
+
+| 操作 | 接口 | 请求与响应 |
+| --- | --- | --- |
+| 输入关键词 | `4670` | 发送 `{"query":"吉卜力"}`，从 `data.suggestions[].source_text` 读取联想词，本次包含“吉卜力风”。 |
+| 提交或翻页 | `4671` | 传 `query`、`types`、`only_4k`、`cursor`、`page_size`。动态类型为 1，静态为 2。客户端每页请求 20 张，首屏游标为空，后续使用 `next_cursor`，结合 `has_more` 停止。 |
+
+发布版搜索页在关键词改变时还用两种壁纸类型、关闭 4K 筛选且每页 1 条查询总量。此次不限定类型的“吉卜力”查询返回 `total=500`。更换筛选条件会清空列表并回到顶部。[小鹅桌面搜索页代码](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Search-i6s3e94-.js)
+
+Deskitty 在顶部导航右端提供在线搜索。结果页显示当前筛选的服务端总量，支持类型和 4K 筛选、继续加载、打开详情及返回。向下滚动后显示回到顶部按钮。

@@ -1,0 +1,191 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"go/version"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/ui"
+)
+
+const releaseAPI = "https://api.github.com/repos/lizhuangs/Deskitty/releases/latest"
+const installerName = "Deskitty-Setup-x64.exe"
+
+var releaseNumber = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+
+type releaseAsset struct {
+	Name, Digest string
+	Size         int64
+	URL          string `json:"browser_download_url"`
+}
+type releaseUpdate struct {
+	tag, notes string
+	message    string
+	busy       bool
+	asset      releaseAsset
+	progress   downloadProgress
+}
+
+func (t *desktopTray) about(c ui.C) {
+	ui.Text(c, "Deskitty "+t.version)
+	ui.Wrap(c, t.update.message)
+	if p := t.update.progress; p.total > 0 {
+		ui.Progress(c, float32(p.bytes)/float32(p.total)).FillWidth()
+		ui.Text(c, fmt.Sprintf("%.1f%%　%.2f / %.2f MiB　%.1f KiB/s", 100*float64(p.bytes)/float64(p.total), float64(p.bytes)/(1<<20), float64(p.total)/(1<<20), p.speed/1024))
+	}
+	if ui.Button(c, "检查更新").Disabled(t.update.busy).Clicked() {
+		t.checkRelease()
+	}
+	if t.update.asset.URL != "" && ui.Button(c, "下载并安装更新").Disabled(t.update.busy).Clicked() {
+		asset := t.update.asset
+		t.update.busy = true
+		t.update.message = "正在连接下载服务器…"
+		t.update.progress = downloadProgress{total: asset.Size}
+		proxy := t.updateProxy()
+		go func() {
+			client, err := updateHTTPClient(proxy, 0)
+			var path string
+			if err == nil {
+				defer client.CloseIdleConnections()
+				path, err = downloadInstaller(client, asset, func(p downloadProgress) {
+					t.gallery.application.Post(func() { t.update.progress = p; t.update.message = p.message; t.settingsWake.Invalidate() })
+				})
+			}
+			if err == nil {
+				err = startInstaller(path)
+				if err == nil {
+					t.gallery.application.Quit()
+					return
+				}
+				err = fmt.Errorf("启动更新助手失败：%w", err)
+				os.RemoveAll(filepath.Dir(path))
+			}
+			t.gallery.application.Post(func() {
+				t.update.busy = false
+				t.update.message = "更新失败：" + err.Error()
+				t.update.progress.speed = 0
+				t.settingsWake.Invalidate()
+			})
+		}()
+	}
+	if t.update.tag != "" {
+		ui.Text(c, t.update.tag+" 更新说明")
+		ui.Scroll(c).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarLabels("更新说明滚动条", "").Children(func() {
+			ui.Column(c).FillWidth().Pad(8).Gap(8).Children(func() {
+				t.releaseNotes(c)
+			})
+		})
+	}
+}
+
+var releaseNotesLink = regexp.MustCompile(`^\[([^\]]+)\]\((https?://[^\s]+)\)$`)
+
+func (t *desktopTray) releaseNotes(c ui.C) {
+	lines := strings.Split(strings.ReplaceAll(t.update.notes, "\r\n", "\n"), "\n")
+	start := 0
+	flush := func(end int) {
+		if start < end {
+			ui.Wrap(c, strings.Join(lines[start:end], "\n")).FillWidth()
+		}
+	}
+	for i, raw := range lines {
+		line := strings.TrimSpace(raw)
+		title := strings.TrimLeft(line, "#")
+		switch {
+		case line == "":
+			flush(i)
+		case len(line)-len(title) >= 1 && len(line)-len(title) <= 6 && strings.HasPrefix(title, " "):
+			flush(i)
+			ui.Wrap(c, strings.TrimSpace(title)).FillWidth()
+		default:
+			match := releaseNotesLink.FindStringSubmatch(line)
+			if match == nil {
+				continue
+			}
+			target, err := url.Parse(match[2])
+			if err != nil || target.Hostname() == "" || target.User != nil {
+				continue
+			}
+			flush(i)
+			if ui.Button(c, match[1]).Ghost().Color(c.Theme().Primary).Clicked() {
+				if err := app.OpenURL(target.String()); err != nil {
+					t.update.message = "无法打开链接：" + err.Error()
+					t.settingsWake.Invalidate()
+				}
+			}
+		}
+		start = i + 1
+	}
+	flush(len(lines))
+}
+
+func (t *desktopTray) checkRelease() {
+	t.update = releaseUpdate{busy: true, message: "正在检查 GitHub 版本…"}
+	proxy := t.updateProxy()
+	go func() {
+		client, err := updateHTTPClient(proxy, 20*time.Second)
+		var result releaseUpdate
+		if err != nil {
+			result.message = err.Error()
+		} else {
+			defer client.CloseIdleConnections()
+			result = latestRelease(client, t.version)
+		}
+		t.gallery.application.Post(func() { t.update = result; t.settingsWake.Invalidate() })
+	}()
+}
+
+func latestRelease(client *http.Client, current string) releaseUpdate {
+	failed := releaseUpdate{message: "无法获取 GitHub 正式版本，请稍后重试。"}
+	resp, err := client.Get(releaseAPI)
+	if err != nil {
+		return releaseUpdate{message: "版本检查失败：" + networkCause(err).Error()}
+	}
+	defer resp.Body.Close()
+	var info struct {
+		Tag    string `json:"tag_name"`
+		Assets []releaseAsset
+		Body   string
+	}
+	if resp.StatusCode != 200 {
+		return releaseUpdate{message: fmt.Sprintf("版本检查失败：HTTP %d", resp.StatusCode)}
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info); err != nil {
+		return releaseUpdate{message: "版本信息解析失败：" + err.Error()}
+	}
+	latest := strings.TrimPrefix(info.Tag, "v")
+	if !releaseNumber.MatchString(latest) {
+		return failed
+	}
+	result := releaseUpdate{tag: info.Tag, notes: strings.TrimSpace(info.Body)}
+	if result.notes == "" {
+		result.notes = "此版本暂未提供更新说明。"
+	}
+	if !releaseNumber.MatchString(current) {
+		result.message = "当前为开发版本，最新正式版本为 " + info.Tag
+		return result
+	}
+	if version.Compare("go"+current, "go"+latest) >= 0 {
+		result.message = "当前已是最新版本。"
+		return result
+	}
+	result.message = "发现新版本 " + info.Tag + "，可前往 GitHub Releases 下载。"
+	for _, asset := range info.Assets {
+		if runtime.GOOS == "windows" && asset.Name == installerName && asset.URL == "https://github.com/lizhuangs/Deskitty/releases/download/"+info.Tag+"/"+installerName {
+			result.asset = asset
+			result.message = "发现新版本 " + info.Tag + "。确认安装后将关闭 Deskitty 并覆盖当前版本。"
+			break
+		}
+	}
+	return result
+}

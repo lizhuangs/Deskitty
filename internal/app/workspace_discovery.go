@@ -1,0 +1,276 @@
+package app
+
+import (
+	"fmt"
+
+	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/ui"
+)
+
+type discoveryHome struct {
+	started, fullRank   bool
+	pending, rank, hero int
+	categories          []browseCategory
+	heroes              []OnlineItem
+	ranks               [2][]OnlineItem
+	rankLists           [2]ui.ListState
+	rankErrors          [2]string
+	categoryError       string
+}
+
+func (h *discoveryHome) currentRank() []OnlineItem { return h.ranks[h.rank] }
+
+// wallpaperCover 在目标尺寸内居中裁切封面，并保持原图比例。
+func wallpaperCover(c ui.C, bitmap gfx.Bitmap, width, height float32) {
+	if bitmap.Width <= 0 || bitmap.Height <= 0 || width <= 0 || height <= 0 {
+		return
+	}
+	sourceWidth, sourceHeight := float32(bitmap.Width), float32(bitmap.Height)
+	scale := max(width/sourceWidth, height/sourceHeight)
+	w, h := sourceWidth*scale, sourceHeight*scale
+	ui.Column(c).Size(width, height).Clip().Children(func() {
+		ui.Image(c, bitmap).Absolute().Size(w, h).Left((width - w) / 2).Top((height - h) / 2)
+	})
+}
+
+func (g *gallery) loadDiscovery(tab int, refresh bool) {
+	h := &g.feeds[tab].discovery
+	if g.client == nil || h.pending != 0 || (h.started && !refresh) {
+		return
+	}
+	h.started = true
+	h.pending = 4
+	ctx := g.lifetime
+	go func() {
+		categories, err := g.client.categories(ctx, tab)
+		g.post(func() {
+			h.pending--
+			h.categoryError = ""
+			if err != nil {
+				h.categoryError = "分类加载失败"
+				return
+			}
+			h.categories = categories
+		})
+	}()
+	go func() {
+		items, err := g.client.heroes(ctx, tab)
+		g.post(func() {
+			h.pending--
+			if err == nil {
+				h.heroes = items
+				h.hero = 0
+			}
+		})
+	}()
+	for rank := range h.ranks {
+		go func() {
+			items, err := g.client.rank(ctx, tab, rank == 1)
+			g.post(func() {
+				h.pending--
+				h.rankErrors[rank] = ""
+				if err != nil {
+					h.rankErrors[rank] = "榜单加载失败"
+					return
+				}
+				h.ranks[rank] = items
+			})
+		}()
+	}
+}
+
+func (g *gallery) selectCategory(tab, id int) {
+	f := &g.feeds[tab]
+	f.favoritesOnly = false
+	if id == -2 {
+		f.discovery.fullRank = true
+		return
+	}
+	f.discovery.fullRank = false
+	id = max(0, id)
+	if id != f.category {
+		if f.cancel != nil {
+			f.cancel()
+		}
+		f.generation++
+		f.loading, f.loaded, f.hasMore = false, false, false
+		f.cursor, f.err = "", ""
+		f.emptyPages = 0
+		f.items, f.viewed, f.reported = nil, nil, nil
+		f.category = id
+		f.lists[0] = ui.ListState{}
+		delete(g.scrollOffsets, &f.lists[0])
+		g.lastGrid = nil
+	}
+	if !f.loaded {
+		g.loadOnline(tab, false)
+	}
+}
+
+func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
+	if f.discovery.categoryError != "" {
+		ui.Text(c, f.discovery.categoryError+"，可点击刷新重试。").Muted()
+	}
+	categories := f.discovery.categories
+	perRow := max(1, int((c.Bounds().Width-40)/90))
+	for start := 0; start < len(categories); start += perRow {
+		ui.Row(c).Gap(3).Children(func() {
+			for _, category := range categories[start:min(start+perRow, len(categories))] {
+				selected := (category.ID == -2 && f.discovery.fullRank) ||
+					(!f.discovery.fullRank && max(0, category.ID) == f.category && category.ID != -2)
+				button := ui.Button(c, category.Name).PadX(7).Radius(14)
+				if !selected {
+					button.Ghost()
+				}
+				if button.Clicked() {
+					g.selectCategory(g.tab, category.ID)
+				}
+			}
+		})
+	}
+}
+
+func selectedHero(feed *onlineFeed) OnlineItem {
+	h := &feed.discovery
+	if len(h.heroes) > 0 {
+		return h.heroes[h.hero]
+	}
+	if len(feed.items) > 0 {
+		return feed.items[0]
+	}
+	return OnlineItem{}
+}
+
+func (g *gallery) rankTabs(c ui.C, h *discoveryHome) {
+	ui.Row(c).Gap(4).Children(func() {
+		for i, label := range []string{"近期热门", "新品飙升"} {
+			button := ui.Button(c, label).PadX(7).Radius(14)
+			if h.rank != i {
+				button.Ghost()
+			}
+			if button.Clicked() {
+				h.rank = i
+			}
+		}
+	})
+}
+
+func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
+	h := &feed.discovery
+	width := onlineGridWidth(c)
+	var row ui.Box
+	heroWidth := max(1, (width-12)*2/3)
+	stacked := width < 720
+	if stacked {
+		// 窄窗口中让图和榜单共用纵向滚动区域。
+		row = ui.Column(c)
+		heroWidth = width
+	} else {
+		row = ui.Row(c)
+	}
+	row.FillWidth().Gap(12).Children(func() {
+		if hero.ID != "" {
+			ui.Column(c).Width(heroWidth).Gap(4).Children(func() {
+				if feed.viewed == nil {
+					feed.viewed = make(map[string]bool)
+				}
+				feed.viewed[hero.ID] = true
+				g.onlineCard(c, hero, heroWidth)
+				if len(h.heroes) > 1 {
+					ui.Row(c).Gap(6).Children(func() {
+						if ui.Button(c, "上一张").Ghost().Clicked() {
+							h.hero = (h.hero + len(h.heroes) - 1) % len(h.heroes)
+						}
+						if ui.Button(c, "下一张").Ghost().Clicked() {
+							h.hero = (h.hero + 1) % len(h.heroes)
+						}
+					})
+				}
+			})
+		}
+		rankWidth := width
+		if !stacked && hero.ID != "" {
+			rankWidth = width - 12 - heroWidth
+		}
+		ui.Column(c).Width(rankWidth).Pad(8).Gap(6).Radius(10).Background(c.Theme().Card).Children(func() {
+			ui.Row(c).Items(ui.Center).FillWidth().Children(func() {
+				g.rankTabs(c, h)
+				ui.Column(c).Grow(1)
+				if ui.Button(c, "查看更多").Ghost().PadX(4).Clicked() {
+					h.fullRank = true
+				}
+			})
+			items := h.currentRank()
+			cardWidth := max(1, rankWidth-16)
+			firstHeight := cardWidth * 9 / 16
+			stripHeight := float32(36)
+			if !stacked && hero.ID != "" {
+				// 标题栏、内边距与行间距占据其余空间，让五项榜单与左侧封面等高。
+				stripHeight = max(25, (heroWidth*9/16-firstHeight-78)/4)
+			}
+			for i, item := range items[:min(len(items), 5)] {
+				height := stripHeight
+				if i == 0 {
+					height = firstHeight
+				}
+				g.rankCoverCard(c, item, i+1, cardWidth, height)
+			}
+			g.rankStatus(c, h)
+		})
+	})
+}
+
+func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, height float32) {
+	key := "online:" + item.ID
+	card := ui.Column(c.Key("rank:"+item.ID)).Size(width, height).Radius(8).Clip().Background(ui.RGB(43, 48, 60))
+	card.Hit(gfx.Item(g.cardIndex("rank:"+item.ID)+1), item.Title).Tooltip(item.Title)
+	card.Children(func() {
+		if bitmap := g.thumbnails[key]; bitmap.Pix != nil {
+			wallpaperCover(c, bitmap, width, height)
+		}
+		if position == 1 {
+			ui.Text(c, "TOP 1").Absolute().Left(10).Top(0).Pad(5).Bold().Background(ui.RGB(255, 195, 61)).Color(ui.RGB(49, 36, 8))
+			ui.Row(c).Absolute().Left(0).Bottom(0).Width(width).Pad(8).Background(ui.RGBA(0, 0, 0, .56)).Children(func() {
+				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().FillWidth()
+			})
+		} else {
+			ui.Row(c).Absolute().Left(0).Top(0).Size(width, height).PadX(10).Items(ui.Center).Gap(8).Background(ui.RGBA(0, 0, 0, .52)).Children(func() {
+				ui.Text(c, fmt.Sprint(position)).Width(16).Bold().Color(ui.RGB(255, 212, 111))
+				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Ellipsis().Grow(1)
+			})
+		}
+	})
+	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
+	if card.Clicked() {
+		g.openDiscoveryDetail(item)
+	}
+}
+
+func (g *gallery) rankStatus(c ui.C, h *discoveryHome) {
+	if msg := h.rankErrors[h.rank]; msg != "" {
+		ui.Text(c, msg+"，可点击刷新重试。").Muted()
+	} else if len(h.currentRank()) == 0 {
+		text := "暂无榜单壁纸"
+		if h.pending > 0 {
+			text = "正在加载榜单…"
+		}
+		ui.Text(c, text).Muted()
+	}
+}
+
+func (g *gallery) fullRankPage(c ui.C, feed *onlineFeed) {
+	h := &feed.discovery
+	ui.Row(c).Gap(10).Children(func() {
+		if ui.Button(c, "返回列表").Outline().Clicked() {
+			h.fullRank = false
+		}
+		g.rankTabs(c, h)
+	})
+	g.rankStatus(c, h)
+	items := h.currentRank()
+	if len(items) > 0 {
+		g.grid(c, &h.rankLists[h.rank], len(items), func(c ui.C, i int, width float32) {
+			g.onlineCard(c, items[i], width)
+		})
+	}
+}

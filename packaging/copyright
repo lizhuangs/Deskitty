@@ -1,0 +1,10 @@
+Deskitty
+Source: the Deskitty source repository accompanying this build.
+The project has not declared a redistribution license for its own source.
+This package is a user-requested local build, not a change to source licensing.
+
+Third-party Go dependency licenses and exact module versions are included
+under /usr/share/doc/deskitty/licenses/.
+Viva is distributed under the Apache License 2.0.
+System libraries and FFmpeg are installed as separate Debian dependencies;
+their copyright notices are provided by their respective system packages.

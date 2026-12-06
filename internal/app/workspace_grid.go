@@ -1,0 +1,111 @@
+package app
+
+import (
+	"fmt"
+	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/ui"
+)
+
+var backToTopIcon = gfx.Icon{
+	ViewBox: 24, Stroke: 2, Cap: gfx.CapRound, Join: gfx.JoinRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(12, 19), gfx.LineTo(12, 5),
+		gfx.MoveTo(5, 12), gfx.LineTo(12, 5), gfx.LineTo(19, 12),
+	},
+}
+
+func (g *gallery) cardIndex(key string) int {
+	if g.cardIDs == nil {
+		g.cardIDs = make(map[string]int)
+	}
+	if id, ok := g.cardIDs[key]; ok {
+		return id
+	}
+	id := len(g.cardIDs) + 1
+	g.cardIDs[key] = id
+	return id
+}
+
+func (g *gallery) grid(c ui.C, state *ui.ListState, count int, render func(ui.C, int, float32)) int {
+	return g.gridWithHeader(c, state, count, nil, render)
+}
+
+func onlineGridWidth(c ui.C) float32 {
+	// 左右各留 20 像素页面边距，右边为滚动条留 12 像素和 4 像素间隙。
+	return max(1, c.Bounds().Width-56)
+}
+
+func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header func(ui.C), render func(ui.C, int, float32)) int {
+	width := min(140+(g.cardSize.Value-30)*420/70, max(1, c.Bounds().Width-56))
+	columns := max(1, int((c.Bounds().Width-40)/(width+10)))
+	if g.tab != 0 || g.searchPage != nil {
+		available := onlineGridWidth(c)
+		columns = max(1, int((available+10)/(width+10)))
+		width = (available - float32(columns-1)*10) / float32(columns)
+	}
+	rows := (count + columns - 1) / columns
+	if header != nil {
+		rows++
+	}
+	ui.Column(c.Key(fmt.Sprintf("gallery-grid-%d-%t", g.tab, g.feeds[g.tab].favoritesOnly))).Grow(1).FillWidth().Children(func() {
+		area := ui.List(c, state, rows, func(row ui.ListRow) {
+			index := row.Index
+			if header != nil {
+				if index == 0 {
+					row.Element.PadBottom(10).Children(func() { header(row.C) })
+					return
+				}
+				index--
+			}
+			row.Element.Gap(10).PadBottom(10).Children(func() {
+				for i := index * columns; i < min(count, (index+1)*columns); i++ {
+					render(row.C, i, width)
+				}
+			})
+		}).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(12).ScrollbarLabels("素材列表滚动条", "")
+		if g.scrollOffsets == nil {
+			g.scrollOffsets = make(map[*ui.ListState]float32)
+		}
+		if g.lastGrid != state {
+			area.ScrollState().ScrollTo(g.scrollOffsets[state])
+			g.lastGrid = state
+			g.post(func() {})
+		} else {
+			g.scrollOffsets[state] = area.ScrollState().Offset
+		}
+		if area.ScrollState().Offset > 0 {
+			if ui.Button(c, "回到顶部").IconOnly().Icon(backToTopIcon).Tooltip("回到顶部").Size(42, 42).Radius(21).Absolute().Right(22).Bottom(16).Clicked() {
+				state.ScrollTo(0, ui.ListStart)
+				area.ScrollState().ScrollTo(0)
+				g.scrollOffsets[state] = 0
+				g.post(func() {})
+			}
+		}
+	})
+	return rows
+}
+
+func (g *gallery) localCards(c ui.C) {
+	visible := make([]picture, 0, len(g.pictures))
+	for i := range g.pictures {
+		index := i
+		if g.ascending {
+			index = len(g.pictures) - 1 - i
+		}
+		if p := g.pictures[index]; g.matches(p) {
+			visible = append(visible, p)
+		}
+	}
+	if len(visible) == 0 {
+		ui.Text(c, "没有匹配的素材。").Muted()
+		return
+	}
+	g.grid(c, &g.localList, len(visible), func(c ui.C, index int, width float32) {
+		p := visible[index]
+		g.card(c, g.cardIndex(p.path), p, width)
+		if g.thumbJobs != nil {
+			key := fmt.Sprintf("%s:%d:%d", p.path, p.size, p.modified)
+			g.scheduleThumbnail(thumbnailJob{key: key, path: p.path, video: p.isVideo})
+		}
+	})
+}
