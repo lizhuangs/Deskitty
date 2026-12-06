@@ -98,7 +98,14 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: go test -tags vivahead ./...
+      - name: Test macOS
+        run: |
+          if [[ "$GOARCH" == amd64 ]] && ! system_profiler SPDisplaysDataType | grep -E 'Metal (Support|Family):' | grep -qv 'Unsupported'; then
+            echo "::notice::No Metal GPU reported on the Intel runner. Running functional tests without offscreen pixel tests."
+            go test ./...
+          else
+            go test -tags vivahead ./...
+          fi
       - run: bash scripts/build-macos.sh "$VERSION"
       - uses: actions/upload-artifact@v4
         with:
