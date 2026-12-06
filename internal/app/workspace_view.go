@@ -78,10 +78,6 @@ func (g *gallery) workspaceTabs(c ui.C) {
 }
 
 func (g *gallery) workspaceContent(c ui.C) {
-	if g.dynamic != nil && ui.Button(c, "停止动态壁纸").Disabled(g.applying).Clicked() {
-		g.intent++
-		g.stopDynamicWallpaper()
-	}
 	g.searchSuggestions(c)
 	if g.detailPage != nil {
 		g.discoveryDetailPage(c)

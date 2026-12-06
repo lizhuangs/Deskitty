@@ -474,3 +474,15 @@ func TestWorkspaceKeepsIndependentScrollPositions(t *testing.T) {
 		t.Fatalf("favorites returned to row %d, want %d", first, favoriteFirst)
 	}
 }
+func TestPlayingWallpaperHidesStopButton(t *testing.T) {
+	g := workspaceTestGallery(t)
+	g.tab = 1
+	g.feeds[1].loaded = true
+	g.dynamic = &desktopVideo{}
+	driver := workspaceTestDriver(t, g)
+	for _, hit := range driver.Snapshot().Hits {
+		if hit.Label == "停止动态壁纸" {
+			t.Fatal("unexpected stop button during playback")
+		}
+	}
+}

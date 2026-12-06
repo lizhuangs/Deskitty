@@ -77,17 +77,7 @@ func TestNativeGalleryInputDuringWallpaper(t *testing.T) {
 							finish(fmt.Errorf("gallery ignored click while video plays: filter=%d", g.filter))
 							return
 						}
-						if err := nativeTestClick(x, window, &canvas, "停止动态壁纸"); err != nil {
-							finish(err)
-							return
-						}
-						application.PostAfter(500*time.Millisecond, func() {
-							if g.dynamic != nil || g.applying {
-								finish(fmt.Errorf("stop button did not stop wallpaper"))
-								return
-							}
-							finish(nil)
-						})
+						finish(nil)
 					})
 				}
 				application.PostAfter(100*time.Millisecond, check)
