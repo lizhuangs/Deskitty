@@ -33,8 +33,8 @@ Source: "repair-shortcut-icons.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Deskitty.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Deskitty\Deskitty"; Filename: "{app}\Deskitty.exe"; IconFilename: "{app}\Deskitty-desktop.ico"; WorkingDir: "{app}"; Tasks: startmenu
-Name: "{autodesktop}\Deskitty"; Filename: "{app}\Deskitty.exe"; IconFilename: "{app}\Deskitty-desktop.ico"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\Deskitty\Deskitty"; Filename: "{app}\Deskitty.exe"; IconFilename: "{app}\Deskitty-desktop.ico"; AppUserModelID: "Deskitty.Desktop"; WorkingDir: "{app}"; Tasks: startmenu
+Name: "{autodesktop}\Deskitty"; Filename: "{app}\Deskitty.exe"; IconFilename: "{app}\Deskitty-desktop.ico"; AppUserModelID: "Deskitty.Desktop"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Code]
 function FindWindowExW(Parent, AfterWindow: HWND; ClassName: String; Title: Integer): HWND;

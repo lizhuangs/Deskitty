@@ -362,7 +362,7 @@ func Run(version string) {
 		}
 	}()
 	config := app.Config{
-		Title: "Deskitty — 壁纸", Class: "deskitty", Width: 920, Height: 640,
+		Title: "Deskitty — 壁纸", Class: desktopWindowClass, Width: 920, Height: 640,
 		MinWidth: 460, MinHeight: 420, Invalidator: &g.wake,
 	}
 	windowState, stateErr := openWindowState("")
@@ -405,6 +405,11 @@ func Run(version string) {
 					g.preview.Close()
 				}
 				g.preview = window
+				if icon := runningWindowIcon(tray.logo); icon.Size != 0 {
+					if err := window.SetIcon(icon); err != nil {
+						log.Printf("Set preview window icon: %v", err)
+					}
+				}
 			})
 		}
 		g.previewImage = func(path string) {
@@ -429,6 +434,7 @@ func Run(version string) {
 		}
 		mainWake := &app.Invalidator{}
 		tray.showMain = func() error {
+			config.Icon = runningWindowIcon(tray.logo)
 			page := tray.windowPage(&config)
 			window, err := ui.OpenWindow(application, config, page)
 			if err == nil {
@@ -440,7 +446,7 @@ func Run(version string) {
 		if launch == "tray" && tray.item != nil {
 			// 使用透明的预览窗口维持事件循环，主窗口按需创建。
 			keeper, err := application.OpenWindow(app.Config{
-				Title: "Deskitty background", Class: "deskitty", Width: 1, Height: 1,
+				Title: "Deskitty background", Class: desktopWindowClass, Width: 1, Height: 1,
 				WindowMode: app.WindowNotification - 1, Transparent: true,
 				Invalidator: &g.wake, OnWake: func() { mainWake.Invalidate() },
 			}, new(gfx.Canvas))

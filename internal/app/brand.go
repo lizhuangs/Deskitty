@@ -37,6 +37,7 @@ func knownLogo(id string) string {
 type brandArt struct {
 	bitmap gfx.Bitmap
 	tray   app.StatusIcon
+	window app.WindowIcon
 }
 
 var brandCache sync.Map
@@ -64,6 +65,9 @@ func logoArt(id string) brandArt {
 		}
 		if entry[0] == 0 {
 			art.bitmap = bitmapFromImage(im, 256)
+			pixels := image.NewNRGBA(im.Bounds())
+			draw.Draw(pixels, pixels.Bounds(), im, im.Bounds().Min, draw.Src)
+			art.window = app.WindowIcon{Size: 256, RGBA: pixels.Pix}
 		} else {
 			rgba := image.NewNRGBA(im.Bounds())
 			draw.Draw(rgba, rgba.Bounds(), im, im.Bounds().Min, draw.Src)
@@ -98,23 +102,31 @@ func (t *desktopTray) selectLogo(id string) error {
 		return errors.New("设置存储不可用")
 	}
 	old := knownLogo(t.logo)
+	if err := t.applyLogo(id); err != nil {
+		return errors.Join(err, t.applyLogo(old))
+	}
+	if err := t.gallery.library.UpdatePreferences(func(s *appSettings) { s.Logo = id }); err != nil {
+		return errors.Join(err, t.applyLogo(old))
+	}
+	t.logo = id
+	return nil
+}
+
+func (t *desktopTray) applyLogo(id string) error {
+	icon := runningWindowIcon(id)
+	if icon.Size != 0 {
+		for _, window := range []*app.Window{t.main, t.settings, t.gallery.preview} {
+			if window != nil && !window.Closed() {
+				if err := window.SetIcon(icon); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	if t.item != nil {
 		if err := t.item.SetIcon(logoArt(id).tray); err != nil {
 			return err
 		}
 	}
-	if err := syncDesktopLogo(id); err != nil {
-		if t.item != nil {
-			err = errors.Join(err, t.item.SetIcon(logoArt(old).tray))
-		}
-		return err
-	}
-	if err := t.gallery.library.UpdatePreferences(func(s *appSettings) { s.Logo = id }); err != nil {
-		if t.item != nil {
-			err = errors.Join(err, t.item.SetIcon(logoArt(old).tray))
-		}
-		return errors.Join(err, syncDesktopLogo(old))
-	}
-	t.logo = id
-	return nil
+	return syncDesktopLogo(id)
 }

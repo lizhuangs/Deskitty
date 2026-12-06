@@ -90,7 +90,8 @@ func (t *desktopTray) openSettings() {
 		return
 	}
 	config := app.Config{
-		Title: "Deskitty — 设置", Class: "deskitty", Width: 680, Height: 540,
+		Title: "Deskitty — 设置", Class: desktopWindowClass, Width: 680, Height: 540,
+		Icon:     runningWindowIcon(t.logo),
 		MinWidth: 580, MinHeight: 360, Invalidator: &t.settingsWake,
 		OnClosed: func() { t.settings = nil; t.flushProxy = nil },
 	}

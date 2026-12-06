@@ -15,6 +15,9 @@ func TestBrandAssets(t *testing.T) {
 	seen := make(map[string]bool)
 	for _, id := range logoIDs {
 		art := logoArt(id)
+		if art.window.Size != 256 || len(art.window.RGBA) != 256*256*4 {
+			t.Fatalf("invalid running window icon %s", id)
+		}
 		if knownLogo(id) != id || seen[id] || art.bitmap.Width != 256 || art.bitmap.Height != 256 || len(art.tray.RGBA) != 32*32*4 {
 			t.Fatalf("invalid logo %s", id)
 		}

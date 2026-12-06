@@ -7,8 +7,22 @@ import (
 	"path/filepath"
 	"unsafe"
 
+	"github.com/vivaui/viva/app"
 	"golang.org/x/sys/windows"
 )
+
+const desktopWindowClass = "Deskitty.Desktop"
+
+func runningWindowIcon(id string) app.WindowIcon {
+	icon := logoArt(id).window
+	if exe, err := os.Executable(); err == nil {
+		path := filepath.Join(filepath.Dir(exe), "Deskitty-desktop.ico")
+		if _, err := os.Stat(path); err == nil {
+			icon.ResourcePath = path
+		}
+	}
+	return icon
+}
 
 func syncDesktopLogo(id string) error {
 	exe, err := os.Executable()
