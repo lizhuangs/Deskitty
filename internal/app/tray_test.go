@@ -82,6 +82,11 @@ func TestSettingsThemePreviews(t *testing.T) {
 	t.Cleanup(driver.Close)
 	clickGalleryControl(t, driver, "主题", gfx.PointerButtonPrimary)
 	for _, theme := range windowThemes {
+		if theme == "blueprint" {
+			if err := driver.Scroll(gfx.ScrollEvent{X: 450, Y: 400, DeltaY: 300, Precise: true}); err != nil {
+				t.Fatal(err)
+			}
+		}
 		clickGalleryControl(t, driver, theme.label(), gfx.PointerButtonPrimary)
 		if tray.theme != theme || tray.palette != theme.palette() {
 			t.Fatalf("theme %s was not applied", theme)

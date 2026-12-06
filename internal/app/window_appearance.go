@@ -14,10 +14,23 @@ var windowThemes = []windowTheme{
 	"light", "dark", "ocean", "forest",
 	"lavender", "sakura", "amber", "terracotta", "graphite",
 	"aurora", "mint", "linen", "plum", "berry", "porcelain",
+	"blueprint", "taxicab", "cabaret", "signal", "terminal", "ultraviolet",
 }
 
 func (theme windowTheme) label() string {
 	switch theme {
+	case "blueprint":
+		return "工程蓝图"
+	case "taxicab":
+		return "城市黄黑"
+	case "cabaret":
+		return "红幕剧场"
+	case "signal":
+		return "救援橙"
+	case "terminal":
+		return "磷光终端"
+	case "ultraviolet":
+		return "紫电霓虹"
 	case "aurora":
 		return "极光渐变"
 	case "mint":
@@ -54,6 +67,40 @@ func (theme windowTheme) label() string {
 func (theme windowTheme) palette() gfx.Theme {
 	palette := gfx.LightTheme()
 	switch theme {
+	case "blueprint":
+		palette = gfx.DarkTheme()
+		palette.Background = gfx.RGB24(0x123a86)
+		palette.Card = gfx.RGB24(0x184998)
+		palette.Muted = gfx.RGB24(0x214e94)
+		palette.Primary = gfx.RGB24(0x91e8ff)
+	case "taxicab":
+		palette.Background = gfx.RGB24(0xffce29)
+		palette.Card = gfx.RGB24(0xfff1ac)
+		palette.Muted = gfx.RGB24(0xedb921)
+		palette.Primary = gfx.RGB24(0x23201a)
+	case "cabaret":
+		palette = gfx.DarkTheme()
+		palette.Background = gfx.RGB24(0x57152b)
+		palette.Card = gfx.RGB24(0x651e38)
+		palette.Muted = gfx.RGB24(0x70263e)
+		palette.Primary = gfx.RGB24(0xffce78)
+	case "signal":
+		palette.Background = gfx.RGB24(0xff8850)
+		palette.Card = gfx.RGB24(0xffe4c7)
+		palette.Muted = gfx.RGB24(0xffa576)
+		palette.Primary = gfx.RGB24(0x133b58)
+	case "terminal":
+		palette = gfx.DarkTheme()
+		palette.Background = gfx.RGB24(0x092819)
+		palette.Card = gfx.RGB24(0x103522)
+		palette.Muted = gfx.RGB24(0x17412b)
+		palette.Primary = gfx.RGB24(0x78fa87)
+	case "ultraviolet":
+		palette = gfx.DarkTheme()
+		palette.Background = gfx.RGB24(0x462175)
+		palette.Card = gfx.RGB24(0x502c83)
+		palette.Muted = gfx.RGB24(0x60378c)
+		palette.Primary = gfx.RGB24(0xff96eb)
 	case "aurora":
 		palette.Background = gfx.RGB24(0xeeefff)
 		palette.Card = gfx.RGB24(0xfafaff)
