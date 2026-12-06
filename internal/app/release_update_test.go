@@ -31,9 +31,11 @@ func TestReleaseVersionStatus(t *testing.T) {
 
 func TestReleaseInstallerNames(t *testing.T) {
 	for name, valid := range map[string]bool{
-		"Deskitty-Setup-v1.2.3-x64.exe": true,
-		"Deskitty-Setup-x64.exe":        true,
-		"Deskitty-Setup-v1.2.2-x64.exe": false,
+		"Deskitty-1.2.3-windows-amd64.exe": true,
+		"Deskitty-1.2.2-windows-amd64.exe": false,
+		"Deskitty-Setup-v1.2.3-x64.exe":    true,
+		"Deskitty-Setup-x64.exe":           true,
+		"Deskitty-Setup-v1.2.2-x64.exe":    false,
 	} {
 		client := &http.Client{Transport: onlineRoundTripFunc(func(*http.Request) (*http.Response, error) {
 			body := fmt.Sprintf(`{"tag_name":"v1.2.3","assets":[{"name":%q,"browser_download_url":"https://github.com/lizhuangs/Deskitty/releases/download/v1.2.3/%s"}]}`, name, name)

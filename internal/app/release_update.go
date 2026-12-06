@@ -204,9 +204,10 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 		return result
 	}
 	result.message = "发现新版本 " + info.Tag + "，可前往 GitHub Releases 下载。"
-	versionedInstaller := "Deskitty-Setup-v" + latest + "-x64.exe"
+	versionedInstaller := "Deskitty-" + latest + "-windows-amd64.exe"
+	previousInstaller := "Deskitty-Setup-v" + latest + "-x64.exe"
 	for _, asset := range info.Assets {
-		if runtime.GOOS == "windows" && (asset.Name == versionedInstaller || asset.Name == installerName) && asset.URL == "https://github.com/lizhuangs/Deskitty/releases/download/"+info.Tag+"/"+asset.Name {
+		if runtime.GOOS == "windows" && (asset.Name == versionedInstaller || asset.Name == previousInstaller || asset.Name == installerName) && asset.URL == "https://github.com/lizhuangs/Deskitty/releases/download/"+info.Tag+"/"+asset.Name {
 			result.asset = asset
 			result.message = "发现新版本 " + info.Tag + "。确认安装后将关闭 Deskitty 并覆盖当前版本。"
 			break
