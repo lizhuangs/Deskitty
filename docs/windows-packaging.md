@@ -1,5 +1,7 @@
 # Deskitty Windows 安装包打包说明
 
+安装包中的共享 ICO、旧快捷方式迁移和运行中任务栏图标的验收步骤见 [Windows 应用图标维护与验收](windows-icons.md)。
+
 分发文件为 **Deskitty-Setup-x64.exe**。它使用 Inno Setup 提供中文安装向导，以管理员权限安装到系统的 64 位 Program Files 目录，通常为 C:\Program Files\Deskitty。用户可以修改安装目录，也可以分别选择开始菜单和桌面快捷方式。开始菜单默认勾选，桌面默认不勾选。卸载入口位于 Windows「已安装的应用」。
 
 ## 双击安装包时出现「Windows 已保护你的电脑」
