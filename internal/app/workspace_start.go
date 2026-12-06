@@ -20,7 +20,7 @@ func (g *gallery) initializeWorkspace() {
 		settings = library.Settings()
 		g.tab = max(0, min(2, settings.LastTab))
 		g.filter = max(0, min(2, settings.Filter))
-		g.cardSize.Value = max(30, min(100, settings.CardSize))
+		g.cardSize.Value = max(minCardSize, min(maxCardSize, settings.CardSize))
 		g.ascending = settings.Ascending
 		g.localScope = settings.LocalScope
 		g.syncLocal()

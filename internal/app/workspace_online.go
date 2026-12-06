@@ -117,10 +117,11 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 
 func (g *gallery) onlineToolbar(c ui.C) {
 	feed := &g.feeds[g.tab]
+	hasCategories := !feed.favoritesOnly && len(feed.discovery.categories) > 0
 	if !feed.favoritesOnly {
 		g.discoveryCategories(c, feed)
 	}
-	ui.Row(c).Gap(8).Children(func() {
+	ui.Row(c).FillWidth().Gap(8).Items(ui.Center).Children(func() {
 		if (feed.favoritesOnly || len(feed.discovery.categories) == 0) && ui.Button(c, "推荐").Clicked() {
 			g.selectCategory(g.tab, 0)
 		}
@@ -139,7 +140,16 @@ func (g *gallery) onlineToolbar(c ui.C) {
 		if ui.Button(c, "下载目录…").Clicked() {
 			g.chooseDownloadDirectory()
 		}
+		if !hasCategories {
+			g.cardSizeControl(c)
+		}
 	})
+}
+
+func (g *gallery) cardSizeControl(c ui.C) {
+	ui.Spacer(c).Grow(1)
+	ui.Text(c, "卡片大小")
+	g.sizeSlider(c).Width(min(130, max(48, c.Bounds().Width/7)))
 }
 
 func (g *gallery) onlineCards(c ui.C) {

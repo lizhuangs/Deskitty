@@ -117,9 +117,14 @@ func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 	}
 	categories := f.discovery.categories
 	perRow := max(1, int((c.Bounds().Width-40)/90))
-	for start := 0; start < len(categories); start += perRow {
-		ui.Row(c).Gap(3).Children(func() {
-			for _, category := range categories[start:min(start+perRow, len(categories))] {
+	for start := 0; start < len(categories); {
+		count := perRow
+		if start == 0 {
+			count = max(1, int((c.Bounds().Width-40-210)/90))
+		}
+		end := min(start+count, len(categories))
+		ui.Row(c).FillWidth().Gap(3).Items(ui.Center).Children(func() {
+			for _, category := range categories[start:end] {
 				selected := (category.ID == -2 && f.discovery.fullRank) ||
 					(!f.discovery.fullRank && max(0, category.ID) == f.category && category.ID != -2)
 				button := ui.Button(c, category.Name).PadX(7).Radius(14)
@@ -130,7 +135,11 @@ func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 					g.selectCategory(g.tab, category.ID)
 				}
 			}
+			if start == 0 {
+				g.cardSizeControl(c)
+			}
 		})
+		start = end
 	}
 }
 

@@ -14,6 +14,15 @@ var backToTopIcon = gfx.Icon{
 	},
 }
 
+const (
+	minCardSize = 30
+	maxCardSize = 240
+)
+
+func (g *gallery) sizeSlider(c ui.C) ui.Box {
+	return ui.Slider(c, &g.cardSize).Range(minCardSize, maxCardSize).Step(1).Label("卡片大小")
+}
+
 func (g *gallery) cardIndex(key string) int {
 	if g.cardIDs == nil {
 		g.cardIDs = make(map[string]int)

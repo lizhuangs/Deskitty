@@ -75,6 +75,25 @@ func TestWorkspaceTabSwitching(t *testing.T) {
 	}
 }
 
+func TestCardSizeSharesCategoryRow(t *testing.T) {
+	g := workspaceTestGallery(t)
+	g.tab = 1
+	g.feeds[1].loaded = true
+	g.feeds[1].discovery.categories = []browseCategory{{Name: "发现"}, {ID: 1, Name: "游戏"}}
+	driver := workspaceTestDriver(t, g)
+	bounds := map[string]gfx.Rect{}
+	for _, hit := range driver.Snapshot().Hits {
+		if !hit.IsLabel {
+			bounds[hit.Label] = hit.Bounds
+		}
+	}
+	category, slider := bounds["游戏"], bounds["卡片大小"]
+	if category.Width == 0 || slider.Width == 0 || slider.X < category.X+category.Width ||
+		slider.Y >= category.Y+category.Height || slider.Y+slider.Height <= category.Y {
+		t.Fatalf("category and slider should share a row: %v %v", category, slider)
+	}
+}
+
 func TestWorkspaceOnlineContextFavorite(t *testing.T) {
 	g := workspaceTestGallery(t)
 	g.application, g.downloads = &app.Application{}, &DownloadManager{}

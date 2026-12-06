@@ -73,11 +73,6 @@ func (g *gallery) workspaceContent(c ui.C) {
 		g.localToolbar(c)
 	} else {
 		g.onlineToolbar(c)
-		ui.Row(c).Gap(10).Items(ui.Center).Children(func() {
-			ui.Column(c).Grow(1)
-			ui.Text(c, "卡片大小")
-			ui.Slider(c, &g.cardSize).Range(30, 100).Step(5).Width(130).Label("卡片大小")
-		})
 	}
 	if g.status != "" {
 		ui.Wrap(c, g.status).Muted()
