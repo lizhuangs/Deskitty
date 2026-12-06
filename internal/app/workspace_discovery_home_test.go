@@ -69,6 +69,13 @@ func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
 		}
 	}
 	checkRow(bounds)
+	if err := driver.Move(strip.X+10, strip.Y+strip.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	hovered := paint()
+	if hovered["素材 12"].Height != top.Height || hovered["素材 11"].Height != strip.Height {
+		t.Fatal("hover did not transfer the expanded card")
+	}
 	feed.category = 5
 	checkRow(paint())
 	feed.discovery.fullRank = true
@@ -104,7 +111,9 @@ func TestWorkspaceBrowseDiscovery(t *testing.T) {
 	if hero := selectedHero(f); hero.ID != "wall-0" {
 		t.Fatalf("unexpected fallback hero %+v", hero)
 	}
-	clickGalleryControl(t, driver, "新品飙升", gfx.PointerButtonPrimary)
+	if f.discovery.rank != 1 {
+		t.Fatal("expected rising rank by default")
+	}
 	clickGalleryControl(t, driver, "查看更多", gfx.PointerButtonPrimary)
 	if !f.discovery.fullRank || f.discovery.rank != 1 || g.onlineItems(1)[0].ID != "rank" {
 		t.Fatal("more did not open rising rank")

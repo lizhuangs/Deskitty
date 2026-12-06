@@ -25,7 +25,7 @@ func TestOnlineCardAndRankActions(t *testing.T) {
 			page := ui.NewPage(ui.PageConfig{View: func(c ui.C) {
 				ui.Column(c).Fill().Pad(12).Children(func() {
 					if tc.rank > 0 {
-						g.rankCoverCard(c, item, tc.rank, tc.width, tc.height)
+						g.rankCoverCard(c, item, tc.rank, tc.width, tc.height, tc.rank == 1)
 					} else {
 						g.onlineCard(c, item, tc.width)
 					}

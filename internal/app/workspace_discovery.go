@@ -38,6 +38,9 @@ func (g *gallery) loadDiscovery(tab int, refresh bool) {
 	if g.client == nil || h.pending != 0 || (h.started && !refresh) {
 		return
 	}
+	if !h.started {
+		h.rank = 1
+	}
 	h.started = true
 	h.pending = 4
 	ctx := g.lifetime
@@ -208,19 +211,29 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 				// 标题栏、内边距与行间距占据其余空间，让五项榜单与左侧封面等高。
 				stripHeight = max(25, (heroWidth*9/16-firstHeight-78)/4)
 			}
-			for i, item := range items[:min(len(items), 5)] {
+			items = items[:min(len(items), 5)]
+			expanded := 0
+			hover := c.Canvas().Hovered()
+			for i, item := range items {
+				key := "rank:" + item.ID
+				if hover == gfx.Item(g.cardIndex(key)+1) || hover == gfx.Item(g.cardIndex("preview:"+key)+1) {
+					expanded = i
+					break
+				}
+			}
+			for i, item := range items {
 				height := stripHeight
-				if i == 0 {
+				if i == expanded {
 					height = firstHeight
 				}
-				g.rankCoverCard(c, item, i+1, cardWidth, height)
+				g.rankCoverCard(c, item, i+1, cardWidth, height, i == expanded)
 			}
 			g.rankStatus(c, h)
 		})
 	})
 }
 
-func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, height float32) {
+func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, height float32, expanded bool) {
 	key := "online:" + item.ID
 	card := wallpaperPanel(c.Key("rank:"+item.ID), width, height, 8, c.Theme().Card).Background(ui.RGB(43, 48, 60))
 	card.Hit(gfx.Item(g.cardIndex("rank:"+item.ID)+1), item.Title).Tooltip(item.Title)
@@ -228,8 +241,8 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 		if bitmap := g.thumbnails[key]; bitmap.Pix != nil {
 			wallpaperCover(c, bitmap, width, height)
 		}
-		if position == 1 {
-			ui.Text(c, "TOP 1").Absolute().Left(10).Top(0).Pad(5).Bold().Background(ui.RGB(255, 195, 61)).Color(ui.RGB(49, 36, 8))
+		if expanded {
+			ui.Text(c, fmt.Sprintf("TOP %d", position)).Absolute().Left(10).Top(0).Pad(5).Bold().Background(ui.RGB(255, 195, 61)).Color(ui.RGB(49, 36, 8))
 			ui.Row(c).Absolute().Left(0).Bottom(0).Width(width).Pad(8).Background(ui.RGBA(0, 0, 0, .56)).Children(func() {
 				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().FillWidth()
 			})
@@ -241,7 +254,7 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 		}
 		buttonHeight := min(float32(24), height-4)
 		ui.Row(c).Absolute().Right(6).Top(min(float32(6), (height-buttonHeight)/2)).Children(func() {
-			if g.coverPreviewButton(c, "rank:"+item.ID, position > 1, buttonHeight).Clicked() {
+			if g.coverPreviewButton(c, "rank:"+item.ID, !expanded, buttonHeight).Clicked() {
 				g.previewOnDesktop(item)
 			}
 		})

@@ -23,7 +23,7 @@ func TestWallpaperCoverRoundedPixels(t *testing.T) {
 			g.coverCard(c, "sample", gfx.Item(1), "", 160, bitmap, false, downloadStatus{}, nil, nil)
 			g.discoveryMain(c, &discoveryDetail{item: item, image: bitmap}, 160)
 			ui.Column(c).Background(c.Theme().Card).Children(func() {
-				g.rankCoverCard(c, item, 2, 160, 30)
+				g.rankCoverCard(c, item, 2, 160, 30, false)
 			})
 		})
 	}})
@@ -78,7 +78,7 @@ func TestWallpaperCornersAtFractionalSizes(t *testing.T) {
 							case "card":
 								g.coverCard(c, "sample", gfx.Item(1), "", w, bitmap, false, downloadStatus{}, nil, nil)
 							case "rank":
-								g.rankCoverCard(c, item, 1, w, h)
+								g.rankCoverCard(c, item, 1, w, h, true)
 							case "detail":
 								g.discoveryMain(c, &discoveryDetail{item: item, image: bitmap}, w)
 							}
