@@ -26,19 +26,47 @@ func syncDesktopLogo(id string) error {
 	}
 
 	notify := shell32.NewProc("SHChangeNotify")
-	// 重新载入缓存的图标，再刷新安装向导创建的公共桌面快捷方式。
+	// 刷新图标缓存，并通知桌面和开始菜单重新读取现有快捷方式。
+	iconPath, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	var info struct {
+		icon       uintptr
+		index      int32
+		attributes uint32
+		name       [260]uint16
+		kind       [80]uint16
+	}
+	if list, _, _ := shell32.NewProc("SHGetFileInfoW").Call(uintptr(unsafe.Pointer(iconPath)), 0,
+		uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info), 0x4000); list != 0 {
+		shell32.NewProc("SHUpdateImageW").Call(uintptr(unsafe.Pointer(iconPath)), 0, 0, uintptr(info.index))
+	}
 	notify.Call(0x08000000, 0, 0, 0)
-	if desktop, err := windows.KnownFolderPath(windows.FOLDERID_PublicDesktop, 0); err == nil {
-		link, err := windows.UTF16PtrFromString(filepath.Join(desktop, "Deskitty.lnk"))
-		if err == nil {
-			notify.Call(0x00002000, 0x0005, uintptr(unsafe.Pointer(link)), 0)
+	for _, folder := range []*windows.KNOWNFOLDERID{windows.FOLDERID_PublicDesktop, windows.FOLDERID_Desktop, windows.FOLDERID_CommonPrograms, windows.FOLDERID_Programs} {
+		base, err := windows.KnownFolderPath(folder, 0)
+		if err != nil {
+			continue
+		}
+		paths := []string{filepath.Join(base, "Deskitty.lnk")}
+		if folder == windows.FOLDERID_CommonPrograms || folder == windows.FOLDERID_Programs {
+			paths = append(paths, filepath.Join(base, "Deskitty", "Deskitty.lnk"))
+		}
+		for _, path := range paths {
+			if _, err := os.Stat(path); err != nil {
+				continue
+			}
+			link, err := windows.UTF16PtrFromString(path)
+			if err == nil {
+				notify.Call(0x00002000, 0x0005, uintptr(unsafe.Pointer(link)), 0)
+			}
 		}
 	}
 	return nil
 }
 
 func updateDesktopIconFile(path string, data []byte) (bool, error) {
-	// 只有选装桌面快捷方式时安装器才创建这个文件。
+	// 便携运行时没有安装器提供的共享图标文件。
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return false, err

@@ -40,6 +40,7 @@ try {
 }
 
 $installerScript = Join-Path $stage 'deskitty.iss'
+Copy-Item -LiteralPath (Join-Path $root 'packaging/repair-shortcut-icons.ps1') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'internal/app/brandicons/02.ico') -Destination (Join-Path $stage 'Deskitty-desktop.ico')
 Copy-Item -LiteralPath (Join-Path $root 'packaging/deskitty.iss') -Destination $installerScript
 & $iscc /Qp "/DReleaseVersion=$Version" "/O$dist" $installerScript
