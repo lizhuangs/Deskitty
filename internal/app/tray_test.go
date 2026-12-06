@@ -29,6 +29,7 @@ func TestAboutLongReleaseNotesScrollbar(t *testing.T) {
 	}
 	before := buttonWidth()
 	clickGalleryControl(t, driver, "关于", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "更新说明", gfx.PointerButtonPrimary)
 	if after := buttonWidth(); after != before {
 		t.Fatalf("sidebar width changed from %v to %v", before, after)
 	}
@@ -49,6 +50,7 @@ func TestAboutReleaseNotesTitleAndLink(t *testing.T) {
 	}
 	t.Cleanup(driver.Close)
 	clickGalleryControl(t, driver, "关于", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "更新说明", gfx.PointerButtonPrimary)
 	found := false
 	for _, item := range driver.Snapshot().Texts {
 		if strings.Contains(item.Value, "##") || strings.Contains(item.Value, target) {

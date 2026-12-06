@@ -37,20 +37,42 @@ type releaseUpdate struct {
 }
 
 func (t *desktopTray) about(c ui.C) {
-	ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-		ui.Image(c, logoArt(t.logo).bitmap).Size(48, 48)
-		ui.Column(c).Gap(4).Children(func() {
-			ui.Text(c, "Deskitty "+t.version)
-			ui.Text(c, "把桌面最暖的一角留给你。").Muted()
+	if t.showReleaseNotes && t.update.tag != "" {
+		ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
+			ui.Text(c, t.update.tag+" 更新说明").Bold().Grow(1)
+			if ui.Button(c, "返回关于").Ghost().Clicked() {
+				t.showReleaseNotes = false
+			}
 		})
+		ui.Scroll(c).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarLabels("更新说明滚动条", "").Children(func() {
+			ui.Column(c).FillWidth().Pad(8).Gap(8).Children(func() { t.releaseNotes(c) })
+		})
+		return
+	}
+	ui.Spacer(c).Grow(1)
+	ui.Column(c).FillWidth().Items(ui.Center).Gap(6).Children(func() {
+		ui.Image(c, logoArt(t.logo).bitmap).Size(88, 88)
+		ui.Text(c, "Deskitty").FontSize(24).Bold()
+		ui.Text(c, "把桌面最暖的一角留给你。").Muted()
 	})
-	ui.Wrap(c, t.update.message)
+	ui.Spacer(c).Grow(1)
+	ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Pad(12).Radius(12).Background(c.Theme().Muted).Children(func() {
+		ui.Column(c).Grow(1).Gap(4).Children(func() {
+			ui.Text(c, "版本 "+t.version)
+			if t.update.message != "" {
+				ui.Wrap(c, t.update.message).Muted()
+			}
+		})
+		if t.update.tag != "" && ui.Button(c, "更新说明").Ghost().Clicked() {
+			t.showReleaseNotes = true
+		}
+		if ui.Button(c, "检查更新").Secondary().Disabled(t.update.busy).Clicked() {
+			t.checkRelease()
+		}
+	})
 	if p := t.update.progress; p.total > 0 {
 		ui.Progress(c, float32(p.bytes)/float32(p.total)).FillWidth()
 		ui.Text(c, fmt.Sprintf("%.1f%%　%.2f / %.2f MiB　%.1f KiB/s", 100*float64(p.bytes)/float64(p.total), float64(p.bytes)/(1<<20), float64(p.total)/(1<<20), p.speed/1024))
-	}
-	if ui.Button(c, "检查更新").Disabled(t.update.busy).Clicked() {
-		t.checkRelease()
 	}
 	if t.update.asset.URL != "" && ui.Button(c, "下载并安装更新").Disabled(t.update.busy).Clicked() {
 		asset := t.update.asset
@@ -84,16 +106,7 @@ func (t *desktopTray) about(c ui.C) {
 			})
 		}()
 	}
-	if t.update.tag != "" {
-		ui.Text(c, t.update.tag+" 更新说明")
-		ui.Scroll(c).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarLabels("更新说明滚动条", "").Children(func() {
-			ui.Column(c).FillWidth().Pad(8).Gap(8).Children(func() {
-				t.releaseNotes(c)
-			})
-		})
-	} else {
-		ui.Spacer(c).Grow(1)
-	}
+	ui.Spacer(c).Grow(0.6)
 	t.logoPicker(c)
 }
 

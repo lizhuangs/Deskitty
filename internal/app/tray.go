@@ -13,21 +13,22 @@ import (
 const minimizeRetryDelay = 50 * time.Millisecond
 
 type desktopTray struct {
-	logo           string
-	logoChoice     string
-	logoMessage    string
-	version        string
-	saved          *windowState
-	update         releaseUpdate
-	gallery        *gallery
-	schedule       wallpaperSchedule
-	item           *app.StatusItem
-	main, settings *app.Window
-	theme          windowTheme
-	palette        gfx.Theme
-	settingsWake   app.Invalidator
-	flushProxy     func()
-	showMain       func() error
+	logo             string
+	logoChoice       string
+	showReleaseNotes bool
+	logoMessage      string
+	version          string
+	saved            *windowState
+	update           releaseUpdate
+	gallery          *gallery
+	schedule         wallpaperSchedule
+	item             *app.StatusItem
+	main, settings   *app.Window
+	theme            windowTheme
+	palette          gfx.Theme
+	settingsWake     app.Invalidator
+	flushProxy       func()
+	showMain         func() error
 }
 
 func (t *desktopTray) register() {
