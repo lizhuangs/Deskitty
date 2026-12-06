@@ -20,13 +20,13 @@ var windowThemes = []windowTheme{
 func (theme windowTheme) label() string {
 	switch theme {
 	case "blueprint":
-		return "工程蓝图"
+		return "轨道夜航"
 	case "taxicab":
-		return "城市黄黑"
+		return "雾面钛银"
 	case "cabaret":
-		return "红幕剧场"
+		return "碳纤维"
 	case "signal":
-		return "救援橙"
+		return "电子墨水"
 	case "terminal":
 		return "磷光终端"
 	case "ultraviolet":
@@ -69,26 +69,26 @@ func (theme windowTheme) palette() gfx.Theme {
 	switch theme {
 	case "blueprint":
 		palette = gfx.DarkTheme()
-		palette.Background = gfx.RGB24(0x123a86)
-		palette.Card = gfx.RGB24(0x184998)
-		palette.Muted = gfx.RGB24(0x214e94)
-		palette.Primary = gfx.RGB24(0x91e8ff)
+		palette.Background = gfx.RGB24(0x253143)
+		palette.Card = gfx.RGB24(0x2e3b50)
+		palette.Muted = gfx.RGB24(0x39475a)
+		palette.Primary = gfx.RGB24(0x96aaca)
 	case "taxicab":
-		palette.Background = gfx.RGB24(0xffce29)
-		palette.Card = gfx.RGB24(0xfff1ac)
-		palette.Muted = gfx.RGB24(0xedb921)
-		palette.Primary = gfx.RGB24(0x23201a)
+		palette.Background = gfx.RGB24(0xc4c9cd)
+		palette.Card = gfx.RGB24(0xd1d5d8)
+		palette.Muted = gfx.RGB24(0xb9c0c5)
+		palette.Primary = gfx.RGB24(0x526473)
 	case "cabaret":
 		palette = gfx.DarkTheme()
-		palette.Background = gfx.RGB24(0x57152b)
-		palette.Card = gfx.RGB24(0x651e38)
-		palette.Muted = gfx.RGB24(0x70263e)
-		palette.Primary = gfx.RGB24(0xffce78)
+		palette.Background = gfx.RGB24(0x302e2b)
+		palette.Card = gfx.RGB24(0x393733)
+		palette.Muted = gfx.RGB24(0x46423d)
+		palette.Primary = gfx.RGB24(0xb5a38d)
 	case "signal":
-		palette.Background = gfx.RGB24(0xff8850)
-		palette.Card = gfx.RGB24(0xffe4c7)
-		palette.Muted = gfx.RGB24(0xffa576)
-		palette.Primary = gfx.RGB24(0x133b58)
+		palette.Background = gfx.RGB24(0xc8cec2)
+		palette.Card = gfx.RGB24(0xd6dacd)
+		palette.Muted = gfx.RGB24(0xbdc4b6)
+		palette.Primary = gfx.RGB24(0x51604e)
 	case "terminal":
 		palette = gfx.DarkTheme()
 		palette.Background = gfx.RGB24(0x092819)

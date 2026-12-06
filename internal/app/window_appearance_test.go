@@ -23,8 +23,8 @@ func TestWindowThemePresets(t *testing.T) {
 		{"terracotta", "赤陶"}, {"graphite", "石墨"},
 		{"aurora", "极光渐变"}, {"mint", "薄荷微风"}, {"linen", "亚麻"},
 		{"plum", "青梅"}, {"berry", "莓果"}, {"porcelain", "青瓷"},
-		{"blueprint", "工程蓝图"}, {"taxicab", "城市黄黑"}, {"cabaret", "红幕剧场"},
-		{"signal", "救援橙"}, {"terminal", "磷光终端"}, {"ultraviolet", "紫电霓虹"},
+		{"blueprint", "轨道夜航"}, {"taxicab", "雾面钛银"}, {"cabaret", "碳纤维"},
+		{"signal", "电子墨水"}, {"terminal", "磷光终端"}, {"ultraviolet", "紫电霓虹"},
 	} {
 		if !slices.Contains(windowThemes, preset.id) || preset.id.label() != preset.label {
 			t.Errorf("preset %q should appear as %q", preset.id, preset.label)
