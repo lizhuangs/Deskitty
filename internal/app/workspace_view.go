@@ -1,6 +1,22 @@
 package app
 
-import "github.com/vivaui/viva/ui"
+import (
+	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/ui"
+)
+
+var rankFlameIcon = gfx.Icon{ViewBox: 24, Stroke: 1.7, Commands: []gfx.PathCommand{
+	gfx.MoveTo(13, 2), gfx.CubicTo(15, 8, 21, 10, 20, 15), gfx.CubicTo(19, 24, 4, 24, 4, 14),
+	gfx.CubicTo(4, 11, 6, 8, 8, 7), gfx.CubicTo(8, 10, 9, 11, 10, 12), gfx.CubicTo(13, 9, 14, 6, 13, 2), gfx.ClosePath(),
+}}
+var videoTabIcon = gfx.Icon{ViewBox: 24, Stroke: 1.7, Commands: []gfx.PathCommand{
+	gfx.MoveTo(2, 6), gfx.LineTo(15, 6), gfx.LineTo(15, 18), gfx.LineTo(2, 18), gfx.ClosePath(),
+	gfx.MoveTo(15, 10), gfx.LineTo(22, 6), gfx.LineTo(22, 18), gfx.LineTo(15, 14),
+}}
+var imageTabIcon = gfx.Icon{ViewBox: 24, Stroke: 1.7, Commands: []gfx.PathCommand{
+	gfx.MoveTo(3, 4), gfx.LineTo(21, 4), gfx.LineTo(21, 20), gfx.LineTo(3, 20), gfx.ClosePath(),
+	gfx.MoveTo(3, 17), gfx.LineTo(9, 11), gfx.LineTo(13, 15), gfx.LineTo(16, 12), gfx.LineTo(21, 17),
+}}
 
 func (g *gallery) workspacePage(c ui.C) {
 	leading, trailing := c.TitlebarInsets()
@@ -46,6 +62,12 @@ func (g *gallery) workspaceTabs(c ui.C) {
 		tab   int
 	}{{"动态壁纸", 1}, {"静态壁纸", 2}, {"本地目录", 0}} {
 		button := ui.Button(c, entry.label).Radius(16)
+		switch entry.tab {
+		case 1:
+			button.Icon(videoTabIcon)
+		case 2:
+			button.Icon(imageTabIcon)
+		}
 		if g.tab != entry.tab || g.searchPage != nil {
 			button.Ghost()
 		}
@@ -72,7 +94,7 @@ func (g *gallery) workspaceContent(c ui.C) {
 	if g.tab == 0 {
 		g.localToolbar(c)
 	} else {
-		g.onlineToolbar(c)
+		g.discoveryCategories(c, &g.feeds[g.tab])
 	}
 	if g.status != "" {
 		ui.Wrap(c, g.status).Muted()

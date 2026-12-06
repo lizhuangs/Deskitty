@@ -79,7 +79,7 @@ func TestCardSizeSharesCategoryRow(t *testing.T) {
 	g := workspaceTestGallery(t)
 	g.tab = 1
 	g.feeds[1].loaded = true
-	g.feeds[1].discovery.categories = []browseCategory{{Name: "发现"}, {ID: 1, Name: "游戏"}}
+	g.feeds[1].discovery.categories = []browseCategory{{Name: "发现"}, {ID: -2, Name: "热榜"}, {ID: 1, Name: "游戏"}}
 	driver := workspaceTestDriver(t, g)
 	bounds := map[string]gfx.Rect{}
 	for _, hit := range driver.Snapshot().Hits {
@@ -87,7 +87,10 @@ func TestCardSizeSharesCategoryRow(t *testing.T) {
 			bounds[hit.Label] = hit.Bounds
 		}
 	}
-	category, slider := bounds["游戏"], bounds["卡片大小"]
+	category, slider := bounds["收藏"], bounds["卡片大小"]
+	if bounds["热榜"].X >= category.X || bounds["刷新"].X <= category.X || bounds["刷新"].X >= slider.X || bounds["下载目录…"].Width != 0 {
+		t.Fatalf("unexpected toolbar layout: %v", bounds)
+	}
 	if category.Width == 0 || slider.Width == 0 || slider.X < category.X+category.Width ||
 		slider.Y >= category.Y+category.Height || slider.Y+slider.Height <= category.Y {
 		t.Fatalf("category and slider should share a row: %v %v", category, slider)

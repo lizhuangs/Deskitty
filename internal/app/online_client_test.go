@@ -15,6 +15,13 @@ import (
 	"testing"
 )
 
+func TestWallpaperClientConnectsDirectly(t *testing.T) {
+	transport, ok := NewOnlineClient().HTTP.Transport.(*http.Transport)
+	if !ok || transport.Proxy != nil {
+		t.Fatal("wallpaper requests must use a direct transport")
+	}
+}
+
 func TestOnlinePagesAndFavorites(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any

@@ -152,7 +152,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 			windowTitlebar(c, title, nil)
 			ui.Row(c).Grow(1).FillWidth().Children(func() {
 				ui.Column(c).Width(120).Shrink(0).FillHeight().PadSides(16, 8, 8, 8).Gap(4).Background(c.Theme().Background).Children(func() {
-					for _, name := range []string{"壁纸切换", "主题", "诊断", "高级", "关于"} {
+					for _, name := range []string{"壁纸切换", "下载目录", "主题", "诊断", "高级", "关于"} {
 						item := ui.Row(c).FillWidth().Radius(8)
 						if tab == name {
 							item.Background(c.Theme().Muted.Mix(c.Theme().Foreground, 0.10)).
@@ -178,6 +178,21 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 				ui.Scroll(c).Grow(1).FillWidth().Children(func() {
 					ui.Column(c).FillWidth().Pad(16).Gap(12).Children(func() {
 						switch tab {
+						case "下载目录":
+							ui.Text(c, "壁纸下载目录")
+							if t.gallery != nil && t.gallery.downloads != nil {
+								ui.Wrap(c, t.gallery.downloads.DownloadDir)
+								if ui.Button(c, "更改目录…").Clicked() {
+									t.settingsWake.Post(func() {
+										if err := t.gallery.chooseDownloadDirectory(); err != nil {
+											message = err.Error()
+										} else {
+											message = ""
+										}
+										t.settingsWake.Invalidate()
+									})
+								}
+							}
 						case "高级":
 							ui.Checkbox(c, &proxyEnabled, "启用更新代理")
 							field := ui.TextField(c, &proxy, "代理地址", "http://127.0.0.1:7890").FillWidth().Disabled(!proxyEnabled)

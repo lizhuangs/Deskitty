@@ -116,11 +116,20 @@ func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 		ui.Text(c, f.discovery.categoryError+"，可点击刷新重试。").Muted()
 	}
 	categories := f.discovery.categories
+	if len(categories) == 0 {
+		categories = []browseCategory{{Name: "推荐"}}
+	}
+	const favoritesCategory = -3
+	menus := make([]browseCategory, 0, len(categories)+1)
+	at := min(2, len(categories))
+	menus = append(menus, categories[:at]...)
+	menus = append(menus, browseCategory{ID: favoritesCategory, Name: "收藏"})
+	categories = append(menus, categories[at:]...)
 	perRow := max(1, int((c.Bounds().Width-40)/90))
 	for start := 0; start < len(categories); {
 		count := perRow
 		if start == 0 {
-			count = max(1, int((c.Bounds().Width-40-210)/90))
+			count = max(1, int((c.Bounds().Width-40-270)/90))
 		}
 		end := min(start+count, len(categories))
 		ui.Row(c).FillWidth().Gap(3).Items(ui.Center).Children(func() {
@@ -128,10 +137,24 @@ func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 				selected := (category.ID == -2 && f.discovery.fullRank) ||
 					(!f.discovery.fullRank && max(0, category.ID) == f.category && category.ID != -2)
 				button := ui.Button(c, category.Name).PadX(7).Radius(14)
+				selected = selected && !f.favoritesOnly && category.ID != favoritesCategory
+				if category.ID == favoritesCategory {
+					selected = f.favoritesOnly
+				}
+				if category.ID == -2 {
+					button.Icon(rankFlameIcon)
+				}
 				if !selected {
 					button.Ghost()
 				}
 				if button.Clicked() {
+					if category.ID == favoritesCategory {
+						if !f.favoritesOnly {
+							g.lastGrid = nil
+						}
+						f.favoritesOnly = true
+						continue
+					}
 					g.selectCategory(g.tab, category.ID)
 				}
 			}
@@ -158,6 +181,9 @@ func (g *gallery) rankTabs(c ui.C, h *discoveryHome) {
 	ui.Row(c).Gap(4).Children(func() {
 		for i, label := range []string{"近期热门", "新品飙升"} {
 			button := ui.Button(c, label).PadX(7).Radius(14)
+			if i == 0 {
+				button.Icon(rankFlameIcon)
+			}
 			if h.rank != i {
 				button.Ghost()
 			}

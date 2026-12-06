@@ -115,39 +115,15 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 	}()
 }
 
-func (g *gallery) onlineToolbar(c ui.C) {
-	feed := &g.feeds[g.tab]
-	hasCategories := !feed.favoritesOnly && len(feed.discovery.categories) > 0
-	if !feed.favoritesOnly {
-		g.discoveryCategories(c, feed)
-	}
-	ui.Row(c).FillWidth().Gap(8).Items(ui.Center).Children(func() {
-		if (feed.favoritesOnly || len(feed.discovery.categories) == 0) && ui.Button(c, "推荐").Clicked() {
-			g.selectCategory(g.tab, 0)
-		}
-		if ui.Button(c, "收藏").Clicked() {
-			if !feed.favoritesOnly {
-				g.lastGrid = nil
-			}
-			feed.favoritesOnly = true
-		}
-		if ui.Button(c, "刷新").Disabled(feed.loading).Clicked() {
-			g.loadDiscovery(g.tab, true)
-			if !feed.discovery.fullRank && !feed.favoritesOnly {
-				g.loadOnline(g.tab, true)
-			}
-		}
-		if ui.Button(c, "下载目录…").Clicked() {
-			g.chooseDownloadDirectory()
-		}
-		if !hasCategories {
-			g.cardSizeControl(c)
-		}
-	})
-}
-
 func (g *gallery) cardSizeControl(c ui.C) {
+	feed := &g.feeds[g.tab]
 	ui.Spacer(c).Grow(1)
+	if ui.Button(c, "刷新").Ghost().Disabled(feed.loading).Clicked() {
+		g.loadDiscovery(g.tab, true)
+		if !feed.discovery.fullRank && !feed.favoritesOnly {
+			g.loadOnline(g.tab, true)
+		}
+	}
 	ui.Text(c, "卡片大小")
 	g.sizeSlider(c).Width(min(130, max(48, c.Bounds().Width/7)))
 }

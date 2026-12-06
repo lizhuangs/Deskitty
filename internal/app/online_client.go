@@ -79,7 +79,9 @@ type OnlineClient struct {
 func NewOnlineClient() *OnlineClient {
 	var id [16]byte
 	_, _ = rand.Read(id[:])
-	return &OnlineClient{BaseURL: "https://jprx.m.qq.com/api/v1/", Guid: hex.EncodeToString(id[:]), HTTP: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	return &OnlineClient{BaseURL: "https://jprx.m.qq.com/api/v1/", Guid: hex.EncodeToString(id[:]), HTTP: &http.Client{Transport: transport, Timeout: 30 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
 			return fmt.Errorf("too many redirects")
 		}

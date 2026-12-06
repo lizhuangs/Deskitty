@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -223,25 +224,22 @@ func (g *gallery) applyWallpaperRequest(req wallpaperRequest) {
 	}()
 }
 
-func (g *gallery) chooseDownloadDirectory() {
-	g.wake.Post(func() {
-		path, err := app.OpenDirectory(app.OpenDirectoryOptions{Title: "选择下载根目录", InitialDirectory: g.downloads.DownloadDir})
-		if err != nil {
-			return
+func (g *gallery) chooseDownloadDirectory() error {
+	path, err := app.OpenDirectory(app.OpenDirectoryOptions{Title: "选择下载根目录", InitialDirectory: g.downloads.DownloadDir})
+	if errors.Is(err, app.ErrCanceled) {
+		return nil
+	}
+	if err != nil || path == "" {
+		return err
+	}
+	if err := ValidateDownloadDirectory(g.downloads.CacheDir, path); err != nil {
+		return fmt.Errorf("下载目录无效：%w", err)
+	}
+	if g.library != nil {
+		if err := g.library.UpdatePreferences(func(s *appSettings) { s.DownloadDirectory = path }); err != nil {
+			return err
 		}
-		if err := ValidateDownloadDirectory(g.downloads.CacheDir, path); err != nil {
-			g.status = "下载目录无效：" + err.Error()
-			return
-		}
-		g.downloads = g.downloads.WithDownloadDirectory(path)
-		if g.library != nil {
-			go func() {
-				err := g.library.UpdatePreferences(func(s *appSettings) { s.DownloadDirectory = path })
-				if err != nil {
-					g.post(func() { g.status = err.Error() })
-				}
-			}()
-		}
-		g.status = "下载目录：" + path
-	})
+	}
+	g.downloads = g.downloads.WithDownloadDirectory(path)
+	return nil
 }
