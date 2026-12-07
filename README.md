@@ -1,0 +1,30 @@
+# Deskitty
+
+Deskitty 是一款桌面壁纸管理器，可以集中浏览多个本地目录里的图片和视频，也可以搜索、预览和下载在线壁纸。你可以手动挑选桌面背景，也可以让 Deskitty 定时从收藏中换一张。
+
+## 安装与平台支持
+
+从 [GitHub Releases](https://github.com/lizhuangs/Deskitty/releases) 下载对应平台的安装包。
+
+| 平台 | 安装方式 | 桌面壁纸能力 |
+| --- | --- | --- |
+| Windows x64 | 运行 EXE 安装向导 | 设置静态图片，或在桌面图标后循环播放 MP4 |
+| Deepin 25 x64（DDE、X11） | 使用 apt 安装本地 DEB 包 | 支持静态和动态壁纸。动态播放作用于当前工作区的主显示器，需要启用桌面合成并具备可用的 Vulkan 驱动 |
+| macOS（Apple Silicon） | 打开 DMG，将 Deskitty.app 拖入「应用程序」 | 支持静态桌面壁纸。视频可在应用内预览，暂不支持设为动态桌面 |
+
+## 使用
+
+- **浏览本地素材**　打开「本地目录」，选择存放 JPEG、PNG、WebP 或 MP4 的文件夹。Deskitty 会递归扫描子目录。可以继续添加其他目录，再按图片或视频筛选。
+- **挑选在线壁纸**　在「动态壁纸」「静态壁纸」中浏览，或使用「壁纸搜索」查找素材。点击卡片可预览，右键可收藏或下载。下载默认保存在系统图片目录下的 `Wallpapers` 文件夹。
+- **更换桌面背景**　右键壁纸卡片，选择「设为静态壁纸」或「设为动态壁纸」。在设置中开启「自动切换壁纸」后，可选择切换间隔，并从在线静态壁纸、动态壁纸或「我的收藏」中选取来源。
+
+## 技术栈
+
+| 部分 | 实现 |
+| --- | --- |
+| 应用与界面 | Go 1.26 和 Viva 桌面 UI 框架。程序入口在 [main.go](main.go)，界面和壁纸管理逻辑在 [internal/app](internal/app)。Viva 依赖固定到项目使用的分支提交，见 [go.mod](go.mod)。 |
+| 本地素材库 | SQLite 通过纯 Go 驱动 `modernc.org/sqlite` 保存素材索引，`fsnotify` 监听目录变化。 |
+| 系统集成 | Windows 通过 Win32 将视频窗口挂到 Explorer 桌面层。Deepin 使用 X11、DDE 和 FFmpeg 实现动态壁纸。macOS 通过 CGO 调用 AppKit 设置桌面背景，并用 AVFoundation 生成视频缩略图。 |
+| 构建与发布 | GitHub Actions 按正式 Git 标签构建 Windows、Linux 和 macOS 安装包，同时发布 SHA-256 校验文件。 |
+
+Linux 环境与依赖见 [Deepin 使用说明](docs/linux-usage.md)。本地打包与发布步骤见 [Windows 安装包打包说明](docs/windows-packaging.md) 和 [GitHub 自动构建和发布](docs/github-release.md)。

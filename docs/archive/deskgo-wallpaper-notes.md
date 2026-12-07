@@ -78,7 +78,7 @@ curl.exe --fail --location --output 'E:\images\wallpaper\dynamic\904419046670592
 
 ## Linux / Windows 一键下载
 
-仓库提供独立脚本 [download_wallpapers.py](../scripts/download_wallpapers.py)，
+仓库提供独立脚本 [download_wallpapers.py](../../scripts/download_wallpapers.py)，
 需要 Python 3.9 或更新版本，无需安装第三方包。
 每次运行下载 **5 张原始图片和 5 个动态视频**；视频优先使用 1080p。
 

@@ -153,7 +153,7 @@ Linux 使用桌面回收站接口，Windows 使用原生 Shell 回收站能力�
 
 ### 5.1 API 与来源
 
-沿用仓库 [DeskGo 接口说明](README.md) 和 Python 脚本中已使用的协议：
+沿用仓库 [DeskGo 接口说明](archive/deskgo-wallpaper-notes.md) 和 Python 脚本中已使用的协议：
 
 | 功能 | 请求 | 关键参数/响应 |
 | --- | --- | --- |

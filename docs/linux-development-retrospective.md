@@ -354,7 +354,7 @@ DESKITTY_TEST_PREVIEW=1 scripts/go-linux.sh test -run '^TestNativeProgressivePre
 - [0.2.0 验证记录](linux-validation.md)
 - [0.2.1 输入问题修复](linux-input-fix.md)
 - [0.2.2 静态壁纸性能](linux-static-performance.md)
-- [DeskGo 接口与下载脚本](README.md)
+- [DeskGo 接口与下载脚本](archive/deskgo-wallpaper-notes.md)
 - [本地素材库与在线壁纸方案](local-online-wallpaper-design.md)
 - [本地与在线壁纸验证记录](local-online-validation.md)
 - [图片预览与长列表导航](preview-navigation-design.md)
