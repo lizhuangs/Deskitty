@@ -26,7 +26,7 @@ func TestWorkspaceScrollbarAndBackToTop(t *testing.T) {
 					break
 				}
 			}
-			if bar.Width != 12 {
+			if bar.Width != workspaceScrollbarWidth {
 				t.Fatalf("missing visible scrollbar: %+v", bar)
 			}
 			x, y := bar.X+bar.Width/2, bar.Y+bar.Height/2

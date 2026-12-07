@@ -62,7 +62,7 @@ func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
 				edge = max(edge, b.X+b.Width)
 			}
 		}
-		right := float32(driver.Snapshot().Width - 32)
+		right := float32(driver.Snapshot().Width - 20 - workspaceScrollbarWidth)
 		if bar := bounds["素材列表滚动条"]; bar.Width > 0 {
 			right = bar.X
 		}

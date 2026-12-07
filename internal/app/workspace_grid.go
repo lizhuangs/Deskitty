@@ -15,8 +15,9 @@ var backToTopIcon = gfx.Icon{
 }
 
 const (
-	minCardSize = 30
-	maxCardSize = 240
+	minCardSize             = 30
+	maxCardSize             = 240
+	workspaceScrollbarWidth = 7
 )
 
 func (g *gallery) sizeSlider(c ui.C) ui.Box {
@@ -40,12 +41,12 @@ func (g *gallery) grid(c ui.C, state *ui.ListState, count int, render func(ui.C,
 }
 
 func onlineGridWidth(c ui.C) float32 {
-	// 左右各留 20 像素页面边距，右边为滚动条留 12 像素和 4 像素间隙。
-	return max(1, c.Bounds().Width-56)
+	// 左右各留 20 像素页面边距，右侧滚动条与内容之间留 4 像素间隙。
+	return max(1, c.Bounds().Width-40-workspaceScrollbarWidth-4)
 }
 
 func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header func(ui.C), render func(ui.C, int, float32)) int {
-	width := min(140+(g.cardSize.Value-30)*420/70, max(1, c.Bounds().Width-56))
+	width := min(140+(g.cardSize.Value-30)*420/70, onlineGridWidth(c))
 	columns := max(1, int((c.Bounds().Width-40)/(width+10)))
 	if g.tab != 0 || g.searchPage != nil {
 		available := onlineGridWidth(c)
@@ -92,7 +93,7 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 					render(row.C, i, width)
 				}
 			})
-		}).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(12).ScrollbarLabels("素材列表滚动条", "")
+		}).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(workspaceScrollbarWidth).ScrollbarLabels("素材列表滚动条", "")
 		if g.scrollOffsets == nil {
 			g.scrollOffsets = make(map[*ui.ListState]float32)
 		}

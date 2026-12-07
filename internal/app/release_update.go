@@ -44,7 +44,7 @@ func (t *desktopTray) about(c ui.C) {
 				t.showReleaseNotes = false
 			}
 		})
-		ui.Scroll(c).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarLabels("更新说明滚动条", "").Children(func() {
+		ui.Scroll(c).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(workspaceScrollbarWidth).ScrollbarLabels("更新说明滚动条", "").Children(func() {
 			ui.Column(c).FillWidth().Pad(8).Gap(8).Children(func() { t.releaseNotes(c) })
 		})
 		return
