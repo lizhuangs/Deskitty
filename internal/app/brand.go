@@ -38,6 +38,7 @@ type brandArt struct {
 	bitmap gfx.Bitmap
 	tray   app.StatusIcon
 	window app.WindowIcon
+	png    []byte
 }
 
 var brandCache sync.Map
@@ -64,6 +65,7 @@ func logoArt(id string) brandArt {
 			panic(err)
 		}
 		if entry[0] == 0 {
+			art.png = data[offset : offset+binary.LittleEndian.Uint32(entry[8:])]
 			art.bitmap = bitmapFromImage(im, 256)
 			pixels := image.NewNRGBA(im.Bounds())
 			draw.Draw(pixels, pixels.Bounds(), im, im.Bounds().Min, draw.Src)

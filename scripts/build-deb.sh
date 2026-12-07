@@ -24,11 +24,11 @@ root="$stage/root"
 export CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOWORK=off
 "$go_bin" test ./...
 install -d "$root/usr/bin" "$root/usr/share/applications" \
-  "$root/usr/share/icons/hicolor/scalable/apps" "$root/usr/share/doc/deskitty" "$root/DEBIAN" dist
+  "$root/usr/share/icons/hicolor/256x256/apps" "$root/usr/share/doc/deskitty" "$root/DEBIAN" dist
 "$go_bin" build -trimpath -ldflags "-s -w -X main.version=$version" -o "$root/usr/bin/deskitty" .
 chmod 0755 "$root/usr/bin/deskitty"
 install -m644 packaging/deskitty.desktop "$root/usr/share/applications/"
-install -m644 packaging/deskitty.svg "$root/usr/share/icons/hicolor/scalable/apps/"
+python3 scripts/deb-icon.py > "$root/usr/share/icons/hicolor/256x256/apps/deskitty.png"
 install -m644 docs/linux-usage.md "$root/usr/share/doc/deskitty/README.md"
 install -m644 packaging/copyright "$root/usr/share/doc/deskitty/copyright"
 mapfile -t modules < <("$go_bin" list -deps -f '{{if .Module}}{{.Module.Path}}{{end}}' . | sed '/^$/d' | sort -u)

@@ -26,6 +26,9 @@ func TestBrandAssets(t *testing.T) {
 }
 
 func TestAboutLogoSelection(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	dir := t.TempDir()
 	library, err := openLocalLibrary(dir, nil)
 	if err != nil {

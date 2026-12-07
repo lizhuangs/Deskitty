@@ -6,6 +6,7 @@ GenericName[zh_CN]=壁纸管理器
 Comment=Browse local and online images and videos as desktop wallpapers
 Comment[zh_CN]=浏览本地与在线壁纸，预览、收藏和设置桌面壁纸
 Exec=deskitty
+TryExec=deskitty
 Icon=deskitty
 Terminal=false
 Categories=Graphics;
