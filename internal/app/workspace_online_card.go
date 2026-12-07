@@ -81,7 +81,7 @@ func (g *gallery) dislikeHomeItem(id string, hero bool) {
 			feed.items = slices.DeleteFunc(feed.items, match)
 			h := &feed.discovery
 			h.heroes = slices.DeleteFunc(h.heroes, match)
-			h.hero = min(h.hero, max(0, len(h.heroes)-1))
+			h.hero = min(h.hero, max(0, len(feed.carouselItems())-1))
 			g.status = "已减少此类推荐"
 		})
 	}()

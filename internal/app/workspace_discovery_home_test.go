@@ -214,3 +214,32 @@ func TestWorkspaceBrowseDiscovery(t *testing.T) {
 		t.Fatalf("unexpected category feed: %+v", f.items)
 	}
 }
+
+func TestDiscoveryCarouselUsesRecommendations(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data := "{}"
+		switch r.URL.Path {
+		case "/4663":
+			data = `{"cards":[]}`
+		case "/4665":
+			data = `{"items":[{"id":"1"},{"id":"2"},{"id":"3"},{"id":"4"},{"id":"5"},{"id":"6"}]}`
+		}
+		fmt.Fprintf(w, `{"code":0,"data":%s}`, data)
+	}))
+	t.Cleanup(server.Close)
+	g := workspaceTestGallery(t)
+	g.client = &OnlineClient{BaseURL: server.URL + "/", HTTP: server.Client()}
+	driver := workspaceTestDriver(t, g)
+	for i, label := range []string{"动态壁纸", "静态壁纸"} {
+		clickGalleryControl(t, driver, label, gfx.PointerButtonPrimary)
+		feed := &g.feeds[i+1]
+		waitWorkspace(t, driver, func() bool { return feed.loaded && feed.discovery.pending == 0 })
+		if len(feed.carouselItems()) != 5 || selectedHero(feed).ID != "1" {
+			t.Fatalf("%s: unexpected recommended slides %+v", label, feed.carouselItems())
+		}
+		clickGalleryControl(t, driver, "切换到第 5 张", gfx.PointerButtonPrimary)
+		if selectedHero(feed).ID != "5" {
+			t.Fatalf("%s: fifth recommendation was not selected", label)
+		}
+	}
+}

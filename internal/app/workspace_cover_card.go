@@ -26,9 +26,12 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 		}
 		titleWidth := width - 20
 		hero := strings.HasPrefix(key, "home-hero:")
-		carousel := hero && len(g.feeds[g.tab].discovery.heroes) > 1
-		if carousel {
-			titleWidth -= float32(len(g.feeds[g.tab].discovery.heroes)*14 + 24)
+		slideCount := 0
+		if hero {
+			slideCount = len(g.feeds[g.tab].carouselItems())
+		}
+		if slideCount > 1 {
+			titleWidth -= float32(slideCount*14 + 24)
 		}
 		tagWidth := titleWidth
 		compactFeedback := feedback.message != "" && height < 100
@@ -54,7 +57,7 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 			if compactFeedback {
 				buttonHeight, bottom = 24, 3
 			}
-			if carousel || hero && len(tags) > 0 {
+			if slideCount > 1 || hero && len(tags) > 0 {
 				bottom = 32
 			}
 			button := ui.Button(c, "设为壁纸").Hit(applyID, "设为壁纸").Absolute().Right(8).Bottom(bottom).Width(buttonWidth).Height(buttonHeight).Pad(0).Radius(15).Color(white).Background(glass)

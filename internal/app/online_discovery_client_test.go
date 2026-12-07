@@ -43,6 +43,14 @@ func TestDiscoveryEndpoints(t *testing.T) {
 			t.Fatalf("unexpected heroes: %v %v", got, err)
 		}
 	})
+	t.Run("static carousel uses hero images", func(t *testing.T) {
+		c := serve(t, "/4663", map[string]any{"type": 2., "category_l1_id": 0., "category_l2_id": 0.},
+			`{"cards":[{"target_content_id":"7","thumbnail_url":"thumb","hero_image_url":"full"},{"target_content_id":"8","thumbnail_url":"thumb"}]}`)
+		got, err := c.heroes(ctx, 2)
+		if err != nil || len(got) != 1 || got[0].ID != "7" || got[0].CoverURL != "full" {
+			t.Fatalf("unexpected static slides: %v %v", got, err)
+		}
+	})
 	for _, rising := range []bool{false, true} {
 		path := "/4891"
 		if rising {

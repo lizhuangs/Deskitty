@@ -63,7 +63,9 @@ func (c *OnlineClient) heroes(ctx context.Context, kind int) ([]OnlineItem, erro
 		if item.Type == 0 {
 			item.Type = kind
 		}
-		if item.Type == 1 {
+		if kind == 2 {
+			item.CoverURL = card.MediaURL
+		} else if item.Type == 1 {
 			item.PreviewURL = card.MediaURL
 		} else if card.MediaURL != "" {
 			item.CoverURL = card.MediaURL

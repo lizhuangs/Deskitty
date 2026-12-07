@@ -10,6 +10,7 @@ import (
 
 type discoveryHome struct {
 	started, fullRank   bool
+	useFeedHeroes       bool
 	pending, rank, hero int
 	expandedRankCard    int
 	nextHero            time.Duration
@@ -65,6 +66,7 @@ func (g *gallery) loadDiscovery(tab int, refresh bool) {
 			h.pending--
 			if err == nil {
 				h.heroes = items
+				h.useFeedHeroes = len(items) == 0
 				h.hero = 0
 				h.nextHero = 0
 			}
@@ -169,10 +171,18 @@ func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 	}
 }
 
+func (feed *onlineFeed) carouselItems() []OnlineItem {
+	if feed.discovery.useFeedHeroes {
+		return feed.items[:min(5, len(feed.items))]
+	}
+	return feed.discovery.heroes
+}
+
 func selectedHero(feed *onlineFeed) OnlineItem {
 	h := &feed.discovery
-	if len(h.heroes) > 0 {
-		return h.heroes[h.hero]
+	if items := feed.carouselItems(); len(items) > 0 {
+		h.hero = min(h.hero, len(items)-1)
+		return items[h.hero]
 	}
 	return OnlineItem{}
 }
@@ -218,8 +228,8 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 				}
 				feed.viewed[hero.ID] = true
 				g.onlineCardIn(c, hero, heroWidth, "home-hero")
-				if len(h.heroes) > 1 {
-					h.carouselControls(c)
+				if count := len(feed.carouselItems()); count > 1 {
+					h.carouselControls(c, count)
 				}
 			})
 		} else if !stacked {
@@ -275,7 +285,7 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 	})
 }
 
-func (h *discoveryHome) carouselControls(c ui.C) {
+func (h *discoveryHome) carouselControls(c ui.C, count int) {
 	const interval = 5 * time.Second
 	now := c.Canvas().Now()
 	if h.nextHero == 0 {
@@ -287,10 +297,10 @@ func (h *discoveryHome) carouselControls(c ui.C) {
 		c.Canvas().RequestFrame()
 	}
 	if now >= h.nextHero {
-		selectHero((h.hero + 1) % len(h.heroes))
+		selectHero((h.hero + 1) % count)
 	}
 	ui.Row(c).Absolute().Right(8).Bottom(6).Items(ui.Center).Radius(12).PadX(4).Background(gfx.RGBA(18, 26, 29, .55)).Children(func() {
-		for i := range h.heroes {
+		for i := range count {
 			width, color := float32(6), gfx.RGBA(255, 255, 255, .65)
 			if i == h.hero {
 				width, color = 18, ui.RGB(255, 203, 28)

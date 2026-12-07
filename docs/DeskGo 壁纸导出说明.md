@@ -84,11 +84,23 @@
 Deskitty 在顶部导航右端提供在线搜索。结果页显示当前筛选的服务端总量，支持类型和 4K 筛选、继续加载、打开详情及返回。向下滚动后显示回到顶部按钮。
 ## 首页轮播与标签合集
 
+DeskGo 发现页入口：[静态壁纸](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/index.html#/static-wallpaper) · [动态壁纸](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/index.html#/dynamic-wallpaper)
+
 按截图中的标题查询并核对详情，“深空电梯暮色”对应动态壁纸 `538265056756480`，前五个标签依次为“3D渲染、震撼、壮阔、夜间、蓝色”。这确认了壁纸身份；它是否出现在某次轮播中，仍以当次 `4663` 的响应为准。
 
 首页读取 `4663`，动态与静态分别传 `type=1` 和 `type=2`，两个分类 ID 均为 0。发布脚本从同一条轮播记录读取标题、媒体和 `tags`。点击大图通过 `target_content_id` 打开壁纸详情，点击标签则携带 `tag_id`、名称和当前壁纸类型打开合集。[首页发布脚本](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-C7EqvrNs.js)
 
-合集使用 `4667`，提交数值型 `tag_id`、`type`、`only_4k=false`、游标和 `page_size=24`，从响应读取 `total` 和下一页游标。本次只读查询中，动态标签“治愈”（149）返回 2437 张。随机匿名 GUID 查询轮播得到空数组，使用发布脚本的公开默认 GUID 则得到 5 张动态轮播卡。线上返回内容可能变化。Deskitty 使用该公开标识读取轮播与合集，空轮播时保留普通推荐在列表中的原位置。[合集发布脚本](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Collection-ppheQxLQ.js) · [接口与默认请求头](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/index-Bo5Y95Ht.js)
+合集使用 `4667`，提交数值型 `tag_id`、`type`、`only_4k=false`、游标和 `page_size=24`，从响应读取 `total` 和下一页游标。本次只读查询中，动态标签“治愈”（149）返回 2437 张。随机匿名 GUID 查询轮播得到空数组，使用发布脚本的公开默认 GUID 则得到 5 张动态轮播卡。线上返回内容可能变化。Deskitty 使用该公开标识读取轮播与合集。[合集发布脚本](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/Collection-ppheQxLQ.js) · [接口与默认请求头](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/index-Bo5Y95Ht.js)
+
+### 静态壁纸发现页（2026-12-07 核对）
+
+从 `DeskGo_5_1_6_11_full_wallpaper_S16000.exe` 提取的 `QMWallPaper64.exe` 含有线上壁纸首页地址。以下逻辑来自核对当天该地址发布的脚本，后续可随线上发布变化。[壁纸首页](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/index.html#/static-wallpaper)
+
+静态页的分类树节点 ID 为 1，轮播请求使用壁纸类型 2。页面向 `https://jprx.m.qq.com/api/v1/4663` 发送 JSON POST，请求体为 `{"type":2,"category_l1_id":0,"category_l2_id":0}`。它按 `data.cards` 的顺序展示带 `hero_image_url` 的图片，用 `target_content_id` 打开详情。可展示的卡片为零时，轮播位置显示固定 SVG 占位图。下方推荐列表单独请求 `4665`。[静态页入口](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/StaticWallpaper-mTgCiVLx.js) · [首页渲染脚本](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-BbuyI3iR.js) · [占位图](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/doudi-CQt90bAO.svg)
+
+DeskGo 优先发送客户端 GUID，缺省时使用公开默认值，登录时可附带用户 ID。发现页可先显示 5 分钟内的会话缓存，再用接口结果更新。当天使用公开默认 GUID 查询，静态返回 0 条、动态返回 5 条；另用随机匿名 GUID 查询静态，同样返回 0 条。这些数量仅对应当次请求，未取得特定 Windows 会话的响应。[请求头与接口实现](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/index-DvMow7yl.js) · [会话缓存实现](https://webcdn.m.qq.com/pcmgr_webview/v18/prod/wallpaper/assets/WallpaperRecommendPage-BbuyI3iR.js)
+
+Deskitty 静态页使用相同的轮播接口、请求参数和图片字段。动态、静态轮播请求成功但没有可展示的卡片时，Deskitty 按下方推荐列表的顺序取前 5 张，不足 5 张时展示已有条目。
 
 ## 首页卡片的“不感兴趣”
 

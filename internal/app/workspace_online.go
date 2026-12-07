@@ -146,10 +146,12 @@ func (g *gallery) onlineCards(c ui.C) {
 	heroIndex := -1
 	if feed.discovery.started && feed.category == 0 && !feed.favoritesOnly {
 		hero := selectedHero(feed)
-		for i, item := range items {
-			if hero.ID == item.ID {
-				heroIndex = i
-				break
+		if !feed.discovery.useFeedHeroes {
+			for i, item := range items {
+				if hero.ID == item.ID {
+					heroIndex = i
+					break
+				}
 			}
 		}
 		header = func(c ui.C) { g.discoveryHeader(c, feed, hero) }
