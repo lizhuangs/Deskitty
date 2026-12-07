@@ -133,7 +133,7 @@ func (s *wallpaperSchedule) start(g *gallery, startup bool) {
 		return
 	}
 	if s.preferences.Interval == "startup" && startup {
-		s.rotate(g)
+		s.rotate(g, false)
 	}
 	s.arm(g)
 }
@@ -145,19 +145,35 @@ func (s *wallpaperSchedule) arm(g *gallery) {
 			if generation != s.generation || g.stopped {
 				return
 			}
-			s.rotate(g)
+			s.rotate(g, false)
 			s.arm(g)
 		})
 	}
 }
 
-func (s *wallpaperSchedule) rotate(g *gallery) {
+func (s *wallpaperSchedule) switchNow(g *gallery) {
+	if g.stopped || g.applying {
+		return
+	}
+	s.stop()
+	g.intent++
+	s.rotate(g, true)
+}
+
+func (p wallpaperPreferences) rotationSources(manual bool) wallpaperPreferences {
+	if manual && p.Interval == "" {
+		return wallpaperPreferences{Source: sourceAll, Dynamic: true, Static: true}
+	}
+	return p
+}
+
+func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 	if s.busy || g.applying {
 		return
 	}
 	ctx, cancel := context.WithCancel(g.lifetime)
 	s.cancel, s.busy = cancel, true
-	prefs, generation, intent := s.preferences, s.generation, g.intent
+	prefs, generation, intent := s.preferences.rotationSources(manual), s.generation, g.intent
 	previous, client, downloads, library := s.last, g.client, g.downloads, g.library
 	var items []OnlineItem
 	if prefs.includesOnline() && prefs.Favorites && g.favorites != nil {
@@ -211,19 +227,31 @@ func (s *wallpaperSchedule) rotate(g *gallery) {
 				return
 			}
 			s.cancel, s.busy = nil, false
+			finish := func(err error) {
+				if generation != s.generation || g.stopped {
+					return
+				}
+				if err == nil && g.intent == intent {
+					s.last = item.key
+				}
+				if manual {
+					s.arm(g)
+				}
+			}
 			if g.intent != intent || g.applying {
+				finish(context.Canceled)
 				return
 			}
 			if err != nil {
+				finish(err)
 				log.Printf("Rotate wallpaper: %v", err)
-				g.status = "自动切换壁纸失败，请检查网络和壁纸来源。"
+				g.status = "切换壁纸失败，请检查网络和壁纸来源。"
 				if prefs.Source == sourceLocal {
 					g.status = "本地目录没有符合所选类型的壁纸，已保留当前壁纸。"
 				}
 			} else {
-				s.last = item.key
 				g.syncLocal()
-				g.requestSet(item.path, item.dynamic, intent)
+				g.applyWallpaperRequest(wallpaperRequest{path: item.path, video: item.dynamic, token: intent, onDone: finish})
 			}
 			g.wake.Invalidate()
 		})

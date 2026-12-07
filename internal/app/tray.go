@@ -26,6 +26,7 @@ type desktopTray struct {
 	main, settings   *app.Window
 	theme            windowTheme
 	palette          gfx.Theme
+	settingsTab      string
 	settingsWake     app.Invalidator
 	flushProxy       func()
 	showMain         func() error
@@ -50,7 +51,10 @@ func (t *desktopTray) register() {
 		Menu: func() []app.MenuItem {
 			return []app.MenuItem{
 				{Title: "显示主窗口", OnSelect: t.openMain},
+				{Title: "切换壁纸", OnSelect: func() { t.schedule.switchNow(t.gallery) }},
 				{Title: "设置…", OnSelect: t.openSettings},
+				{Title: "检查更新", OnSelect: func() { t.openAbout(true) }},
+				{Title: "关于", OnSelect: func() { t.openAbout(false) }},
 				{Separator: true},
 				{Title: "退出", OnSelect: application.Quit},
 			}
@@ -84,6 +88,21 @@ func (t *desktopTray) minimizeAtStartup(title string, attempts int) {
 	}
 }
 
+func (t *desktopTray) openAbout(check bool) {
+	if t.settingsTab == "高级" && t.flushProxy != nil {
+		t.flushProxy()
+	}
+	t.settingsTab = "关于"
+	t.showReleaseNotes = false
+	t.openSettings()
+	if t.settings != nil {
+		if !t.update.busy && (check || t.update.message == "") {
+			t.checkRelease()
+		}
+		t.settingsWake.Invalidate()
+	}
+}
+
 func (t *desktopTray) openSettings() {
 	if t.settings != nil {
 		t.settings.Show()
@@ -93,7 +112,7 @@ func (t *desktopTray) openSettings() {
 		Title: "Deskitty — 设置", Class: desktopWindowClass, Width: 680, Height: 540,
 		Icon:     runningWindowIcon(t.logo),
 		MinWidth: 580, MinHeight: 360, Invalidator: &t.settingsWake,
-		OnClosed: func() { t.settings = nil; t.flushProxy = nil },
+		OnClosed: func() { t.settings = nil; t.flushProxy = nil; t.settingsTab = "" },
 	}
 	configureWindowAppearance(&config, &t.palette)
 	page := t.settingsPage(config.Title)
@@ -145,7 +164,9 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 		}
 		t.settingsWake.Invalidate()
 	}
-	tab := "壁纸切换"
+	if t.settingsTab == "" {
+		t.settingsTab = "壁纸切换"
+	}
 	return ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
 		proxyFocused := false
 		ui.Column(c).Fill().Children(func() {
@@ -154,16 +175,16 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 				ui.Column(c).Width(120).Shrink(0).FillHeight().PadSides(16, 8, 8, 8).Gap(4).Background(c.Theme().Background).Children(func() {
 					for _, name := range []string{"壁纸切换", "下载目录", "主题", "诊断", "高级", "关于"} {
 						item := ui.Row(c).FillWidth().Radius(8)
-						if tab == name {
+						if t.settingsTab == name {
 							item.Background(c.Theme().Muted.Mix(c.Theme().Foreground, 0.10)).
 								Border(1, c.Theme().Muted.Mix(c.Theme().Foreground, 0.22))
 						}
 						item.Children(func() {
-							if ui.Button(c, name).Ghost().FillWidth().Clicked() && tab != name {
-								if tab == "高级" {
+							if ui.Button(c, name).Ghost().FillWidth().Clicked() && t.settingsTab != name {
+								if t.settingsTab == "高级" {
 									t.flushProxy()
 								}
-								tab = name
+								t.settingsTab = name
 								if name == "关于" && t.update.message == "" {
 									t.checkRelease()
 								}
@@ -171,13 +192,13 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 						})
 					}
 				})
-				if tab == "关于" {
+				if t.settingsTab == "关于" {
 					ui.Column(c).Width(0).Grow(1).FillHeight().Pad(16).Gap(8).Children(func() { t.about(c) })
 					return
 				}
 				ui.Scroll(c).Grow(1).FillWidth().Children(func() {
 					ui.Column(c).FillWidth().Pad(16).Gap(12).Children(func() {
-						switch tab {
+						switch t.settingsTab {
 						case "下载目录":
 							ui.Text(c, "壁纸下载目录")
 							if t.gallery != nil && t.gallery.downloads != nil {

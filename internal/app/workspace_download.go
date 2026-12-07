@@ -13,6 +13,7 @@ type wallpaperRequest struct {
 	source, path string
 	video        bool
 	token        uint64
+	onDone       func(error)
 }
 
 func (g *gallery) wallpaperState(source string) downloadStatus {
@@ -187,6 +188,9 @@ func (g *gallery) applyWallpaperRequest(req wallpaperRequest) {
 		}
 		if req.source != "" && g.downloadsState[req.source].token == req.token {
 			g.recordWallpaperState(req.source, state)
+		}
+		if req.onDone != nil {
+			req.onDone(err)
 		}
 		g.applyWaitingWallpaper()
 		g.wake.Invalidate()

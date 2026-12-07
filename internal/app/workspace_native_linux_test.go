@@ -113,3 +113,67 @@ func TestNativeWorkspaceOnlineBrowsing(t *testing.T) {
 		t.Fatalf("native online: %v / %v completed=%v", err, result, completed)
 	}
 }
+
+func TestNativeTrayWallpaperCycle(t *testing.T) {
+	if os.Getenv("DESKITTY_TEST_DESKTOP") != "1" {
+		t.Skip("requires an X11 test desktop")
+	}
+	library, err := openLocalLibrary(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer library.Close()
+	path := filepath.Join(t.TempDir(), "wallpaper.png")
+	writeLibraryTestPNG(t, path)
+	if err := library.RegisterFile(path); err != nil {
+		t.Fatal(err)
+	}
+	for _, interval := range []string{"5m", ""} {
+		g := workspaceTestGallery(t)
+		g.library = library
+		released := false
+		release := make(chan struct{})
+		g.apply = func(string) error {
+			<-release
+			return nil
+		}
+		s := wallpaperSchedule{preferences: wallpaperPreferences{Interval: interval, Static: true, Source: sourceLocal}}
+		cancelled, completed := false, false
+		s.stopTimer = func() { cancelled = true }
+		err := app.RunApplication(func(application *app.Application) error {
+			g.application = application
+			if _, err := application.OpenWindow(app.Config{Title: "Tray rotation test", Width: 100, Height: 100}, &gfx.Canvas{}); err != nil {
+				return err
+			}
+			s.switchNow(g)
+			deadline := time.Now().Add(4 * time.Second)
+			var check func()
+			check = func() {
+				if g.applying && !released {
+					if !cancelled || s.stopTimer != nil {
+						t.Error("old cycle still armed during wallpaper change")
+					}
+					close(release)
+					released = true
+				}
+				if g.active == path {
+					completed = s.last == "local:"+path && (s.stopTimer != nil) == (interval != "")
+					s.stop()
+					application.Quit()
+				} else if time.Now().After(deadline) {
+					application.Quit()
+				} else {
+					application.PostAfter(10*time.Millisecond, check)
+				}
+			}
+			application.PostAfter(10*time.Millisecond, check)
+			return nil
+		})
+		if !released {
+			close(release)
+		}
+		if err != nil || !completed {
+			t.Fatalf("tray rotation interval %q: completed=%t, err=%v", interval, completed, err)
+		}
+	}
+}

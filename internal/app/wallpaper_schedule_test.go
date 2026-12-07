@@ -48,3 +48,20 @@ func TestWallpaperScheduleSources(t *testing.T) {
 		t.Fatal("online favorites cannot satisfy local-only validation")
 	}
 }
+
+func TestTrayRotationUsesConfiguredSources(t *testing.T) {
+	for _, interval := range []string{"5m", "startup"} {
+		prefs := wallpaperPreferences{Interval: interval, Source: sourceOnline, Favorites: true}
+		if got := prefs.rotationSources(true); got != prefs {
+			t.Fatalf("tray rotation changed %s preferences: %+v", interval, got)
+		}
+	}
+}
+
+func TestTrayRotationUsesAllSourcesWhenScheduleIsOff(t *testing.T) {
+	prefs := wallpaperPreferences{Source: sourceLocal, Static: true, Favorites: true}
+	got := prefs.rotationSources(true)
+	if got != (wallpaperPreferences{Source: sourceAll, Dynamic: true, Static: true}) {
+		t.Fatalf("unexpected one-time rotation sources: %+v", got)
+	}
+}
