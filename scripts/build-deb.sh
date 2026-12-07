@@ -24,11 +24,11 @@ root="$stage/root"
 export CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOWORK=off
 "$go_bin" test ./...
 install -d "$root/usr/bin" "$root/usr/share/applications" \
-  "$root/usr/share/icons/hicolor/256x256/apps" "$root/usr/share/doc/deskitty" "$root/DEBIAN" dist
+  "$root/usr/share/pixmaps" "$root/usr/share/doc/deskitty" "$root/DEBIAN" dist
 "$go_bin" build -trimpath -ldflags "-s -w -X main.version=$version" -o "$root/usr/bin/deskitty" .
 chmod 0755 "$root/usr/bin/deskitty"
 install -m644 packaging/deskitty.desktop "$root/usr/share/applications/"
-python3 scripts/deb-icon.py > "$root/usr/share/icons/hicolor/256x256/apps/deskitty.png"
+python3 scripts/deb-icon.py > "$root/usr/share/pixmaps/deskitty-wallpaper-manager.png"
 install -m644 docs/linux-usage.md "$root/usr/share/doc/deskitty/README.md"
 install -m644 packaging/copyright "$root/usr/share/doc/deskitty/copyright"
 mapfile -t modules < <("$go_bin" list -deps -f '{{if .Module}}{{.Module.Path}}{{end}}' . | sed '/^$/d' | sort -u)
@@ -44,7 +44,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Deskitty Maintainers <noreply@localhost>
 Installed-Size: $size
-Depends: libc6, libxcb1, libxcb-cursor0, libxcb-randr0, libxcb-render0, libxcb-shape0, libxcb-xfixes0, libxcb-xinput0, libxcb-sync1, libpango-1.0-0, libpangocairo-1.0-0, libpangoft2-1.0-0, libfontconfig1, libcairo2, libglib2.0-0, libglib2.0-bin, libvulkan1, ffmpeg, systemd, xdg-desktop-portal, xdg-desktop-portal-dde
+Depends: gtk-update-icon-cache, libc6, libxcb1, libxcb-cursor0, libxcb-randr0, libxcb-render0, libxcb-shape0, libxcb-xfixes0, libxcb-xinput0, libxcb-sync1, libpango-1.0-0, libpangocairo-1.0-0, libpangoft2-1.0-0, libfontconfig1, libcairo2, libglib2.0-0, libglib2.0-bin, libvulkan1, ffmpeg, systemd, xdg-desktop-portal, xdg-desktop-portal-dde
 Recommends: mesa-vulkan-drivers
 Description: Local and online wallpaper gallery for Deepin X11
  Browse local and online media, keep favorites, and set static or

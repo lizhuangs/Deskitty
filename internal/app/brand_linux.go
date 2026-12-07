@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"time"
 
 	"github.com/vivaui/viva/app"
 )
@@ -13,8 +15,9 @@ const desktopWindowClass = "deskitty"
 
 func runningWindowIcon(id string) app.WindowIcon { return logoArt(id).window }
 
-// 用户级入口沿用已安装入口的命令和翻译。每款图标有独立文件名，
-// 桌面环境收到入口变更后可以按新路径加载，无需清理全局缓存。
+const launcherIcon = "deskitty-wallpaper-manager"
+
+// 系统入口始终归软件包所有；每个用户只覆盖同名主题图标。
 func syncDesktopLogo(id string) error {
 	home := os.Getenv("XDG_DATA_HOME")
 	if !filepath.IsAbs(home) {
@@ -29,37 +32,63 @@ func syncDesktopLogo(id string) error {
 	if dirs == "" {
 		dirs = "/usr/local/share:/usr/share"
 	}
-	local := filepath.Join(home, entry)
-	var source []byte
-	for _, dir := range append([]string{home}, filepath.SplitList(dirs)...) {
+	if err := migrateLoginStartup(); err != nil {
+		return err
+	}
+	for _, dir := range filepath.SplitList(dirs) {
 		if !filepath.IsAbs(dir) {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir, entry))
+		installed := filepath.Join(dir, entry)
+		template, err := os.ReadFile(installed)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		if err != nil {
 			return err
 		}
-		source = data
-		break
-	}
-	if source == nil {
+		theme := filepath.Join(home, "icons", "hicolor")
+		icon := filepath.Join(theme, "256x256", "apps", launcherIcon+".png")
+		data := logoArt(id).png
+		if old, _ := os.ReadFile(icon); !bytes.Equal(old, data) {
+			if err := writeLogoFile(icon, data); err != nil {
+				return err
+			}
+			if _, err := os.Stat(filepath.Join(theme, "icon-theme.cache")); err == nil {
+				if err := exec.Command("gtk-update-icon-cache", "--force", "--ignore-theme-index", theme).Run(); err != nil {
+					return err
+				}
+			}
+			now := time.Now()
+			if err := os.Chtimes(theme, now, now); err != nil {
+				return err
+			}
+		}
+		if err := syncDesktopShortcuts(installed, launcherIcon); err != nil {
+			return err
+		}
+		// 仅清理旧版本按模板生成的副本，保留用户自己编辑的启动器。
+		local := filepath.Join(home, entry)
+		previous := bytes.Replace(template, []byte("Icon="+launcherIcon+"\n"), []byte("Icon=deskitty\n"), 1)
+		content, err := os.ReadFile(local)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		for _, oldID := range logoIDs {
+			generated, err := desktopEntryIcon(previous, filepath.Join(home, "deskitty", "icons", oldID+".png"))
+			if err != nil {
+				return err
+			}
+			if bytes.Equal(content, generated) {
+				return os.Remove(local)
+			}
+		}
 		return nil
 	}
-	icon := filepath.Join(home, "deskitty", "icons", knownLogo(id)+".png")
-	if err := writeLogoFile(icon, logoArt(id).png); err != nil {
-		return err
-	}
-	updated, err := desktopEntryIcon(source, icon)
-	if err != nil {
-		return err
-	}
-	if err := writeLogoFile(local, updated); err != nil {
-		return err
-	}
-	return syncDesktopShortcuts(local, icon)
+	return nil
 }
 
 func writeLogoFile(path string, data []byte) error {

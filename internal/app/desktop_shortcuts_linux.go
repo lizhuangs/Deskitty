@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-func syncDesktopShortcuts(local, icon string) error {
+func syncDesktopShortcuts(installed, icon string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -51,13 +51,13 @@ func syncDesktopShortcuts(local, icon string) error {
 			continue
 		}
 		if entry.Type()&os.ModeSymlink != 0 {
-			// 将指向系统入口的快捷方式改指向当前用户的同一应用入口。
+			// 修复旧版本把桌面链接指向用户级入口的情况。
 			dir, err := os.MkdirTemp(desktop, ".deskitty-*")
 			if err != nil {
 				return err
 			}
 			link := filepath.Join(dir, "link")
-			err = os.Symlink(local, link)
+			err = os.Symlink(installed, link)
 			if err == nil {
 				err = os.Rename(link, path)
 			}

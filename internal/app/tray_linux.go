@@ -8,13 +8,15 @@ import (
 	"strings"
 )
 
+var desktopExecEscape = strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", "$", `\\$`, "%", "%%")
+
 func setLoginStartup(enabled bool) error {
 	config, err := os.UserConfigDir()
 	if err != nil {
 		return err
 	}
 	dir := filepath.Join(config, "autostart")
-	path := filepath.Join(dir, "deskitty.desktop")
+	path := filepath.Join(dir, "deskitty-login.desktop")
 	if !enabled {
 		err := os.Remove(path)
 		if errors.Is(err, os.ErrNotExist) {
@@ -29,8 +31,7 @@ func setLoginStartup(enabled bool) error {
 	if strings.ContainsAny(exe, "\r\n") {
 		return errors.New("executable path contains a line break")
 	}
-	escape := strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", "$", `\\$`, "%", "%%")
-	entry := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=Deskitty\nExec=\"%s\"\nTerminal=false\n", escape.Replace(exe))
+	entry := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=Deskitty\nExec=\"%s\"\nTryExec=%s\nNoDisplay=true\nIcon=%s\nTerminal=false\n", desktopExecEscape.Replace(exe), strings.ReplaceAll(exe, `\`, `\\`), launcherIcon)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
@@ -44,6 +45,34 @@ func setLoginStartup(enabled bool) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// 旧版同名自启动入口被 DDE 当作可卸载应用。只迁移程序生成的内容。
+func migrateLoginStartup() error {
+	config, err := os.UserConfigDir()
+	if err != nil {
+		return err
+	}
+	old := filepath.Join(config, "autostart", "deskitty.desktop")
+	data, err := os.ReadFile(old)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	legacy := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=Deskitty\nExec=\"%s\"\nTerminal=false\n", desktopExecEscape.Replace(exe))
+	if string(data) != legacy {
+		return nil
+	}
+	if err := setLoginStartup(true); err != nil {
+		return err
+	}
+	return os.Remove(old)
 }
 
 func minimizeMainWindow(title string) bool {
