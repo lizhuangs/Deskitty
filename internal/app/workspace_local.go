@@ -82,7 +82,7 @@ func (g *gallery) persistPreferences() {
 }
 
 func (g *gallery) localToolbar(c ui.C) {
-	ui.Row(c).Items(ui.Center).Gap(6).Children(func() {
+	ui.Row(c).FillWidth().Items(ui.Center).Gap(6).Children(func() {
 		if g.library == nil {
 			if ui.Button(c, "选择目录…").Clicked() {
 				g.requestDirectory()
@@ -113,7 +113,6 @@ func (g *gallery) localToolbar(c ui.C) {
 				}
 			}
 		})
-		g.localDisplayOptions(c)
 		button := ui.Button(c, "收藏")
 		if !g.localFavoritesOnly {
 			button.Outline()
@@ -122,27 +121,31 @@ func (g *gallery) localToolbar(c ui.C) {
 			g.localFavoritesOnly = !g.localFavoritesOnly
 			g.localList.ScrollTo(0, ui.ListStart)
 		}
+		ui.Spacer(c).Grow(1)
+		g.displayOptions(c)
 	})
 	if g.libraryStatus != "" {
 		ui.Wrap(c, g.libraryStatus).Muted()
 	}
 }
 
-func (g *gallery) localDisplayOptions(c ui.C) {
+func (g *gallery) displayOptions(c ui.C) {
 	button := ui.Button(c, "显示 ▾").Outline().Width(66)
 	if button.Clicked() {
-		g.localDisplayOpen = !g.localDisplayOpen
+		g.displayOpen = !g.displayOpen
 	}
-	ui.Popover(c, button, &g.localDisplayOpen, ui.PopoverSpec{Width: 220, Align: ui.End}, func() {
-		ui.Text(c, fmt.Sprintf("%d 个素材", len(g.pictures))).Muted()
-		order := "大小：从大到小"
-		if g.ascending {
-			order = "大小：从小到大"
-		}
-		if ui.Button(c, order).Ghost().FillWidth().Clicked() {
-			g.ascending = !g.ascending
-			g.localDisplayOpen = false
-			g.persistPreferences()
+	ui.Popover(c, button, &g.displayOpen, ui.PopoverSpec{Width: 220, Align: ui.End}, func() {
+		if g.tab == 0 {
+			ui.Text(c, fmt.Sprintf("%d 个素材", len(g.pictures))).Muted()
+			order := "大小：从大到小"
+			if g.ascending {
+				order = "大小：从小到大"
+			}
+			if ui.Button(c, order).Ghost().FillWidth().Clicked() {
+				g.ascending = !g.ascending
+				g.displayOpen = false
+				g.persistPreferences()
+			}
 		}
 		ui.Text(c, "卡片大小")
 		g.sizeSlider(c).FillWidth()

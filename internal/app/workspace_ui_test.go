@@ -75,25 +75,40 @@ func TestWorkspaceTabSwitching(t *testing.T) {
 	}
 }
 
-func TestCardSizeSharesCategoryRow(t *testing.T) {
+func TestOnlineDisplayOptions(t *testing.T) {
 	g := workspaceTestGallery(t)
-	g.tab = 1
-	g.feeds[1].loaded = true
-	g.feeds[1].discovery.categories = []browseCategory{{Name: "发现"}, {ID: -2, Name: "热榜"}, {ID: 1, Name: "游戏"}}
 	driver := workspaceTestDriver(t, g)
-	bounds := map[string]gfx.Rect{}
-	for _, hit := range driver.Snapshot().Hits {
-		if !hit.IsLabel {
-			bounds[hit.Label] = hit.Bounds
+	if err := driver.Resize(865, 640); err != nil {
+		t.Fatal(err)
+	}
+	for tab, label := range []string{"动态壁纸", "静态壁纸"} {
+		feed := &g.feeds[tab+1]
+		feed.loaded = true
+		for i, name := range []string{"发现", "热榜", "动漫插画", "治愈", "科幻未来", "美女人像", "萌宠", "趣味打工人", "风光美景", "高级设计", "游戏"} {
+			id := i
+			if name == "热榜" {
+				id = -2
+			}
+			feed.discovery.categories = append(feed.discovery.categories, browseCategory{ID: id, Name: name})
 		}
-	}
-	category, slider := bounds["收藏"], bounds["卡片大小"]
-	if bounds["热榜"].X >= category.X || bounds["刷新"].X <= category.X || bounds["刷新"].X >= slider.X || bounds["下载目录…"].Width != 0 {
-		t.Fatalf("unexpected toolbar layout: %v", bounds)
-	}
-	if category.Width == 0 || slider.Width == 0 || slider.X < category.X+category.Width ||
-		slider.Y >= category.Y+category.Height || slider.Y+slider.Height <= category.Y {
-		t.Fatalf("category and slider should share a row: %v %v", category, slider)
+		clickGalleryControl(t, driver, label, gfx.PointerButtonPrimary)
+		bounds := map[string]gfx.Rect{}
+		for _, hit := range driver.Snapshot().Hits {
+			if !hit.IsLabel {
+				bounds[hit.Label] = hit.Bounds
+			}
+		}
+		menu, last := bounds["显示 ▾"], bounds["游戏"]
+		if menu.Width == 0 || last.Width == 0 || menu.X < last.X+last.Width || last.Y != bounds["发现"].Y ||
+			bounds["刷新"].Width != 0 || bounds["卡片大小"].Width != 0 {
+			t.Fatalf("%s toolbar layout: %v", label, bounds)
+		}
+		clickGalleryControl(t, driver, "显示 ▾", gfx.PointerButtonPrimary)
+		clickGalleryControl(t, driver, "卡片大小", gfx.PointerButtonPrimary)
+		if g.cardSize.Value <= minCardSize {
+			t.Fatal("display slider did not change the card size")
+		}
+		clickGalleryControl(t, driver, "显示 ▾", gfx.PointerButtonPrimary)
 	}
 }
 

@@ -98,7 +98,7 @@ func (g *gallery) updateSuggestions(query string) {
 }
 
 func (g *gallery) searchInputBar(c ui.C) {
-	ui.Row(c).Width(min(float32(260), c.Bounds().Width/2)).Radius(18).PadX(3).Items(ui.Center).
+	ui.Row(c).Width(min(float32(210), c.Bounds().Width/2)).Radius(18).PadX(3).Items(ui.Center).
 		Background(c.Theme().Background).Border(1, c.Theme().Border).Children(func() {
 		g.searchControls(c)
 	})

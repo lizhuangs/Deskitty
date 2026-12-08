@@ -115,19 +115,6 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 	}()
 }
 
-func (g *gallery) cardSizeControl(c ui.C) {
-	feed := &g.feeds[g.tab]
-	ui.Spacer(c).Grow(1)
-	if ui.Button(c, "刷新").Ghost().Disabled(feed.loading).Clicked() {
-		g.loadDiscovery(g.tab, true)
-		if !feed.discovery.fullRank && !feed.favoritesOnly {
-			g.loadOnline(g.tab, true)
-		}
-	}
-	ui.Text(c, "卡片大小")
-	g.sizeSlider(c).Width(min(130, max(48, c.Bounds().Width/7)))
-}
-
 func (g *gallery) onlineCards(c ui.C) {
 	tab := g.tab
 	feed := &g.feeds[tab]

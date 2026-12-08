@@ -118,7 +118,7 @@ func (g *gallery) selectCategory(tab, id int) {
 
 func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 	if f.discovery.categoryError != "" {
-		ui.Text(c, f.discovery.categoryError+"，可点击刷新重试。").Muted()
+		g.discoveryRetry(c, f.discovery.categoryError)
 	}
 	categories := f.discovery.categories
 	if len(categories) == 0 {
@@ -130,15 +130,9 @@ func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 	menus = append(menus, categories[:at]...)
 	menus = append(menus, browseCategory{ID: favoritesCategory, Name: "收藏"})
 	categories = append(menus, categories[at:]...)
-	perRow := max(1, int((c.Bounds().Width-40)/90))
-	for start := 0; start < len(categories); {
-		count := perRow
-		if start == 0 {
-			count = max(1, int((c.Bounds().Width-40-270)/90))
-		}
-		end := min(start+count, len(categories))
-		ui.Row(c).FillWidth().Gap(3).Items(ui.Center).Children(func() {
-			for _, category := range categories[start:end] {
+	ui.Row(c).FillWidth().Gap(6).Items(ui.Start).Children(func() {
+		ui.Flow(c).Grow(1).Gap(3).LineGap(4).Children(func() {
+			for _, category := range categories {
 				selected := (category.ID == -2 && f.discovery.fullRank) ||
 					(!f.discovery.fullRank && max(0, category.ID) == f.category && category.ID != -2)
 				button := ui.Button(c, category.Name).PadX(7).Radius(14)
@@ -163,12 +157,9 @@ func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 					g.selectCategory(g.tab, category.ID)
 				}
 			}
-			if start == 0 {
-				g.cardSizeControl(c)
-			}
 		})
-		start = end
-	}
+		g.displayOptions(c)
+	})
 }
 
 func (feed *onlineFeed) carouselItems() []OnlineItem {
@@ -222,14 +213,15 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 	}
 	row.FillWidth().Gap(12).Children(func() {
 		if hero.ID != "" {
-			ui.Column(c).Size(heroWidth, heroWidth*9/16).Children(func() {
+			heroHeight := heroWidth * 9 / 16
+			ui.Column(c).Size(heroWidth, heroHeight).Children(func() {
 				if feed.viewed == nil {
 					feed.viewed = make(map[string]bool)
 				}
 				feed.viewed[hero.ID] = true
 				g.onlineCardIn(c, hero, heroWidth, "home-hero")
 				if count := len(feed.carouselItems()); count > 1 {
-					h.carouselControls(c, count)
+					h.carouselControls(c, count, heroHeight)
 				}
 			})
 		} else if !stacked {
@@ -285,7 +277,16 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 	})
 }
 
-func (h *discoveryHome) carouselControls(c ui.C, count int) {
+var previousSlideIcon = gfx.Icon{
+	ViewBox: 24, Stroke: 2, Cap: gfx.CapRound, Join: gfx.JoinRound,
+	Commands: []gfx.PathCommand{gfx.MoveTo(15, 5), gfx.LineTo(8, 12), gfx.LineTo(15, 19)},
+}
+var nextSlideIcon = gfx.Icon{
+	ViewBox: 24, Stroke: 2, Cap: gfx.CapRound, Join: gfx.JoinRound,
+	Commands: []gfx.PathCommand{gfx.MoveTo(9, 5), gfx.LineTo(16, 12), gfx.LineTo(9, 19)},
+}
+
+func (h *discoveryHome) carouselControls(c ui.C, count int, height float32) {
 	const interval = 5 * time.Second
 	now := c.Canvas().Now()
 	if h.nextHero == 0 {
@@ -297,6 +298,18 @@ func (h *discoveryHome) carouselControls(c ui.C, count int) {
 		c.Canvas().RequestFrame()
 	}
 	if now >= h.nextHero {
+		selectHero((h.hero + 1) % count)
+	}
+	const arrowSize = 32
+	arrow := func(label string, icon gfx.Icon) ui.Box {
+		return ui.Button(c.Key(label), label).Icon(icon).IconOnly().Absolute().Top((height-arrowSize)/2).
+			Size(arrowSize, arrowSize).Pad(0).Radius(arrowSize / 2).
+			Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .72))
+	}
+	if arrow("上一张", previousSlideIcon).Left(8).Clicked() {
+		selectHero((h.hero + count - 1) % count)
+	}
+	if arrow("下一张", nextSlideIcon).Right(8).Clicked() {
 		selectHero((h.hero + 1) % count)
 	}
 	ui.Row(c).Absolute().Right(8).Bottom(6).Items(ui.Center).Radius(12).PadX(4).Background(gfx.RGBA(18, 26, 29, .55)).Children(func() {
@@ -349,9 +362,18 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 	g.onlineCardMenu(c, card, item, "")
 }
 
+func (g *gallery) discoveryRetry(c ui.C, message string) {
+	ui.Row(c).Items(ui.Center).Children(func() {
+		ui.Text(c, message).Muted()
+		if ui.Button(c.Key(message), "重试").Ghost().Clicked() {
+			g.loadDiscovery(g.tab, true)
+		}
+	})
+}
+
 func (g *gallery) rankStatus(c ui.C, h *discoveryHome) {
 	if msg := h.rankErrors[h.rank]; msg != "" {
-		ui.Text(c, msg+"，可点击刷新重试。").Muted()
+		g.discoveryRetry(c, msg)
 	} else if len(h.currentRank()) == 0 {
 		text := "暂无榜单壁纸"
 		if h.pending > 0 {

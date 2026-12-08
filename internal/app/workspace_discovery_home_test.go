@@ -140,6 +140,14 @@ func TestDiscoveryCarouselAndMixedRows(t *testing.T) {
 	if f.discovery.hero != 0 {
 		t.Fatal("carousel did not wrap")
 	}
+	clickGalleryControl(t, driver, "上一张", gfx.PointerButtonPrimary)
+	if f.discovery.hero != 2 || g.detailPage != nil {
+		t.Fatal("previous arrow did not select the last slide")
+	}
+	clickGalleryControl(t, driver, "下一张", gfx.PointerButtonPrimary)
+	if f.discovery.hero != 0 || g.detailPage != nil {
+		t.Fatal("next arrow did not select the first slide")
+	}
 	bounds := map[string]gfx.Rect{}
 	for _, hit := range driver.Snapshot().Hits {
 		if !hit.IsLabel {
