@@ -7,11 +7,11 @@ import re
 
 import qrcode
 import zxingcpp
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SUFFIXES = ("windows-amd64.exe", "linux-amd64.deb", "macos-arm64.dmg")
+PLATFORMS = {"Windows": "windows-amd64.exe", "Linux": "linux-amd64.deb", "macOS": "macos-arm64.dmg"}
 
 
 def prepare_logo():
@@ -35,7 +35,7 @@ def prepare_logo():
     return cat, mask, outline
 
 
-def generate(url, cat, mask, outline):
+def generate(url, platform, cat, mask, outline):
     qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_H, box_size=16, border=4)
     qr.add_data(url)
     image = qr.make_image().convert("RGB")
@@ -43,12 +43,16 @@ def generate(url, cat, mask, outline):
     y = (image.height - cat.height) // 2
     image.paste("white", (x - 4, y - 4, x - 4 + outline.width, y - 4 + outline.height), outline)
     image.paste(cat, (x, y), mask)
-    return image
+    card = ImageOps.expand(image, border=(0, 0, 0, 104), fill="white")
+    ImageDraw.Draw(card).text((card.width // 2, image.height + 38), platform,
+                              font=ImageFont.load_default(size=64), anchor="mm", fill="black")
+    return card
 
 
 def verify(image, url):
     for size in (image.width, 320, 240):
-        sample = image.resize((size, size), Image.Resampling.LANCZOS)
+        height = round(image.height * size / image.width)
+        sample = image.resize((size, height), Image.Resampling.LANCZOS)
         with BytesIO() as stream:
             sample.save(stream, "JPEG", quality=65)
             with Image.open(stream) as compressed:
@@ -68,13 +72,13 @@ def main():
 
     logo = prepare_logo()
     images = {}
-    for suffix in SUFFIXES:
+    for platform, suffix in PLATFORMS.items():
         prefix = "Deskitty" if args.tag == "latest" else f"Deskitty-{args.tag[1:]}"
         filename = f"{prefix}-{suffix}"
         url = f"https://gitee.com/lizhuang/Deskitty/releases/download/{args.tag}/{filename}"
-        image = generate(url, *logo)
+        image = generate(url, platform, *logo)
         verify(image, url)
-        images[suffix.split("-")[0]] = image
+        images[platform.lower()] = image
 
     directory = ROOT / "docs/download-qr" / args.tag
     directory.mkdir(parents=True, exist_ok=True)
