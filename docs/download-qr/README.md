@@ -2,6 +2,15 @@
 
 每个正式版本保存三张 PNG，一张对应一个平台。扫码得到该版本的 Gitee 附件直链。新版本同步成功后，按下面的步骤单独制图，输出到新的标签目录。[发版和附件校验](../github-release.md#同步到-gitee)
 
+## 运行脚本
+
+在仓库根目录运行以下命令，将示例标签换成已发布的版本。脚本按项目的附件命名规则生成直链，在本机完成 18 次解码比对后，将三张 PNG 写入 `docs/download-qr/<标签>/`。再次运行同一标签会更新该目录的图片。[Python 脚本](../../scripts/download-qr.py)
+
+```powershell
+python -m pip install qrcode Pillow zxing-cpp
+python scripts/download-qr.py v0.0.14
+```
+
 ## 选取下载地址
 
 从对应 Gitee 发行版复制三个附件的下载地址，保留标签里的 `v` 和文件名里的平台、架构、扩展名。以 `v0.0.14` 为例，地址前缀是 `https://gitee.com/lizhuang/Deskitty/releases/download/v0.0.14/`。
