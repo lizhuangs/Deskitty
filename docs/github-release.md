@@ -39,7 +39,22 @@
 
 在 GitHub 仓库的 Settings → Secrets and variables → Actions 中保存仓库 Secret `GITEE_TOKEN`。令牌所属 Gitee 账号需要有权推送标签、创建发行版和上传附件。令牌轮换时更新同名 Secret。
 
-正式发布成功后，`gitee` 任务从该 GitHub Release 下载三个安装包，用 `SHA256SUMS.txt` 校验，补齐 Gitee 标签、发行说明和缺失的附件，再下载附件核对 SHA-256。已有同名标签或附件内容冲突时，任务会报错。同步中断后可以在 Actions 中重跑失败任务，或手动运行 **Sync release to Gitee** 并输入已发布的标签。
+### 安装包从哪里来
+
+三个平台各构建一次。GitHub Release 发布成功后，`gitee` 任务启动一台 Ubuntu runner，用 GitHub 提供的只读令牌下载该标签的发布说明、`SHA256SUMS.txt` 和三个安装包。runner 核对每个文件的 SHA-256，再用 `GITEE_TOKEN` 上传到 Gitee。整个过程在 GitHub Actions 内完成，无需本机在线或开通 Gitee 流水线。[同步工作流](../.github/workflows/gitee-release.yml)
+
+### Gitee 如何创建发行版和附件
+
+1. 对比 GitHub 和 Gitee 的同名标签。Gitee 缺标签时，脚本推送本次发布的标签。两端标签指向不同对象时，任务报错。
+2. 在 Gitee API 路径 `/api/v5/repos/lizhuang/Deskitty/releases` 下，用 `GET /tags/{tag}` 查询发行版。已有发行版直接复用；缺失时向发行版集合发送 `POST`，标题为 `Deskitty {tag}`，正文取自 GitHub Release。
+3. 用 `GET /{release_id}/attach_files` 列出附件，对缺少的 EXE、DEB、DMG 逐个向同一路径发送 `POST`。文件放入 multipart 表单的 `file` 字段，API 认证使用 Bearer 令牌。
+4. 对每个目标文件检查同名附件数量和字节数，再从 Gitee 返回的下载地址取回文件，与已校验的 GitHub 安装包逐个比对 SHA-256。三个文件都输出 `Verified` 后，即可使用各自的地址制作二维码。[同步脚本](../scripts/sync-gitee.ps1) · [下载二维码制作](download-qr/README.md)
+
+### 重试与核验
+
+上传中断时，在 Actions 中重跑失败任务，或手动运行 **Sync release to Gitee**，输入已发布的完整标签，例如 `v0.0.14`。任务会复用已有附件、补传缺项并重新校验。遇到标签或附件内容冲突，先核对两端发行版；令牌失效时，更新同名 Secret 后重跑。
+
+`v0.0.14` 首次补传时，Windows 使用本机下载的 EXE，Linux 和 macOS 从 GitHub 下载，三个文件均按 GitHub 公布的摘要校验后上传。随后用同一标签实测了 Actions 重跑，成功识别并回读验证全部已有附件。[Actions 验证记录](https://github.com/lizhuangs/Deskitty/actions/runs/48327101565) · [Gitee 发行版](https://gitee.com/lizhuang/Deskitty/releases/tag/v0.0.14)
 
 ## 首次发布记录
 
