@@ -1,17 +1,17 @@
 # 制作带橘猫 Logo 的安装包下载二维码
 
-每个正式版本保存三张 PNG，一张对应一个平台。扫码得到该版本的 Gitee 附件直链。新版本同步成功后，按下面的步骤单独制图，输出到新的标签目录。[发版和附件校验](../github-release.md#同步到-gitee)
+对外分享最新版二维码。扫码直接访问 Gitee 的 `releases/download/latest/Deskitty-<平台和架构>.<扩展名>`。每个发行版使用相同的附件名，后续发版可以复用这三张图片。新发行版上传附件期间，对应链接可能短暂返回 404。[Windows 二维码](latest/windows.png) · [Linux 二维码](latest/linux.png) · [macOS 二维码](latest/macos.png) · [发版和附件校验](../github-release.md#同步到-gitee)
 
 ## 运行脚本
 
-在仓库根目录运行以下命令，将示例标签换成已发布的版本。脚本按项目的附件命名规则生成直链，在本机完成 18 次解码比对后，将三张 PNG 写入 `docs/download-qr/<标签>/`。再次运行同一标签会更新该目录的图片。[Python 脚本](../../scripts/download-qr.py)
+在仓库根目录运行以下命令。脚本完成 18 次解码比对后，将三张 PNG 写入 `docs/download-qr/latest/`。需要复现使用带版本号附件名的历史二维码时，可显式传入 `v0.0.14`。[Python 脚本](../../scripts/download-qr.py)
 
 ```powershell
 python -m pip install qrcode Pillow zxing-cpp
-python scripts/download-qr.py v0.0.14
+python scripts/download-qr.py
 ```
 
-## 选取下载地址
+## 历史版本的固定下载地址
 
 从对应 Gitee 发行版复制三个附件的下载地址，保留标签里的 `v` 和文件名里的平台、架构、扩展名。以 `v0.0.14` 为例，地址前缀是 `https://gitee.com/lizhuang/Deskitty/releases/download/v0.0.14/`。
 
@@ -29,7 +29,7 @@ python scripts/download-qr.py v0.0.14
 2. 读取项目默认的[橘猫午睡原图](../../assets/brand/02.png)，把透明区域合成到白底上。用蓝色通道值小于 195 的像素确定猫的范围，原图对应的 Pillow 裁剪框为 `(146, 147, 1077, 1147)`。
 3. 裁剪后临时扩展 1 像素白边，从左上角用 `ImageDraw.floodfill` 选出相连的近白背景（`thresh=85`），生成猫的轮廓蒙版，保留猫内部的浅色细节。移除临时边缘，将主体等比缩放到 250 × 250 像素以内。
 4. 将蒙版四周扩展 4 像素，再用 `MaxFilter(9)` 外扩轮廓。先在二维码中心按外扩轮廓贴白色，再按原轮廓贴猫图。这样猫周围只有约 4 像素描边，四角仍可显示二维码模块。
-5. 将三个平台分别保存为 `docs/download-qr/<标签>/windows.png`、`linux.png` 和 `macos.png`。分享时标明版本和平台，旧图会继续指向旧版安装包。
+5. 分平台保存为 `windows.png`、`linux.png` 和 `macos.png`。分享时标明平台，使用历史目录的图片时也标明版本。
 
 ## 扫码验收
 

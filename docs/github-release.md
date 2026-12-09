@@ -45,6 +45,8 @@
 
 ### Gitee 如何创建发行版和附件
 
+GitHub 使用带版本号的安装包文件名。上传到 Gitee 时，同步脚本将已经校验的文件复制为 `Deskitty-windows-amd64.exe`、`Deskitty-linux-amd64.deb` 和 `Deskitty-macos-arm64.dmg`。每个发行版各有一组同名附件，所以长期分享的二维码可以指向 Gitee 的 `releases/download/latest/<附件名>`。`v0.0.14` 同时保留原有带版本号的附件，以便此前发出的二维码继续使用。
+
 1. 对比 GitHub 和 Gitee 的同名标签。Gitee 缺标签时，脚本推送本次发布的标签。两端标签指向不同对象时，任务报错。
 2. 在 Gitee API 路径 `/api/v5/repos/lizhuang/Deskitty/releases` 下，用 `GET /tags/{tag}` 查询发行版。已有发行版直接复用；缺失时向发行版集合发送 `POST`，标题为 `Deskitty {tag}`，正文取自 GitHub Release。
 3. 用 `GET /{release_id}/attach_files` 列出附件，对缺少的 EXE、DEB、DMG 逐个向同一路径发送 `POST`。文件放入 multipart 表单的 `file` 字段，API 认证使用 Bearer 令牌。

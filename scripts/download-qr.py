@@ -60,15 +60,17 @@ def verify(image, url):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tag", help="Published Gitee release tag, e.g. v0.0.14")
+    parser.add_argument("tag", nargs="?", default="latest",
+                        help="latest (default), or a historical tag with versioned filenames")
     args = parser.parse_args()
-    if not re.fullmatch(r"v(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", args.tag):
-        parser.error("Expected a release tag of the form vMAJOR.MINOR.PATCH")
+    if args.tag != "latest" and not re.fullmatch(r"v(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", args.tag):
+        parser.error("Expected latest or a release tag of the form vMAJOR.MINOR.PATCH")
 
     logo = prepare_logo()
     images = {}
     for suffix in SUFFIXES:
-        filename = f"Deskitty-{args.tag[1:]}-{suffix}"
+        prefix = "Deskitty" if args.tag == "latest" else f"Deskitty-{args.tag[1:]}"
+        filename = f"{prefix}-{suffix}"
         url = f"https://gitee.com/lizhuang/Deskitty/releases/download/{args.tag}/{filename}"
         image = generate(url, *logo)
         verify(image, url)

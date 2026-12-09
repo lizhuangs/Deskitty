@@ -36,7 +36,8 @@ if (!$release.id) { throw 'Missing Gitee release ID.' }
 $url = "$base/$($release.id)/attach_files"
 $existing = Invoke-RestMethod $url -Headers $headers
 foreach ($suffix in 'windows-amd64.exe','linux-amd64.deb','macos-arm64.dmg') {
-    $file = Get-Item (Join-Path $Directory "Deskitty-$($Tag.Substring(1))-$suffix")
+    $sourcePath = Join-Path $Directory "Deskitty-$($Tag.Substring(1))-$suffix"
+    $file = Copy-Item -LiteralPath $sourcePath -Destination (Join-Path $Directory "Deskitty-$suffix") -PassThru
     $attachment = @($existing | Where-Object name -CEQ $file.Name)
     if (!$attachment.Count) {
         $attachment = @(Invoke-RestMethod $url -Headers $headers -Method Post -Form @{ file = $file })
