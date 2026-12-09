@@ -43,9 +43,19 @@
 
 三个平台各构建一次。GitHub Release 发布成功后，`gitee` 任务启动一台 Ubuntu runner，用 GitHub 提供的只读令牌下载该标签的发布说明、`SHA256SUMS.txt` 和三个安装包。runner 核对每个文件的 SHA-256，再用 `GITEE_TOKEN` 上传到 Gitee。整个过程在 GitHub Actions 内完成，无需本机在线或开通 Gitee 流水线。[同步工作流](../.github/workflows/gitee-release.yml)
 
-### Gitee 如何创建发行版和附件
+### 历史流程：按版本号同步附件
+
+`v0.0.14` 最初使用 GitHub Release 的原文件名，在 Gitee 的同名发行版中上传三个带版本号的安装包。例如 Windows 的标签为 `v0.0.14`，附件名为 `Deskitty-0.0.14-windows-amd64.exe`。二维码记录完整的附件地址，适合需要下载指定版本的用户。[历史同步脚本](https://github.com/lizhuangs/Deskitty/blob/4d85da1/scripts/sync-gitee.ps1) · [原版 Windows 下载](https://gitee.com/lizhuang/Deskitty/releases/download/v0.0.14/Deskitty-0.0.14-windows-amd64.exe)
+
+### 新版为什么使用固定附件名
+
+长期张贴的二维码需要在每次发版后继续有效，并让用户全程从 Gitee 下载。Gitee 的 `latest` 可以定位最新发行版，但仍会按 URL 末尾的文件名查找附件。如果只把标签换成 `latest`，文件名中写死的 `0.0.14` 仍会让后续版本的下载失败。
 
 GitHub 使用带版本号的安装包文件名。上传到 Gitee 时，同步脚本将已经校验的文件复制为 `Deskitty-windows-amd64.exe`、`Deskitty-linux-amd64.deb` 和 `Deskitty-macos-arm64.dmg`。每个发行版各有一组同名附件，所以长期分享的二维码可以指向 Gitee 的 `releases/download/latest/<附件名>`。`v0.0.14` 同时保留原有带版本号的附件，以便此前发出的二维码继续使用。
+
+迁移时已从三个平台的 `latest` 直链实际下载文件，逐一核对 SHA-256，均与 GitHub 上的 `v0.0.14` 原件一致。后续正式发版时，待三个附件全部上传并验证后再对外宣布新版；如果 Gitee 已将 `latest` 指向新发行版，尚未上传的附件可能短暂返回 404。
+
+### Gitee 如何创建发行版和附件
 
 1. 对比 GitHub 和 Gitee 的同名标签。Gitee 缺标签时，脚本推送本次发布的标签。两端标签指向不同对象时，任务报错。
 2. 在 Gitee API 路径 `/api/v5/repos/lizhuang/Deskitty/releases` 下，用 `GET /tags/{tag}` 查询发行版。已有发行版直接复用；缺失时向发行版集合发送 `POST`，标题为 `Deskitty {tag}`，正文取自 GitHub Release。

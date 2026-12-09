@@ -4,6 +4,14 @@
 
 ## 运行脚本
 
+长期张贴或转发时用 `latest/` 目录里的图；需要复现旧版或分发指定版本时，用对应标签目录里的图。已经发出的旧图仍指向原来的安装包，改为分发最新版时需换发一次新版图。[固定附件名的由来](../github-release.md#新版为什么使用固定附件名)
+
+| 平台 | 最新版二维码实际编码的下载地址 |
+| --- | --- |
+| Windows x64 | [Deskitty-windows-amd64.exe](https://gitee.com/lizhuang/Deskitty/releases/download/latest/Deskitty-windows-amd64.exe) |
+| Linux amd64 | [Deskitty-linux-amd64.deb](https://gitee.com/lizhuang/Deskitty/releases/download/latest/Deskitty-linux-amd64.deb) |
+| macOS Apple Silicon | [Deskitty-macos-arm64.dmg](https://gitee.com/lizhuang/Deskitty/releases/download/latest/Deskitty-macos-arm64.dmg) |
+
 在仓库根目录运行以下命令。脚本完成 18 次解码比对后，将三张 PNG 写入 `docs/download-qr/latest/`。需要复现使用带版本号附件名的历史二维码时，可显式传入 `v0.0.14`。[Python 脚本](../../scripts/download-qr.py)
 
 ```powershell
