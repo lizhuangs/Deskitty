@@ -129,3 +129,11 @@ jobs:
           assets=("Deskitty-$version-windows-amd64.exe" "Deskitty-$version-linux-amd64.deb" "Deskitty-$version-macos-arm64.dmg")
           sha256sum "${assets[@]}" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file "$RUNNER_TEMP/release-notes.md" "${assets[@]}" SHA256SUMS.txt
+
+  gitee:
+    needs: release
+    uses: ./.github/workflows/gitee-release.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}

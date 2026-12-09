@@ -35,6 +35,12 @@
 
 3. 打开对应标签的 Actions 运行，确认 Windows、Linux、macOS Apple Silicon 以及 `release` 任务均通过。随后在 [Releases](https://github.com/lizhuangs/Deskitty/releases) 检查三个安装包与 `SHA256SUMS.txt`。
 
+## 同步到 Gitee
+
+在 GitHub 仓库的 Settings → Secrets and variables → Actions 中保存仓库 Secret `GITEE_TOKEN`。令牌所属 Gitee 账号需要有权推送标签、创建发行版和上传附件。令牌轮换时更新同名 Secret。
+
+正式发布成功后，`gitee` 任务从该 GitHub Release 下载三个安装包，用 `SHA256SUMS.txt` 校验，补齐 Gitee 标签、发行说明和缺失的附件，再下载附件核对 SHA-256。已有同名标签或附件内容冲突时，任务会报错。同步中断后可以在 Actions 中重跑失败任务，或手动运行 **Sync release to Gitee** 并输入已发布的标签。
+
 ## 首次发布记录
 
 首发标签为 `v0.0.1`，指向提交 `1c2e97d`。对应的标签构建完成后自动发布了 Windows EXE、Deepin DEB、两份 macOS DMG 和 `SHA256SUMS.txt`。两种 DMG 都通过挂载验证，四个安装包的 GitHub SHA-256 记录都与校验文件一致。 [首发构建记录](https://github.com/lizhuangs/Deskitty/actions/runs/47367768246) · [v0.0.1 Release](https://github.com/lizhuangs/Deskitty/releases/tag/v0.0.1)
