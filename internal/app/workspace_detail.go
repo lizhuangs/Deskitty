@@ -199,8 +199,8 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 	height := width * 9 / 16
 	ui.Column(c).Width(width).Gap(8).Children(func() {
 		panelKey := "detail-main:" + item.ID
-		panel := wallpaperPanel(c.Key(panelKey), width, height, 16, c.Theme().Background).Background(c.Theme().Card).Center().
-			Hit(gfx.Item(g.cardIndex(panelKey)+1), "壁纸大图 "+item.Title)
+		panel := wallpaperPanel(c.Key(panelKey), width, height, 16, c.Theme().Background).Background(c.Theme().Card).Center()
+		var previewTarget ui.Box
 		panel.Children(func() {
 			if page.player != nil && page.player.Err() == nil {
 				video.View(c, "动态壁纸播放", page.player).Width(width).Height(height)
@@ -211,6 +211,9 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 			} else {
 				ui.Text(c, "壁纸封面").Muted()
 			}
+			// 视频控件有独立的命中区域，在媒体上方统一处理左右键。
+			previewTarget = ui.Column(c.Key(panelKey+"-input")).Absolute().Left(0).Top(0).Size(width, height).
+				Hit(gfx.Item(g.cardIndex(panelKey)+1), "壁纸大图 "+item.Title)
 		})
 		if page.imageError {
 			ui.Text(c, "高清图加载失败").Muted()
@@ -249,7 +252,10 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 				g.startOnlineDownload(item, true)
 			}
 		})
-		g.onlineCardMenu(c, panel, item, "detail-main")
+		if previewTarget.Clicked() {
+			g.requestOnlinePreview(item)
+		}
+		g.onlineCardMenu(c, previewTarget, item, "detail-main")
 		if len(item.Tags) > 0 {
 			ui.Flow(c).FillWidth().Gap(6).Children(func() {
 				for _, tag := range item.Tags {
