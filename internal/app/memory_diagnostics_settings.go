@@ -30,8 +30,12 @@ func clearMemoryDiagnostics() error {
 	if memoryDiagnostics.path == "" {
 		return errors.New("日志位置不可用")
 	}
-	var result error
-	for _, path := range []string{memoryDiagnostics.path, memoryDiagnostics.path + ".previous"} {
+	archives, result := diagnosticArchives(memoryDiagnostics.path)
+	paths := []string{memoryDiagnostics.path}
+	for _, archive := range archives {
+		paths = append(paths, archive.path)
+	}
+	for _, path := range paths {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			result = errors.Join(result, err)
 		}

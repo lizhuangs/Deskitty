@@ -1,24 +1,59 @@
 package app
 
-import "github.com/vivaui/viva/ui"
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+
+	"github.com/vivaui/viva/ui"
+)
 
 func memoryDiagnosticsSettings(c ui.C, enabled *bool, message *string) {
 	ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
 		ui.Text(c, "内存诊断")
 		ui.Checkbox(c, enabled, "记录内存诊断日志")
-		ui.Wrap(c, "默认开启。").Muted()
 		path := memoryDiagnosticsLocation()
 		if path == "" {
-			path = "日志位置不可用"
+			ui.Wrap(c, "日志位置不可用").Muted()
+		} else {
+			ui.Wrap(c, "日志位置："+path).FillWidth()
 		}
-		ui.Wrap(c, "日志位置："+path).FillWidth()
-		ui.Wrap(c, "同时保留一份 .previous 轮转日志，总大小约不超过 2 MB。").Muted()
-		if ui.Button(c, "清除诊断日志").Clicked() {
-			if err := clearMemoryDiagnostics(); err != nil {
-				*message = "清除失败：" + err.Error()
-			} else {
-				*message = "诊断日志已清除；诊断开启时会继续生成。"
+		ui.Wrap(c, "每15秒记录一次，单日志最大1M，最多保留30个日志文件。").Muted()
+		ui.Row(c).Gap(8).Children(func() {
+			if ui.Button(c, "打开日志目录").Disabled(path == "").Clicked() {
+				if err := openDiagnosticsDirectory(filepath.Dir(path)); err != nil {
+					*message = "打开日志目录失败：" + err.Error()
+				} else {
+					*message = ""
+				}
 			}
-		}
+			if ui.Button(c, "清除诊断日志").Clicked() {
+				if err := clearMemoryDiagnostics(); err != nil {
+					*message = "清除失败：" + err.Error()
+				} else {
+					*message = "诊断日志已清除；诊断开启时会继续生成。"
+				}
+			}
+		})
 	})
+}
+
+func openDiagnosticsDirectory(dir string) error {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	opener := "xdg-open"
+	switch runtime.GOOS {
+	case "windows":
+		opener = "explorer.exe"
+	case "darwin":
+		opener = "open"
+	}
+	cmd := exec.Command(opener, dir)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
 }

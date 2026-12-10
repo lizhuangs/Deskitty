@@ -63,14 +63,12 @@ func recordMemoryDiagnostic(event string, fields map[string]any) {
 	fields["go_heap_idle"], fields["go_heap_released"] = mem.HeapIdle, mem.HeapReleased
 	fields["go_sys"], fields["gc_count"], fields["goroutines"] = mem.Sys, mem.NumGC, runtime.NumGoroutine()
 	appendProcessMemory(fields)
-	// 最多保留当前及上一份各约 1 MiB 的日志，避免诊断自身无限增长。
 	path := memoryDiagnostics.path
 	if os.MkdirAll(filepath.Dir(path), 0700) != nil {
 		return
 	}
 	if info, err := os.Stat(path); err == nil && info.Size() >= 1<<20 {
-		_ = os.Remove(path + ".previous")
-		if os.Rename(path, path+".previous") != nil {
+		if rotateDiagnosticLog(path) != nil {
 			return
 		}
 	}
