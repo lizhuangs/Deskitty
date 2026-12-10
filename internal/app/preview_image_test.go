@@ -1,12 +1,34 @@
 package app
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
+
+func TestLocalPreviewFooter(t *testing.T) {
+	g := workspaceTestGallery(t)
+	path := filepath.Join(t.TempDir(), "森林.png")
+	writeLibraryTestPNG(t, path)
+	model := imagePreview{footer: g.localPreviewFooter(picture{name: filepath.Base(path), path: path})}
+	driver, err := app.NewDriver(ui.Configure(ui.NewPage(ui.PageConfig{View: model.view}), app.Config{Width: 920, Height: 640}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer driver.Close()
+	labels := map[string]bool{}
+	for _, text := range driver.Snapshot().Texts {
+		if text.Bounds.Y > 550 {
+			labels[text.Value] = true
+		}
+	}
+	if !labels["森林.png"] || !labels["4×4"] || !labels["设为壁纸"] || (desktopPreviewLabel != "预览" && !labels[desktopPreviewLabel]) {
+		t.Fatalf("unexpected local preview footer: %v", labels)
+	}
+}
 
 func TestImagePreviewShowsCachedBitmapImmediately(t *testing.T) {
 	seed := gfx.Bitmap{Width: 16, Height: 9, Stride: 64, Pix: make([]byte, 16*9*4), ID: 123}

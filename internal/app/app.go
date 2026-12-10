@@ -390,7 +390,7 @@ func Run(version string) {
 			windowState.Configure(&config)
 		}
 		g.application = application
-		openPreview := func(path string, open func(*app.Application, string, ...func()) (*app.Window, error)) {
+		openPreview := func(path string, isVideo bool) {
 			g.previewPath = path
 			g.previewIntent++
 			if g.previewCancel != nil {
@@ -400,7 +400,14 @@ func Run(version string) {
 				if g.stopped {
 					return
 				}
-				window, err := open(application, path)
+				footer := g.localPreviewFooter(picture{path: path, name: filepath.Base(path), isVideo: isVideo})
+				var window *app.Window
+				var err error
+				if isVideo {
+					window, err = openVideoPreviewWithFooter(application, path, footer)
+				} else {
+					window, err = openImagePreviewSeed(application, path, g.thumbnails[path], footer)
+				}
 				if err != nil {
 					log.Printf("Open media preview: %v", err)
 					g.status = "无法打开素材预览窗口。"
@@ -418,13 +425,8 @@ func Run(version string) {
 				}
 			})
 		}
-		g.previewImage = func(path string) {
-			seed := g.thumbnails[path]
-			openPreview(path, func(application *app.Application, path string, onClose ...func()) (*app.Window, error) {
-				return openImagePreviewSeed(application, path, seed, onClose...)
-			})
-		}
-		g.previewVideo = func(path string) { openPreview(path, openVideoPreview) }
+		g.previewImage = func(path string) { openPreview(path, false) }
+		g.previewVideo = func(path string) { openPreview(path, true) }
 		g.openSettings = tray.openSettings
 		g.initializeWorkspace()
 		if g.library != nil {

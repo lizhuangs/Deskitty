@@ -37,11 +37,11 @@ func (p *imagePreview) view(c ui.C) {
 }
 
 func openImagePreview(application *app.Application, path string, onClose ...func()) (*app.Window, error) {
-	return openImagePreviewSeed(application, path, gfx.Bitmap{}, onClose...)
+	return openImagePreviewSeed(application, path, gfx.Bitmap{}, nil, onClose...)
 }
 
-func openImagePreviewSeed(application *app.Application, path string, seed gfx.Bitmap, onClose ...func()) (*app.Window, error) {
-	return openProgressiveImagePreview(application, filepath.Base(path)+" — 图片预览", seed, func(ctx context.Context) (gfx.Bitmap, error) {
+func openImagePreviewSeed(application *app.Application, path string, seed gfx.Bitmap, footer func(ui.C), onClose ...func()) (*app.Window, error) {
+	return openProgressiveImagePreviewWithFooter(application, filepath.Base(path)+" — 图片预览", seed, footer, func(ctx context.Context) (gfx.Bitmap, error) {
 		if err := ctx.Err(); err != nil {
 			return gfx.Bitmap{}, err
 		}

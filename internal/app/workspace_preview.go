@@ -19,6 +19,25 @@ func (g *gallery) previewFooter(item OnlineItem) func(ui.C) {
 	}
 }
 
+func (g *gallery) localPreviewFooter(p picture) func(ui.C) {
+	resolution := localMediaResolution(p.path, p.isVideo)
+	return func(c ui.C) {
+		ui.Row(c).FillWidth().Pad(8).Gap(8).Items(ui.Center).Background(c.Theme().Background).Children(func() {
+			ui.Text(c, p.name).Ellipsis().MaxWidth(max(60, c.Bounds().Width-310))
+			if resolution != "" {
+				ui.Text(c, resolution).Muted()
+			}
+			ui.Spacer(c).Grow(1)
+			if desktopPreviewLabel != "预览" && ui.Button(c, desktopPreviewLabel).Clicked() {
+				g.previewLocalOnDesktop(p)
+			}
+			if ui.Button(c, "设为壁纸").Disabled(g.wallpaperBusy(p.path)).Clicked() {
+				g.startLocalWallpaper(p.path, p.isVideo)
+			}
+		})
+	}
+}
+
 func (g *gallery) requestOnlinePreview(item OnlineItem) {
 	if g.application == nil || g.downloads == nil {
 		return
