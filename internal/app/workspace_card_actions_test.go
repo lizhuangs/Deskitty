@@ -11,6 +11,19 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+func TestDetailMainContextMenu(t *testing.T) {
+	g := workspaceTestGallery(t)
+	item := OnlineItem{ID: "42", Title: "测试壁纸", Type: 2}
+	g.tab = 2
+	g.detailPage = &discoveryDetail{item: item}
+	driver := workspaceTestDriver(t, g)
+	clickGalleryControl(t, driver, "壁纸大图 "+item.Title, gfx.PointerButtonSecondary)
+	clickGalleryControl(t, driver, "详情", gfx.PointerButtonPrimary)
+	if g.infoDialog == nil || g.infoDialog.data.ID != item.ID {
+		t.Fatal("detail image menu did not open the current wallpaper information")
+	}
+}
+
 func TestOnlineCardAndRankActions(t *testing.T) {
 	for _, tc := range []struct {
 		name          string

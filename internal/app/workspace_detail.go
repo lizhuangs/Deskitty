@@ -198,7 +198,10 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 	key := "online:" + item.ID
 	height := width * 9 / 16
 	ui.Column(c).Width(width).Gap(8).Children(func() {
-		wallpaperPanel(c, width, height, 16, c.Theme().Background).Background(c.Theme().Card).Center().Children(func() {
+		panelKey := "detail-main:" + item.ID
+		panel := wallpaperPanel(c.Key(panelKey), width, height, 16, c.Theme().Background).Background(c.Theme().Card).Center().
+			Hit(gfx.Item(g.cardIndex(panelKey)+1), "壁纸大图 "+item.Title)
+		panel.Children(func() {
 			if page.player != nil && page.player.Err() == nil {
 				video.View(c, "动态壁纸播放", page.player).Width(width).Height(height)
 			} else if page.image.Pix != nil {
@@ -246,6 +249,7 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 				g.startOnlineDownload(item, true)
 			}
 		})
+		g.onlineCardMenu(c, panel, item, "detail-main")
 		if len(item.Tags) > 0 {
 			ui.Flow(c).FillWidth().Gap(6).Children(func() {
 				for _, tag := range item.Tags {
