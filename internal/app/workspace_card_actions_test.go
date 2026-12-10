@@ -90,6 +90,22 @@ func TestOnlineCardAndRankActions(t *testing.T) {
 				}
 			}
 			want := []string{"预览"}
+			if tc.rank > 0 {
+				if len(menu) != 0 {
+					t.Fatalf("unexpected rank context menu: %q", menu)
+				}
+				if tc.rank == 1 {
+					clickGalleryControl(t, driver, "设为壁纸", gfx.PointerButtonPrimary)
+					if g.intent == 0 || g.detailPage != nil {
+						t.Fatal("rank apply did not use its own action")
+					}
+				}
+				clickGalleryControl(t, driver, label, gfx.PointerButtonPrimary)
+				if g.detailPage == nil || g.detailPage.item.ID != item.ID {
+					t.Fatal("rank card did not open its detail page")
+				}
+				return
+			}
 			if desktopPreviewLabel != "预览" {
 				want = append(want, desktopPreviewLabel)
 			}

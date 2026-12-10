@@ -256,7 +256,7 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 			}
 			for i, item := range items {
 				key := "rank:" + item.ID
-				if hover == gfx.Item(g.cardIndex(key)+1) || hover == gfx.Item(g.cardIndex("preview:"+key)+1) {
+				if hover == gfx.Item(g.cardIndex(key)+1) || hover == gfx.Item(g.cardIndex("preview:"+key)+1) || hover == gfx.Item(g.cardIndex("apply:"+key)+1) {
 					expanded = i
 					break
 				}
@@ -339,8 +339,14 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 		}
 		if expanded {
 			ui.Text(c, fmt.Sprintf("TOP %d", position)).Absolute().Left(10).Top(0).Pad(5).Bold().Background(ui.RGB(255, 195, 61)).Color(ui.RGB(49, 36, 8))
-			ui.Row(c).Absolute().Left(0).Bottom(0).Width(width).Pad(8).Background(ui.RGBA(0, 0, 0, .56)).Children(func() {
-				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().FillWidth()
+			ui.Row(c).Absolute().Left(0).Bottom(0).Width(width).Pad(6).Gap(6).Items(ui.Center).Background(ui.RGBA(0, 0, 0, .56)).Children(func() {
+				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().Grow(1)
+				if height >= 60 {
+					id := gfx.Item(g.cardIndex("apply:rank:"+item.ID) + 1)
+					if ui.Button(c, "设为壁纸").Hit(id, "设为壁纸").Size(80, 26).Pad(0).Radius(13).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76)).Disabled(g.wallpaperBusy(item.ID)).Clicked() {
+						g.startOnlineDownload(item, true)
+					}
+				}
 			})
 		} else {
 			ui.Row(c).Absolute().Left(0).Top(0).Size(width, height).PadLeft(10).PadRight(44).Items(ui.Center).Gap(8).Background(ui.RGBA(0, 0, 0, .52)).Children(func() {
@@ -359,7 +365,6 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 	if card.Clicked() {
 		g.openDiscoveryDetail(item)
 	}
-	g.onlineCardMenu(c, card, item, "")
 }
 
 func (g *gallery) discoveryRetry(c ui.C, message string) {
