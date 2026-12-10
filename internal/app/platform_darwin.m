@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 #import <AVFoundation/AVFoundation.h>
+#import <QuartzCore/QuartzCore.h>
 #import <ServiceManagement/ServiceManagement.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -16,6 +17,103 @@ static void on_main(void (^action)(void)) {
 static char *copy_error(NSError *error, const char *fallback) {
     const char *message = error.localizedDescription.UTF8String;
     return strdup(message == NULL ? fallback : message);
+}
+
+// 每个屏幕独立持有播放器，等待所有屏幕都有画面再切换壁纸。
+@interface DeskittyVideoScreen : NSObject {
+@public
+    NSWindow *window;
+    AVQueuePlayer *player;
+    AVPlayerLooper *looper;
+    AVPlayerLayer *layer;
+}
+@end
+
+@implementation DeskittyVideoScreen
+- (void)dealloc {
+    [window orderOut:nil];
+    [player pause];
+    [looper disableLooping];
+    layer.player = nil;
+    [window close];
+    [window release];
+    [looper release];
+    [player release];
+    [super dealloc];
+}
+@end
+
+void *deskitty_video_open(const char *path) {
+    __block NSMutableDictionary *outputs = nil;
+    on_main(^{
+        @autoreleasepool {
+            NSString *file = [NSString stringWithUTF8String:path];
+            if (!file || !NSScreen.screens.count) return;
+            NSURL *url = [NSURL fileURLWithPath:file];
+            AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+            CMTime duration = asset.duration;
+            if (!CMTIME_IS_NUMERIC(duration) || CMTimeCompare(duration, kCMTimeZero) <= 0 ||
+                ![asset tracksWithMediaType:AVMediaTypeVideo].count) return;
+            outputs = [[NSMutableDictionary alloc] init];
+            for (NSScreen *screen in NSScreen.screens) {
+                DeskittyVideoScreen *output = [[[DeskittyVideoScreen alloc] init] autorelease];
+                NSWindow *window = [[NSWindow alloc] initWithContentRect:screen.frame
+                    styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+                output->window = window;
+                window.releasedWhenClosed = NO;
+                window.level = CGWindowLevelForKey(kCGDesktopWindowLevelKey) + 1;
+                window.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
+                    NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle;
+                window.ignoresMouseEvents = YES;
+                window.hidesOnDeactivate = NO;
+                window.hasShadow = NO;
+                window.excludedFromWindowsMenu = YES;
+                output->player = [[AVQueuePlayer alloc] init];
+                output->player.muted = YES;
+                output->looper = [[AVPlayerLooper playerLooperWithPlayer:output->player
+                    templateItem:[AVPlayerItem playerItemWithAsset:asset]] retain];
+                output->layer = [AVPlayerLayer playerLayerWithPlayer:output->player];
+                output->layer.videoGravity = AVLayerVideoGravityResizeAspectFill;
+                window.contentView.layer = output->layer;
+                window.contentView.wantsLayer = YES;
+                outputs[screen.deviceDescription[@"NSScreenNumber"]] = output;
+                [output->player play];
+            }
+        }
+    });
+    return outputs;
+}
+
+int deskitty_video_state(void *session, int show) {
+    __block int state = 1;
+    on_main(^{
+        @autoreleasepool {
+            NSDictionary *outputs = (NSDictionary *)session;
+            NSArray *screens = NSScreen.screens;
+            if (outputs.count != screens.count) { state = -1; return; }
+            for (NSScreen *screen in screens) {
+                DeskittyVideoScreen *output = outputs[screen.deviceDescription[@"NSScreenNumber"]];
+                if (!output || output->looper.status == AVPlayerLooperStatusFailed ||
+                    output->player.status == AVPlayerStatusFailed ||
+                    output->player.currentItem.status == AVPlayerItemStatusFailed) {
+                    state = -1;
+                    return;
+                }
+                if (!NSEqualRects(output->window.frame, screen.frame))
+                    [output->window setFrame:screen.frame display:YES];
+                if (!output->layer.readyForDisplay) state = 0;
+            }
+            if (show && state == 1) {
+                for (DeskittyVideoScreen *output in outputs.allValues)
+                    [output->window orderFrontRegardless];
+            }
+        }
+    });
+    return state;
+}
+
+void deskitty_video_close(void *session) {
+    on_main(^{ @autoreleasepool { [(NSDictionary *)session release]; } });
 }
 
 char *deskitty_set_wallpaper(const char *path) {

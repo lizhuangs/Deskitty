@@ -17,7 +17,7 @@
 | Deepin 25 X11 x64 | `Deskitty-<版本>-linux-amd64.deb` | 在 Ubuntu x64 runner 上安装 FFmpeg 测试依赖，再运行 `scripts/build-deb.sh`。 |
 | macOS Apple Silicon | `Deskitty-<版本>-macos-arm64.dmg` | 在 Apple Silicon runner 上开启 CGO 原生构建，由 `scripts/build-macos.sh` 创建并挂载验证 DMG。 |
 
-打开 macOS DMG 后，将 `Deskitty.app` 拖到镜像里的「应用程序」快捷方式。macOS 版本支持静态壁纸、视频预览、视频缩略图和系统废纸篓，设置动态桌面壁纸时会提示暂不支持。macOS 应用使用临时签名，未配置 Developer ID 签名和 Apple 公证。Windows 安装包未配置数字签名。
+打开 macOS DMG 后，将 `Deskitty.app` 拖到镜像里的「应用程序」快捷方式。macOS 版本支持静态壁纸、视频动态桌面、视频预览、视频缩略图和系统废纸篓。动态壁纸由运行中的 Deskitty 静音循环播放，停止播放或退出后显示系统壁纸。macOS 应用使用临时签名，未配置 Developer ID 签名和 Apple 公证。Windows 安装包未配置数字签名。
 
 ## 发版步骤
 

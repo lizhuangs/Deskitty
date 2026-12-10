@@ -7,11 +7,16 @@ import (
 	"testing"
 )
 
-func TestDarwinDynamicWallpaperReportsUnsupported(t *testing.T) {
-	session, err := openDesktopVideo(nil, "example.mp4")
-	if session != nil || !errors.Is(err, errDarwinDynamicWallpaper) {
-		t.Fatalf("openDesktopVideo = (%v, %v), want an unsupported error", session, err)
+func TestDarwinDesktopVideoRejectsInvalidPaths(t *testing.T) {
+	dir := t.TempDir()
+	session, err := openDesktopVideo(nil, filepath.Join(dir, "missing.mp4"))
+	if session != nil || !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("missing video: session=%v err=%v", session, err)
 	}
+	if session, err = openDesktopVideo(nil, dir); session != nil || err == nil {
+		t.Fatalf("directory: session=%v err=%v", session, err)
+	}
+	session.close()
 }
 
 func TestDarwinMissingVideoThumbnailFails(t *testing.T) {

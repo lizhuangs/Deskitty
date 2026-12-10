@@ -10,7 +10,7 @@ Deskitty 是一款桌面壁纸管理器，可以集中浏览多个本地目录�
 | --- | --- | --- |
 | Windows x64 | 运行 EXE 安装向导 | 设置静态图片，或在桌面图标后循环播放 MP4 |
 | Deepin 25 x64（DDE、X11） | 使用 apt 安装本地 DEB 包 | 支持静态和动态壁纸。动态播放作用于当前工作区的主显示器，需要启用桌面合成并具备可用的 Vulkan 驱动 |
-| macOS（Apple Silicon） | 打开 DMG，将 Deskitty.app 拖入「应用程序」 | 支持静态桌面壁纸。视频可在应用内预览，暂不支持设为动态桌面 |
+| macOS（Apple Silicon） | 打开 DMG，将 Deskitty.app 拖入「应用程序」 | 支持静态壁纸、视频预览和动态桌面。Deskitty 运行期间，视频可在各显示器的桌面图标下方静音循环播放 |
 
 ## 使用
 

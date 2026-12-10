@@ -1,10 +1,13 @@
 package app
 
 /*
-#cgo LDFLAGS: -framework AppKit -framework AVFoundation -framework CoreMedia -framework CoreGraphics -framework ServiceManagement
+#cgo LDFLAGS: -framework AppKit -framework AVFoundation -framework CoreMedia -framework CoreGraphics -framework QuartzCore -framework ServiceManagement
 #include <stdlib.h>
 
 char *deskitty_set_wallpaper(const char *path);
+void *deskitty_video_open(const char *path);
+int deskitty_video_state(void *session, int show);
+void deskitty_video_close(void *session);
 char *deskitty_set_login_startup(int enabled);
 char *deskitty_trash_file(const char *path);
 int deskitty_minimize_window(const char *title);
@@ -18,6 +21,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"time"
 	"unsafe"
 
 	"github.com/vivaui/viva/app"
@@ -117,18 +121,54 @@ func windowFrameOffset(_ string, _ gfx.Rect) (gfx.Point, float32, bool) {
 
 func windowWorkArea(_ windowGeometry) gfx.Rect { return gfx.Rect{} }
 
-var errDarwinDynamicWallpaper = errors.New("macOS 暂不支持设置动态桌面壁纸")
+type desktopVideo struct{ handle unsafe.Pointer }
 
-type desktopVideo struct{}
-
-func (*desktopVideo) close()                     {}
-func (*desktopVideo) healthy() bool              { return false }
-func (*desktopVideo) backgroundOverridden() bool { return false }
-
-func (*desktopVideo) waitAndAttach(_ *app.Application, done func(error)) {
-	done(errDarwinDynamicWallpaper)
+func (s *desktopVideo) close() {
+	if s != nil && s.handle != nil {
+		C.deskitty_video_close(s.handle)
+		s.handle = nil
+	}
 }
 
-func openDesktopVideo(_ *app.Application, _ string) (*desktopVideo, error) {
-	return nil, errDarwinDynamicWallpaper
+func (s *desktopVideo) healthy() bool {
+	return s != nil && s.handle != nil && C.deskitty_video_state(s.handle, 0) == 1
+}
+func (*desktopVideo) backgroundOverridden() bool { return false }
+
+func (s *desktopVideo) waitAndAttach(application *app.Application, done func(error)) {
+	deadline := time.Now().Add(10 * time.Second)
+	var check func()
+	check = func() {
+		if s.handle != nil {
+			switch C.deskitty_video_state(s.handle, 1) {
+			case 1:
+				done(nil)
+				return
+			case 0:
+				if time.Now().Before(deadline) {
+					application.PostAfter(100*time.Millisecond, check)
+					return
+				}
+			}
+		}
+		done(errors.New("could not display the desktop video"))
+	}
+	check()
+}
+
+func openDesktopVideo(_ *app.Application, path string) (*desktopVideo, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("desktop video must be a regular file")
+	}
+	nativePath := C.CString(path)
+	defer C.free(unsafe.Pointer(nativePath))
+	handle := C.deskitty_video_open(nativePath)
+	if handle == nil {
+		return nil, errors.New("could not open video on the desktop displays")
+	}
+	return &desktopVideo{handle: handle}, nil
 }
