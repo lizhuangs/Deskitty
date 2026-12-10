@@ -50,12 +50,17 @@ func (t *desktopTray) about(c ui.C) {
 		return
 	}
 	ui.Spacer(c).Grow(1)
-	ui.Column(c).FillWidth().Items(ui.Center).Gap(6).Children(func() {
-		ui.Image(c, logoArt(t.logo).bitmap).Size(88, 88)
+	ui.Column(c).FillWidth().Items(ui.Center).Gap(4).Children(func() {
+		ui.Image(c, logoArt(t.logo).bitmap).Size(64, 64)
 		ui.Text(c, "Deskitty").FontSize(24).Bold()
 		ui.Text(c, "把桌面最暖的一角留给你。").Muted()
 		ui.Text(c, "作者：很拽的土豆")
 		ui.Text(c, "联系邮箱：le.z@foxmail.com")
+		ui.Row(c).FillWidth().Center().Gap(8).Children(func() {
+			const projectURL = "https://github.com/lizhuangs/Deskitty"
+			t.aboutLink(c, "项目首页", projectURL)
+			t.aboutLink(c, "下载地址", projectURL+"/releases")
+		})
 	})
 	ui.Spacer(c).Grow(1)
 	ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Pad(12).Radius(12).Background(c.Theme().Muted).Children(func() {
@@ -141,16 +146,20 @@ func (t *desktopTray) releaseNotes(c ui.C) {
 				continue
 			}
 			flush(i)
-			if ui.Button(c, match[1]).Ghost().Color(c.Theme().Primary).Clicked() {
-				if err := app.OpenURL(target.String()); err != nil {
-					t.update.message = "无法打开链接：" + err.Error()
-					t.settingsWake.Invalidate()
-				}
-			}
+			t.aboutLink(c, match[1], target.String())
 		}
 		start = i + 1
 	}
 	flush(len(lines))
+}
+
+func (t *desktopTray) aboutLink(c ui.C, label, target string) {
+	if ui.Button(c, label).Ghost().PadY(0).Color(c.Theme().Primary).Clicked() {
+		if err := app.OpenURL(target); err != nil {
+			t.update.message = "无法打开链接：" + err.Error()
+			t.settingsWake.Invalidate()
+		}
+	}
 }
 
 func (t *desktopTray) checkRelease() {
