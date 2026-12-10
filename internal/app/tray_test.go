@@ -41,6 +41,24 @@ func TestAboutLongReleaseNotesScrollbar(t *testing.T) {
 	t.Fatal("long release notes have no scrollbar")
 }
 
+func TestAboutProjectLinks(t *testing.T) {
+	tray := &desktopTray{settingsTab: "关于"}
+	driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 580, Height: 360}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(driver.Close)
+	for label, target := range map[string]string{
+		"项目首页": "https://github.com/lizhuangs/Deskitty",
+		"下载地址": "https://github.com/lizhuangs/Deskitty/releases",
+	} {
+		clickGalleryControl(t, driver, label, gfx.PointerButtonPrimary)
+		if got, ok := driver.LastOpenedURL(); !ok || got != target {
+			t.Fatalf("%s opened %q, want %q", label, got, target)
+		}
+	}
+}
+
 func TestAboutReleaseNotesTitleAndLink(t *testing.T) {
 	const target = "https://github.com/lizhuangs/Deskitty/compare/v0.0.4...v0.0.5"
 	tray := &desktopTray{update: releaseUpdate{message: "发现新版本", tag: "v0.0.5", notes: "## 功能更新\r\n\r\n[完整代码变更](" + target + ")"}}

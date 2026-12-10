@@ -38,7 +38,7 @@ Linux 默认路径为 `~/.cache/Deskitty/diagnostics/memory.jsonl`（遵循 `XDG
 4. 手动切到静态壁纸，继续等待至少 2 分钟。
 5. 如果出现黑屏或明显内存峰值，记下时间。
 6. 退出程序，收集 `%LOCALAPPDATA%\Deskitty\diagnostics\memory.jsonl`。
-   如果存在 `memory.jsonl.previous`，一并保留。
+   一并保留同目录的编号归档（如 `memory.jsonl.1`）和旧版的 `memory.jsonl.previous`。当前日志达到 1 MiB 后，下次写入时轮转。含当前日志最多保留 30 份，超出时删除最早的归档。
 
 诊断按 15 秒间隔采样，并在视频打开前、首帧就绪及关闭后记录。
 日志只保存在本机，包含素材文件名，不记录视频内容；不开放网络诊断端口。
