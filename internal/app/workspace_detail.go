@@ -227,31 +227,8 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 				g.loadDiscoveryDetail(item)
 			}
 		}
-		ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Children(func() {
-			ui.Wrap(c, item.Title)
-			var options []string
-			for _, key := range []string{"url_4k", "url_2k", "url_1080p"} {
-				if item.Resolutions[key] != "" {
-					options = append(options, key)
-				}
-			}
-			if len(options) > 0 {
-				if page.item.quality == "" {
-					page.item.quality = options[0]
-				}
-				ui.Select(c, &page.item.quality, options, func(key string) string {
-					return strings.ToUpper(strings.TrimPrefix(key, "url_"))
-				}).Width(85).Label("分辨率")
-				item.quality = page.item.quality
-			}
-			ui.Spacer(c).Grow(1)
-			if ui.Button(c, desktopPreviewLabel).Clicked() {
-				g.previewOnDesktop(item)
-			}
-			if ui.Button(c, "设为壁纸").Disabled(g.wallpaperBusy(item.ID)).Clicked() {
-				g.startOnlineDownload(item, true)
-			}
-		})
+		g.wallpaperActionBar(c, &page.item)
+		item.quality = page.item.quality
 		if previewTarget.Clicked() {
 			g.requestOnlinePreview(item)
 		}
@@ -268,6 +245,37 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 		g.wallpaperFeedback(c, item.ID)
 	})
 	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
+}
+
+func (item *OnlineItem) qualityOptions() []string {
+	var options []string
+	for _, key := range []string{"url_4k", "url_2k", "url_1080p"} {
+		if item.Resolutions[key] != "" {
+			options = append(options, key)
+		}
+	}
+	if len(options) > 0 && item.quality == "" {
+		item.quality = options[0]
+	}
+	return options
+}
+
+func (g *gallery) wallpaperActionBar(c ui.C, item *OnlineItem) {
+	ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Children(func() {
+		ui.Wrap(c, item.Title)
+		if options := item.qualityOptions(); len(options) > 0 {
+			ui.Select(c, &item.quality, options, func(key string) string {
+				return strings.ToUpper(strings.TrimPrefix(key, "url_"))
+			}).Width(85).Label("分辨率")
+		}
+		ui.Spacer(c).Grow(1)
+		if ui.Button(c, desktopPreviewLabel).Clicked() {
+			g.previewOnDesktop(*item)
+		}
+		if ui.Button(c, "设为壁纸").Disabled(g.wallpaperBusy(item.ID)).Clicked() {
+			g.startOnlineDownload(*item, true)
+		}
+	})
 }
 
 func (g *gallery) discoveryHot(c ui.C, page *discoveryDetail, width float32, columns int) {

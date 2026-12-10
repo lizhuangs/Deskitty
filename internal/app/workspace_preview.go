@@ -6,10 +6,24 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+func (g *gallery) previewFooter(item OnlineItem) func(ui.C) {
+	quality := item.quality
+	return func(c ui.C) {
+		ui.Column(c).FillWidth().Pad(8).Background(c.Theme().Background).Children(func() {
+			g.wallpaperActionBar(c, &item)
+		})
+		if quality != "" && quality != item.quality {
+			g.requestOnlinePreview(item)
+		}
+		quality = item.quality
+	}
+}
+
 func (g *gallery) requestOnlinePreview(item OnlineItem) {
 	if g.application == nil || g.downloads == nil {
 		return
 	}
+	item.qualityOptions()
 	g.previewIntent++
 	token := g.previewIntent
 	if g.previewCancel != nil {
@@ -57,7 +71,7 @@ func (g *gallery) requestOnlinePreview(item OnlineItem) {
 				}
 				release := manager.Pin(path)
 				loading.Close()
-				window, err := openVideoPreview(g.application, path, release)
+				window, err := openVideoPreviewWithFooter(g.application, path, g.previewFooter(item), release)
 				if err != nil {
 					release()
 					g.status = err.Error()

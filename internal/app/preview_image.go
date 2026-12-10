@@ -10,18 +10,28 @@ import (
 )
 
 type imagePreview struct {
+	footer func(ui.C)
 	bitmap gfx.Bitmap
 	status string
 }
 
 func (p *imagePreview) view(c ui.C) {
 	bounds := c.Bounds()
-	ui.Column(c).Fill().Center().Pad(16).Gap(8).Background(ui.RGB(20, 22, 25)).Children(func() {
-		if p.bitmap.Pix != nil {
-			showImage(c, p.bitmap, max(1, bounds.Width-32), max(1, bounds.Height-64))
+	ui.Column(c).Fill().Background(ui.RGB(20, 22, 25)).Children(func() {
+		height := bounds.Height - 64
+		if p.footer != nil {
+			height -= 52
 		}
-		if p.status != "" {
-			ui.Wrap(c, p.status).Color(ui.RGB(224, 226, 231))
+		ui.Column(c).Grow(1).FillWidth().Clip().Center().Pad(16).Gap(8).Children(func() {
+			if p.bitmap.Pix != nil {
+				showImage(c, p.bitmap, max(1, bounds.Width-32), max(1, height))
+			}
+			if p.status != "" {
+				ui.Wrap(c, p.status).Color(ui.RGB(224, 226, 231))
+			}
+		})
+		if p.footer != nil {
+			p.footer(c)
 		}
 	})
 }
@@ -40,9 +50,13 @@ func openImagePreviewSeed(application *app.Application, path string, seed gfx.Bi
 }
 
 func openProgressiveImagePreview(application *app.Application, title string, seed gfx.Bitmap, load func(context.Context) (gfx.Bitmap, error), onClose ...func()) (*app.Window, error) {
+	return openProgressiveImagePreviewWithFooter(application, title, seed, nil, load, onClose...)
+}
+
+func openProgressiveImagePreviewWithFooter(application *app.Application, title string, seed gfx.Bitmap, footer func(ui.C), load func(context.Context) (gfx.Bitmap, error), onClose ...func()) (*app.Window, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	task := newPreviewTask(onClose)
-	model := &imagePreview{bitmap: seed, status: "正在加载图片…"}
+	model := &imagePreview{bitmap: seed, status: "正在加载图片…", footer: footer}
 	if seed.Pix != nil {
 		model.status = "正在加载高清图…"
 	}

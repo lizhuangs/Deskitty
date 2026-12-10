@@ -96,6 +96,10 @@ func registerPreviewTask(window *app.Window, task *previewTask) {
 }
 
 func openVideoPreview(application *app.Application, path string, onClose ...func()) (*app.Window, error) {
+	return openVideoPreviewWithFooter(application, path, nil, onClose...)
+}
+
+func openVideoPreviewWithFooter(application *app.Application, path string, footer func(ui.C), onClose ...func()) (*app.Window, error) {
 	task := newPreviewTask(onClose)
 	if runtime.GOOS == "windows" {
 		task.uiPost = application.Post
@@ -110,8 +114,11 @@ func openVideoPreview(application *app.Application, path string, onClose ...func
 			application.Post(window.Close)
 		}
 		ui.Column(c).Fill().Background(ui.RGB(20, 22, 25)).Children(func() {
+			if footer != nil {
+				defer footer(c)
+			}
 			if player == nil {
-				ui.Column(c).Fill().Center().Children(func() { ui.Wrap(c, status).Color(ui.RGB(224, 226, 231)) })
+				ui.Column(c).FillWidth().Grow(1).Center().Children(func() { ui.Wrap(c, status).Color(ui.RGB(224, 226, 231)) })
 				return
 			}
 			ui.Stack(c).Grow(1).FillWidth().Children(func() {
