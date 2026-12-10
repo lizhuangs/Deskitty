@@ -45,7 +45,7 @@ func onlineGridWidth(c ui.C) float32 {
 	return max(1, c.Bounds().Width-40-workspaceScrollbarWidth-4)
 }
 
-func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header func(ui.C), render func(ui.C, int, float32)) int {
+func (g *gallery) gridDimensions(c ui.C) (int, float32) {
 	width := min(140+(g.cardSize.Value-30)*420/70, onlineGridWidth(c))
 	columns := max(1, int((c.Bounds().Width-40)/(width+10)))
 	if g.tab != 0 || g.searchPage != nil {
@@ -53,6 +53,11 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 		columns = max(1, int((available+10)/(width+10)))
 		width = (available - float32(columns-1)*10) / float32(columns)
 	}
+	return columns, width
+}
+
+func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header func(ui.C), render func(ui.C, int, float32)) int {
+	columns, width := g.gridDimensions(c)
 	rows := (count + columns - 1) / columns
 	collection := g.searchPage != nil && state == &g.searchPage.list && g.searchPage.tagID != 0
 	mixed := (header != nil || collection) && columns >= 3

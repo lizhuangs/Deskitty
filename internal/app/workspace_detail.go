@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strings"
 
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -56,6 +57,17 @@ func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
 		if detail.Title == "" {
 			detail.Title = item.Title
 		}
+		if len(detail.Tags) == 0 {
+			detail.Tags = item.Tags
+		}
+		for key, url := range item.Resolutions {
+			if detail.Resolutions == nil {
+				detail.Resolutions = make(map[string]string)
+			}
+			if detail.Resolutions[key] == "" {
+				detail.Resolutions[key] = url
+			}
+		}
 		g.post(func() {
 			if g.detailPage != page || ctx.Err() != nil {
 				return
@@ -109,11 +121,13 @@ func (g *gallery) backDiscoveryDetail() {
 
 func (g *gallery) discoveryDetailPage(c ui.C) {
 	page := g.detailPage
-	ui.Row(c).Items(ui.Center).Gap(10).Children(func() {
+	ui.Row(c).FillWidth().Items(ui.Center).Gap(10).Children(func() {
 		if ui.Button(c, "返回").Clicked() {
 			g.backDiscoveryDetail()
 		}
 		ui.Text(c, "壁纸详情")
+		ui.Spacer(c).Grow(1)
+		g.displayOptions(c)
 	})
 	if g.detailPage != page {
 		return
@@ -160,8 +174,7 @@ func (g *gallery) discoveryDetailPage(c ui.C) {
 			case len(page.similar) == 0 && page.relatedError == "":
 				ui.Text(c, "暂无相似壁纸").Muted()
 			default:
-				columns := max(1, min(4, int((width+10)/190)))
-				w := (width - float32(columns-1)*10) / float32(columns)
+				columns, w := g.gridDimensions(c)
 				for i := 0; i < len(page.similar); i += columns {
 					ui.Row(c).Gap(10).Children(func() {
 						for _, item := range page.similar[i:min(i+columns, len(page.similar))] {
@@ -196,7 +209,6 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 				ui.Text(c, "壁纸封面").Muted()
 			}
 		})
-		ui.Wrap(c, item.Title)
 		if page.imageError {
 			ui.Text(c, "高清图加载失败").Muted()
 			if ui.Button(c, "重试高清图").Clicked() {
@@ -209,7 +221,24 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 				g.loadDiscoveryDetail(item)
 			}
 		}
-		ui.Row(c).Gap(8).Children(func() {
+		ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Children(func() {
+			ui.Wrap(c, item.Title)
+			var options []string
+			for _, key := range []string{"url_4k", "url_2k", "url_1080p"} {
+				if item.Resolutions[key] != "" {
+					options = append(options, key)
+				}
+			}
+			if len(options) > 0 {
+				if page.item.quality == "" {
+					page.item.quality = options[0]
+				}
+				ui.Select(c, &page.item.quality, options, func(key string) string {
+					return strings.ToUpper(strings.TrimPrefix(key, "url_"))
+				}).Width(85).Label("分辨率")
+				item.quality = page.item.quality
+			}
+			ui.Spacer(c).Grow(1)
 			if ui.Button(c, desktopPreviewLabel).Clicked() {
 				g.previewOnDesktop(item)
 			}
@@ -217,6 +246,15 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 				g.startOnlineDownload(item, true)
 			}
 		})
+		if len(item.Tags) > 0 {
+			ui.Flow(c).FillWidth().Gap(6).Children(func() {
+				for _, tag := range item.Tags {
+					if tag.Name != "" {
+						ui.Text(c, tag.Name).Pad(5).Radius(12).Background(c.Theme().Card)
+					}
+				}
+			})
+		}
 		g.wallpaperFeedback(c, item.ID)
 	})
 	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})

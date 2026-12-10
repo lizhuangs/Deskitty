@@ -56,10 +56,16 @@ func (m *DownloadManager) folder(item OnlineItem, purpose string) string {
 		kind = "dynamic"
 	}
 	if purpose == "full" {
+		if item.quality != "" {
+			return filepath.Join(m.DownloadDir, kind, item.quality)
+		}
 		return filepath.Join(m.DownloadDir, kind)
 	}
 	if purpose == "preview" && item.Type == 1 {
 		purpose = "preview-hd"
+	}
+	if purpose != "cover" && item.quality != "" {
+		return filepath.Join(m.CacheDir, purpose, kind, item.quality)
 	}
 	return filepath.Join(m.CacheDir, purpose, kind)
 }
@@ -124,7 +130,7 @@ func (m *DownloadManager) Fetch(ctx context.Context, item OnlineItem, purpose st
 	if p := m.existing(item, purpose); p != "" {
 		return p, nil
 	}
-	key := fmt.Sprintf("%d/%s/%s", item.Type, item.ID, purpose)
+	key := fmt.Sprintf("%d/%s/%s/%s", item.Type, item.ID, purpose, item.quality)
 	for {
 		if err := ctx.Err(); err != nil {
 			return "", err
@@ -170,7 +176,9 @@ func (m *DownloadManager) fetch(ctx context.Context, item OnlineItem, purpose st
 			return "", err
 		}
 		url = detail.CosURL
-		if purpose == "full" {
+		if item.quality != "" {
+			url = fullWallpaperURL(detail, item)
+		} else if purpose == "full" {
 			url = fullWallpaperURL(detail, item)
 			if strings.TrimSpace(item.Title) == "" {
 				item.Title = detail.Title
@@ -200,6 +208,12 @@ func (m *DownloadManager) fetch(ctx context.Context, item OnlineItem, purpose st
 }
 
 func fullWallpaperURL(detail, item OnlineItem) string {
+	if item.quality != "" {
+		if url := detail.Resolutions[item.quality]; url != "" {
+			return url
+		}
+		return item.Resolutions[item.quality]
+	}
 	resolutions := []string{"url_4k", "url_2k"}
 	if item.Type == 1 {
 		resolutions = append(resolutions, "url_1080p")

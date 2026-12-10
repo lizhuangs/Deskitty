@@ -123,6 +123,21 @@ func TestOnlineDownloadSeparatesCacheAndFull(t *testing.T) {
 	}
 }
 
+func TestSelectedWallpaperQuality(t *testing.T) {
+	m := NewDownloadManager(nil, t.TempDir(), t.TempDir())
+	item := OnlineItem{ID: "42", Type: 1, Resolutions: map[string]string{"url_4k": "high", "url_2k": "medium"}}
+	selected := item
+	selected.quality = "url_2k"
+	if got := fullWallpaperURL(item, selected); got != "medium" {
+		t.Fatalf("selected URL = %q", got)
+	}
+	for _, purpose := range []string{"full", "preview"} {
+		if m.folder(item, purpose) == m.folder(selected, purpose) {
+			t.Fatalf("shared %s folder for distinct resolutions", purpose)
+		}
+	}
+}
+
 func TestOnlineVideoUsesPreviewAndFullResolution(t *testing.T) {
 	// 三个完整顶层 box 用于验证下载器的 MP4 容器完整性检查。
 	media := []byte{0, 0, 0, 16, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 0, 0, 0, 0, 0, 9, 'm', 'o', 'o', 'v', 0, 0, 0, 0, 9, 'm', 'd', 'a', 't', 1}
