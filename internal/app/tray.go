@@ -175,7 +175,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 		ui.Column(c).Fill().Children(func() {
 			windowTitlebar(c, tr(title), nil)
 			ui.Row(c).Grow(1).FillWidth().Children(func() {
-				ui.Column(c).Width(120).Shrink(0).FillHeight().PadSides(16, 8, 8, 8).Gap(4).Background(c.Theme().Background).Children(func() {
+				ui.Column(c).MinWidth(120).Shrink(0).FillHeight().PadSides(16, 8, 8, 8).Gap(4).Background(c.Theme().Background).Children(func() {
 					for _, name := range []string{"壁纸切换", "下载目录", "主题", "语言", "诊断", "高级", "关于"} {
 						item := ui.Row(c).FillWidth().Radius(8)
 						if t.settingsTab == name {
