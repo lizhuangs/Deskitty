@@ -161,6 +161,7 @@ type desktopVideo struct {
 	player          *video.Player
 	handle, host    uintptr
 	frames          uint64
+	pausedHidden    bool
 	closing, closed bool
 	retired         func()
 }
@@ -180,7 +181,19 @@ func (session *desktopVideo) healthy() bool {
 		return false
 	}
 	visible, _, _ := windowVisible.Call(session.host)
-	return visible != 0
+	if visible == 0 {
+		return false
+	}
+	hidden := wallpaperHidden(session.handle, session.host)
+	if hidden != session.pausedHidden {
+		if hidden {
+			session.player.Pause()
+		} else {
+			session.player.Play()
+		}
+		session.pausedHidden = hidden
+	}
+	return true
 }
 
 func openDesktopVideo(application *app.Application, path string) (*desktopVideo, error) {
