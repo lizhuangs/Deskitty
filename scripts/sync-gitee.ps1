@@ -50,7 +50,8 @@ foreach ($suffix in 'windows-amd64.exe','linux-amd64.deb','macos-arm64.dmg') {
         throw "Unexpected Gitee attachment for $($file.Name)."
     }
     $copy = Join-Path $Directory "gitee-$($file.Name)"
-    Invoke-WebRequest $attachment[0].browser_download_url -OutFile $copy
+    curl --fail --silent --show-error --location --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 --output $copy -- $attachment[0].browser_download_url
+    if ($LASTEXITCODE) { throw "Could not download $($file.Name) from Gitee for verification." }
     if ((Get-FileHash $copy).Hash -ne (Get-FileHash $file).Hash) { throw "Gitee checksum mismatch for $($file.Name)." }
     Write-Output "Verified $($file.Name)"
 }
