@@ -2,9 +2,11 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/version"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -182,6 +184,10 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 	failed := releaseUpdate{message: "无法获取 GitHub 正式版本，请稍后重试。"}
 	resp, err := client.Get(releaseAPI)
 	if err != nil {
+		var op *net.OpError
+		if errors.As(err, &op) && op.Op == "proxyconnect" {
+			return releaseUpdate{message: "无法连接代理，请检查代理是否已开启。"}
+		}
 		return releaseUpdate{message: "版本检查失败：" + networkCause(err).Error()}
 	}
 	defer resp.Body.Close()

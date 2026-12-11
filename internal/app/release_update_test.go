@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,15 @@ import (
 	"testing/synctest"
 	"time"
 )
+
+func TestReleaseProxyConnectionFailure(t *testing.T) {
+	client := &http.Client{Transport: onlineRoundTripFunc(func(*http.Request) (*http.Response, error) {
+		return nil, &net.OpError{Op: "proxyconnect", Net: "tcp", Err: fmt.Errorf("connection refused")}
+	})}
+	if got := latestRelease(client, "0.0.15").message; got != "无法连接代理，请检查代理是否已开启。" {
+		t.Fatalf("unexpected message: %q", got)
+	}
+}
 
 func TestReleaseVersionStatus(t *testing.T) {
 	client := &http.Client{Transport: onlineRoundTripFunc(func(r *http.Request) (*http.Response, error) {
