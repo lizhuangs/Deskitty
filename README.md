@@ -2,6 +2,10 @@
 
 Deskitty 是一款桌面壁纸管理器，可以集中浏览多个本地目录里的图片和视频，也可以搜索、预览和下载在线壁纸。你可以手动挑选桌面背景，也可以让 Deskitty 定时从收藏中换一张。
 
+![英文动态壁纸发现页，展示分类、轮播壁纸和热门榜单](docs/screenshots/discover-en.png)
+
+![中文静态壁纸详情页，展示「林荫街角小屋」的预览和相似壁纸推荐](docs/screenshots/wallpaper-detail-zh.png)
+
 ## 安装与平台支持
 
 从 [GitHub Releases](https://github.com/lizhuangs/Deskitty/releases) 下载对应平台的安装包。
