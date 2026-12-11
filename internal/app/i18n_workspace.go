@@ -2,6 +2,12 @@ package app
 
 func init() {
 	registerTranslations(map[string][4]string{
+		"用此文件夹轮换":     {"Rotate this folder", "用此資料夾輪換", "このフォルダーで切り替え", "이 폴더로 배경 화면 전환"},
+		"选择文件夹":       {"Choose folders", "選擇資料夾", "フォルダーを選択", "폴더 선택"},
+		"选择壁纸":        {"Choose wallpapers", "選擇桌布", "壁紙を選択", "배경 화면 선택"},
+		"使用所选项（%d）":   {"Use selection (%d)", "使用所選項目（%d）", "選択した項目を使用（%d）", "선택 항목 사용 (%d)"},
+		"已选 %d 张壁纸":   {"%d wallpapers selected", "已選 %d 張桌布", "選択中の壁紙 %d 枚", "선택한 배경 화면 %d개"},
+		"正在轮换：%s":     {"Rotating: %s", "正在輪換：%s", "切り替え中：%s", "전환 중: %s"},
 		"预览 ":         {"Preview ", "預覽 ", "プレビュー ", "미리 보기 "},
 		"动态":          {"Live", "動態", "ライブ", "동적"},
 		"壁纸下载进度":      {"Wallpaper download progress", "桌布下載進度", "壁紙のダウンロード状況", "배경 화면 다운로드 진행률"},

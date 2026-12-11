@@ -214,7 +214,10 @@ func (l *localLibrary) RemoveDirectory(path string) error {
 }
 
 func (l *localLibrary) Snapshot(scope string) []picture {
-	missing := l.pruneMissing(scope)
+	return l.indexedPictures(scope, l.pruneMissing(scope))
+}
+
+func (l *localLibrary) indexedPictures(scope string, missing map[string]bool) []picture {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	seen := make(map[string]bool)

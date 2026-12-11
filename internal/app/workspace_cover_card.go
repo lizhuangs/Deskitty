@@ -51,7 +51,7 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 			})
 		}
 		pointerOnCard := hover == cardID || hover == applyID || (preview != nil && hover == gfx.Item(g.cardIndex("preview:"+key)+1))
-		if pointerOnCard && !(feedback.busy && feedback.token != 0) {
+		if apply != nil && pointerOnCard && !(feedback.busy && feedback.token != 0) {
 			buttonHeight, bottom := float32(29), float32(8)
 			if compactFeedback {
 				buttonHeight, bottom = 24, 3

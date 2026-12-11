@@ -9,14 +9,47 @@ import (
 )
 
 type wallpaperPreferences struct {
-	Interval            string          `json:"interval"`
-	Source              wallpaperSource `json:"source,omitempty"`
-	Dynamic             bool            `json:"dynamic"`
-	Static              bool            `json:"static"`
-	Favorites           bool            `json:"favorites"`
-	Autostart           bool            `json:"autostart"`
-	Launch              string          `json:"launch"`
-	DiagnosticsDisabled bool            `json:"memory_diagnostics_disabled,omitempty"`
+	Selection           *rotationSelection `json:"local_selection,omitempty"`
+	Interval            string             `json:"interval"`
+	Source              wallpaperSource    `json:"source,omitempty"`
+	Dynamic             bool               `json:"dynamic"`
+	Static              bool               `json:"static"`
+	Favorites           bool               `json:"favorites"`
+	Autostart           bool               `json:"autostart"`
+	Launch              string             `json:"launch"`
+	DiagnosticsDisabled bool               `json:"memory_diagnostics_disabled,omitempty"`
+}
+
+// 保存后只读。改变选择时整体替换，以便后台轮换安全使用原来的快照。
+type rotationSelection struct {
+	Folders bool     `json:"folders,omitempty"`
+	Paths   []string `json:"paths"`
+}
+
+func (p wallpaperPreferences) libraryCandidates(l *localLibrary) []scheduledWallpaper {
+	if p.Source != sourceLocal || p.Selection == nil {
+		return p.localCandidates(l.Snapshot(""))
+	}
+	if p.Selection.Folders {
+		var candidates []scheduledWallpaper
+		for _, folder := range p.Selection.Paths {
+			if folder != "" {
+				candidates = append(candidates, p.localCandidates(l.Snapshot(folder))...)
+			}
+		}
+		return candidates
+	}
+	selected := make(map[string]bool, len(p.Selection.Paths))
+	for _, path := range p.Selection.Paths {
+		selected[path] = true
+	}
+	var pictures []picture
+	for _, pic := range l.Snapshot("") {
+		if selected[pic.path] {
+			pictures = append(pictures, pic)
+		}
+	}
+	return p.localCandidates(pictures)
 }
 
 type wallpaperSource string
@@ -242,7 +275,7 @@ func (s *wallpaperSchedule) navigate(g *gallery, step int) {
 }
 
 func (p wallpaperPreferences) rotationSources(manual bool) wallpaperPreferences {
-	if manual && p.Interval == "" {
+	if manual && p.Interval == "" && !(p.Source == sourceLocal && p.Selection != nil) {
 		return wallpaperPreferences{Source: sourceAll, Dynamic: true, Static: true}
 	}
 	return p
@@ -270,7 +303,7 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 		defer cancel()
 		var local []scheduledWallpaper
 		if prefs.Source != sourceOnline && library != nil {
-			local = prefs.localCandidates(library.Snapshot(""))
+			local = prefs.libraryCandidates(library)
 		}
 		candidates := append([]scheduledWallpaper(nil), local...)
 		var loadErr error
