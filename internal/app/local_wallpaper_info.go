@@ -9,8 +9,8 @@ import (
 
 func localWallpaperInfo(ctx context.Context, library *localLibrary, p picture) wallpaperInfoData {
 	info := wallpaperInfoData{
-		Title: filepath.Base(p.path), Resolution: "未知", Size: "未知",
-		Downloaded: "无下载记录", ID: "未知",
+		Title: filepath.Base(p.path), Resolution: tr("未知"), Size: tr("未知"),
+		Downloaded: tr("无下载记录"), ID: tr("未知"),
 	}
 	stat, err := os.Stat(p.path)
 	if err != nil || !stat.Mode().IsRegular() || ctx.Err() != nil {

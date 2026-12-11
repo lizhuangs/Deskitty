@@ -28,7 +28,7 @@ func clearMemoryDiagnostics() error {
 	memoryDiagnostics.Lock()
 	defer memoryDiagnostics.Unlock()
 	if memoryDiagnostics.path == "" {
-		return errors.New("日志位置不可用")
+		return errors.New(tr("日志位置不可用"))
 	}
 	archives, result := diagnosticArchives(memoryDiagnostics.path)
 	paths := []string{memoryDiagnostics.path}

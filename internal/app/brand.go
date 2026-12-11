@@ -86,12 +86,12 @@ func (t *desktopTray) logoPicker(c ui.C) {
 	}
 	t.logoChoice = knownLogo(t.logo)
 	ui.Row(c).FillWidth().Items(ui.Center).Gap(12).Children(func() {
-		ui.Text(c, "应用图标")
-		ui.Select(c, &t.logoChoice, logoIDs, func(id string) string { return logoNames[id] }).Grow(1).Label("应用图标")
+		ui.Text(c, tr("应用图标"))
+		ui.Select(c, &t.logoChoice, logoIDs, func(id string) string { return tr(logoNames[id]) }).Grow(1).Label(tr("应用图标"))
 	})
 	if t.logoChoice != knownLogo(t.logo) {
 		if err := t.selectLogo(t.logoChoice); err != nil {
-			t.logoMessage = "图标切换失败：" + err.Error()
+			t.logoMessage = tr("图标切换失败：") + err.Error()
 		} else {
 			t.logoMessage = ""
 		}
@@ -101,7 +101,7 @@ func (t *desktopTray) logoPicker(c ui.C) {
 
 func (t *desktopTray) selectLogo(id string) error {
 	if t.gallery == nil || t.gallery.library == nil {
-		return errors.New("设置存储不可用")
+		return errors.New(tr("设置存储不可用"))
 	}
 	old := knownLogo(t.logo)
 	if err := t.applyLogo(id); err != nil {

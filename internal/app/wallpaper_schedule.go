@@ -46,7 +46,7 @@ var scheduleIntervals = []struct {
 	id, label string
 	delay     time.Duration
 }{
-	{"", "关闭", 0}, {"startup", "每次启动", 0},
+	{"", "不启用", 0}, {"startup", "每次启动", 0},
 	{"1m", "1 分钟", time.Minute}, {"5m", "5 分钟", 5 * time.Minute},
 	{"10m", "10 分钟", 10 * time.Minute}, {"20m", "20 分钟", 20 * time.Minute},
 	{"30m", "30 分钟", 30 * time.Minute}, {"1h", "1 小时", time.Hour},
@@ -65,15 +65,15 @@ func (p wallpaperPreferences) delay() time.Duration {
 
 func (p wallpaperPreferences) validate() error {
 	if p.Interval != "" && p.Interval != "startup" && p.delay() == 0 {
-		return errors.New("未知的切换频率")
+		return errors.New(tr("未知的切换频率"))
 	}
 	switch p.Source {
 	case sourceOnline, sourceLocal, sourceAll:
 	default:
-		return errors.New("未知的壁纸来源")
+		return errors.New(tr("未知的壁纸来源"))
 	}
 	if p.Interval != "" && !p.Dynamic && !p.Static && !(p.includesOnline() && p.Favorites) {
-		return errors.New("请至少选择一种壁纸类型")
+		return errors.New(tr("请至少选择一种壁纸类型"))
 	}
 	return nil
 }
@@ -245,9 +245,9 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 			if err != nil {
 				finish(err)
 				log.Printf("Rotate wallpaper: %v", err)
-				g.status = "切换壁纸失败，请检查网络和壁纸来源。"
+				g.status = tr("切换壁纸失败，请检查网络和壁纸来源。")
 				if prefs.Source == sourceLocal {
-					g.status = "本地目录没有符合所选类型的壁纸，已保留当前壁纸。"
+					g.status = tr("本地目录没有符合所选类型的壁纸，已保留当前壁纸。")
 				}
 			} else {
 				g.syncLocal()

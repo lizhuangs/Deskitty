@@ -9,7 +9,7 @@ import (
 // 标题、类型和操作共用封面的边界，窗口缩放时仍然贴在图内。
 func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, width float32, bitmap gfx.Bitmap, dynamic bool, feedback downloadStatus, apply, preview func(), tags ...wallpaperTag) ui.Box {
 	height := width * 9 / 16
-	card := wallpaperPanel(c.Key(key), width, height, 16, c.Theme().Background).Background(ui.RGB(39, 46, 50)).Hit(cardID, "预览 "+title)
+	card := wallpaperPanel(c.Key(key), width, height, 16, c.Theme().Background).Background(ui.RGB(39, 46, 50)).Hit(cardID, tr("预览 ")+title)
 	applyID := gfx.Item(g.cardIndex("apply:"+key) + 1)
 	hover := c.Canvas().Hovered()
 	white := ui.RGB(255, 255, 255)
@@ -19,7 +19,7 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 			wallpaperCover(c, bitmap, width, height)
 		}
 		if dynamic {
-			ui.Text(c, "动态").Absolute().Left(6).Top(5).Color(white).FontSize(12).PadX(7).PadY(2).Radius(12).Background(glass)
+			ui.Text(c, tr("动态")).Absolute().Left(6).Top(5).Color(white).FontSize(12).PadX(7).PadY(2).Radius(12).Background(glass)
 		}
 		if preview != nil && g.coverPreviewButton(c, key, width < 145, 24).Absolute().Right(6).Top(5).Clicked() {
 			preview()
@@ -60,7 +60,7 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 			if slideCount > 1 || hero && len(tags) > 0 {
 				bottom = 32
 			}
-			button := ui.Button(c, "设为壁纸").Hit(applyID, "设为壁纸").Absolute().Right(8).Bottom(bottom).Width(buttonWidth).Height(buttonHeight).Pad(0).Radius(15).Color(white).Background(glass)
+			button := ui.Button(c, tr("设为壁纸")).Hit(applyID, tr("设为壁纸")).Absolute().Right(8).Bottom(bottom).Width(buttonWidth).Height(buttonHeight).Pad(0).Radius(15).Color(white).Background(glass)
 			button.Hover(ui.Look{}.Color(white).Background(gfx.RGBA(18, 26, 29, 0.84)))
 			if button.Clicked() {
 				apply()
@@ -104,7 +104,7 @@ var cardPreviewIcon = gfx.Icon{
 
 func (g *gallery) coverPreviewButton(c ui.C, key string, compact bool, height float32) ui.Box {
 	id := gfx.Item(g.cardIndex("preview:"+key) + 1)
-	button := ui.Button(c, desktopPreviewLabel).Hit(id, desktopPreviewLabel).Icon(cardPreviewIcon).Pad(0).Height(height).Radius(height / 2).FontSize(12).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76))
+	button := ui.Button(c, tr(desktopPreviewLabel)).Hit(id, tr(desktopPreviewLabel)).Icon(cardPreviewIcon).Pad(0).Height(height).Radius(height / 2).FontSize(12).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76))
 	if compact {
 		return button.IconOnly().Width(30)
 	}
@@ -123,8 +123,8 @@ func wallpaperProgress(c ui.C, state downloadStatus) {
 		return
 	}
 	if state.fetching && state.total > 0 {
-		ui.Progress(c, float32(state.done)/float32(state.total)).Label("壁纸下载进度").FillWidth()
+		ui.Progress(c, float32(state.done)/float32(state.total)).Label(tr("壁纸下载进度")).FillWidth()
 	} else {
-		ui.Progress(c, 0).Label("壁纸处理进度").FillWidth().Indeterminate()
+		ui.Progress(c, 0).Label(tr("壁纸处理进度")).FillWidth().Indeterminate()
 	}
 }

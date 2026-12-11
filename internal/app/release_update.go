@@ -41,12 +41,12 @@ type releaseUpdate struct {
 func (t *desktopTray) about(c ui.C) {
 	if t.showReleaseNotes && t.update.tag != "" {
 		ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
-			ui.Text(c, t.update.tag+" 更新说明").Bold().Grow(1)
-			if ui.Button(c, "返回关于").Ghost().Clicked() {
+			ui.Text(c, fmt.Sprintf(tr("%s 更新说明"), t.update.tag)).Bold().Grow(1)
+			if ui.Button(c, tr("返回关于")).Ghost().Clicked() {
 				t.showReleaseNotes = false
 			}
 		})
-		ui.Scroll(c).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(workspaceScrollbarWidth).ScrollbarLabels("更新说明滚动条", "").Children(func() {
+		ui.Scroll(c).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(workspaceScrollbarWidth).ScrollbarLabels(tr("更新说明滚动条"), "").Children(func() {
 			ui.Column(c).FillWidth().Pad(8).Gap(8).Children(func() { t.releaseNotes(c) })
 		})
 		return
@@ -55,27 +55,27 @@ func (t *desktopTray) about(c ui.C) {
 	ui.Column(c).FillWidth().Items(ui.Center).Gap(4).Children(func() {
 		ui.Image(c, logoArt(t.logo).bitmap).Size(64, 64)
 		ui.Text(c, "Deskitty").FontSize(24).Bold()
-		ui.Text(c, "把桌面最暖的一角留给你。").Muted()
-		ui.Text(c, "作者：很拽的土豆")
-		ui.Text(c, "联系邮箱：le.z@foxmail.com")
+		ui.Text(c, tr("把桌面最暖的一角留给你。")).Muted()
+		ui.Text(c, tr("作者：很拽的土豆"))
+		ui.Text(c, tr("联系邮箱：le.z@foxmail.com"))
 		ui.Row(c).FillWidth().Center().Gap(8).Children(func() {
 			const projectURL = "https://github.com/lizhuangs/Deskitty"
-			t.aboutLink(c, "项目首页", projectURL)
-			t.aboutLink(c, "下载地址", projectURL+"/releases")
+			t.aboutLink(c, tr("项目首页"), projectURL)
+			t.aboutLink(c, tr("下载地址"), projectURL+"/releases")
 		})
 	})
 	ui.Spacer(c).Grow(1)
 	ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Pad(12).Radius(12).Background(c.Theme().Muted).Children(func() {
 		ui.Column(c).Grow(1).Gap(4).Children(func() {
-			ui.Text(c, "版本 "+t.version)
+			ui.Text(c, tr("版本 ")+t.version)
 			if t.update.message != "" {
 				ui.Wrap(c, t.update.message).Muted()
 			}
 		})
-		if t.update.tag != "" && ui.Button(c, "更新说明").Ghost().Clicked() {
+		if t.update.tag != "" && ui.Button(c, tr("更新说明")).Ghost().Clicked() {
 			t.showReleaseNotes = true
 		}
-		if ui.Button(c, "检查更新").Secondary().Disabled(t.update.busy).Clicked() {
+		if ui.Button(c, tr("检查更新")).Secondary().Disabled(t.update.busy).Clicked() {
 			t.checkRelease()
 		}
 	})
@@ -83,10 +83,10 @@ func (t *desktopTray) about(c ui.C) {
 		ui.Progress(c, float32(p.bytes)/float32(p.total)).FillWidth()
 		ui.Text(c, fmt.Sprintf("%.1f%%　%.2f / %.2f MiB　%.1f KiB/s", 100*float64(p.bytes)/float64(p.total), float64(p.bytes)/(1<<20), float64(p.total)/(1<<20), p.speed/1024))
 	}
-	if t.update.asset.URL != "" && ui.Button(c, "下载并安装更新").Disabled(t.update.busy).Clicked() {
+	if t.update.asset.URL != "" && ui.Button(c, tr("下载并安装更新")).Disabled(t.update.busy).Clicked() {
 		asset := t.update.asset
 		t.update.busy = true
-		t.update.message = "正在连接下载服务器…"
+		t.update.message = tr("正在连接下载服务器…")
 		t.update.progress = downloadProgress{total: asset.Size}
 		proxy := t.updateProxy()
 		go func() {
@@ -104,12 +104,12 @@ func (t *desktopTray) about(c ui.C) {
 					t.gallery.application.Quit()
 					return
 				}
-				err = fmt.Errorf("启动更新助手失败：%w", err)
+				err = fmt.Errorf(tr("启动更新助手失败：%w"), err)
 				os.RemoveAll(filepath.Dir(path))
 			}
 			t.gallery.application.Post(func() {
 				t.update.busy = false
-				t.update.message = "更新失败：" + err.Error()
+				t.update.message = tr("更新失败：") + err.Error()
 				t.update.progress.speed = 0
 				t.settingsWake.Invalidate()
 			})
@@ -158,14 +158,14 @@ func (t *desktopTray) releaseNotes(c ui.C) {
 func (t *desktopTray) aboutLink(c ui.C, label, target string) {
 	if ui.Button(c, label).Ghost().PadY(0).Color(c.Theme().Primary).Clicked() {
 		if err := app.OpenURL(target); err != nil {
-			t.update.message = "无法打开链接：" + err.Error()
+			t.update.message = tr("无法打开链接：") + err.Error()
 			t.settingsWake.Invalidate()
 		}
 	}
 }
 
 func (t *desktopTray) checkRelease() {
-	t.update = releaseUpdate{busy: true, message: "正在检查最新版本…"}
+	t.update = releaseUpdate{busy: true, message: tr("正在检查最新版本…")}
 	proxy := t.updateProxy()
 	go func() {
 		client, err := updateHTTPClient(proxy, 20*time.Second)
@@ -181,14 +181,14 @@ func (t *desktopTray) checkRelease() {
 }
 
 func latestRelease(client *http.Client, current string) releaseUpdate {
-	failed := releaseUpdate{message: "无法获取 GitHub 正式版本，请稍后重试。"}
+	failed := releaseUpdate{message: tr("无法获取 GitHub 正式版本，请稍后重试。")}
 	resp, err := client.Get(releaseAPI)
 	if err != nil {
 		var op *net.OpError
 		if errors.As(err, &op) && op.Op == "proxyconnect" {
-			return releaseUpdate{message: "无法连接代理，请检查代理是否已开启。"}
+			return releaseUpdate{message: tr("无法连接代理，请检查代理是否已开启。")}
 		}
-		return releaseUpdate{message: "版本检查失败：" + networkCause(err).Error()}
+		return releaseUpdate{message: tr("版本检查失败：") + networkCause(err).Error()}
 	}
 	defer resp.Body.Close()
 	var info struct {
@@ -197,10 +197,10 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 		Body   string
 	}
 	if resp.StatusCode != 200 {
-		return releaseUpdate{message: fmt.Sprintf("版本检查失败：HTTP %d", resp.StatusCode)}
+		return releaseUpdate{message: fmt.Sprintf(tr("版本检查失败：HTTP %d"), resp.StatusCode)}
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info); err != nil {
-		return releaseUpdate{message: "版本信息解析失败：" + err.Error()}
+		return releaseUpdate{message: tr("版本信息解析失败：") + err.Error()}
 	}
 	latest := strings.TrimPrefix(info.Tag, "v")
 	if !releaseNumber.MatchString(latest) {
@@ -208,23 +208,23 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 	}
 	result := releaseUpdate{tag: info.Tag, notes: strings.TrimSpace(info.Body)}
 	if result.notes == "" {
-		result.notes = "此版本暂未提供更新说明。"
+		result.notes = tr("此版本暂未提供更新说明。")
 	}
 	if !releaseNumber.MatchString(current) {
-		result.message = "当前为开发版本，最新正式版本为 " + info.Tag
+		result.message = fmt.Sprintf(tr("当前为开发版本，最新正式版本为 %s"), info.Tag)
 		return result
 	}
 	if version.Compare("go"+current, "go"+latest) >= 0 {
-		result.message = "当前已是最新版本。"
+		result.message = tr("当前已是最新版本。")
 		return result
 	}
-	result.message = "发现新版本 " + info.Tag + "，可前往 GitHub Releases 下载。"
+	result.message = fmt.Sprintf(tr("发现新版本 %s，可前往 GitHub Releases 下载。"), info.Tag)
 	versionedInstaller := "Deskitty-" + latest + "-windows-amd64.exe"
 	previousInstaller := "Deskitty-Setup-v" + latest + "-x64.exe"
 	for _, asset := range info.Assets {
 		if runtime.GOOS == "windows" && (asset.Name == versionedInstaller || asset.Name == previousInstaller || asset.Name == installerName) && asset.URL == "https://github.com/lizhuangs/Deskitty/releases/download/"+info.Tag+"/"+asset.Name {
 			result.asset = asset
-			result.message = "发现新版本 " + info.Tag + "。确认安装后将关闭 Deskitty 并覆盖当前版本。"
+			result.message = fmt.Sprintf(tr("发现新版本 %s。确认安装后将关闭 Deskitty 并覆盖当前版本。"), info.Tag)
 			break
 		}
 	}

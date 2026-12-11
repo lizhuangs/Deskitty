@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"runtime"
 	"syscall"
@@ -40,7 +41,7 @@ func trashLocalFile(path string) error {
 	defer runtime.UnlockOSThread()
 	result, _, _ := fileActionOle.NewProc("CoInitializeEx").Call(0, 2)
 	if int32(result) < 0 {
-		return fmt.Errorf("初始化回收站接口失败: 0x%08x", uint32(result))
+		return fmt.Errorf(tr("初始化回收站接口失败: 0x%08x"), uint32(result))
 	}
 	defer fileActionOle.NewProc("CoUninitialize").Call()
 	class, _ := windows.GUIDFromString("{3AD05575-8857-4850-9277-11B85BDB8E09}")
@@ -49,7 +50,7 @@ func trashLocalFile(path string) error {
 	result, _, _ = fileActionOle.NewProc("CoCreateInstance").Call(
 		uintptr(unsafe.Pointer(&class)), 0, 1, uintptr(unsafe.Pointer(&iface)), uintptr(unsafe.Pointer(&operation)))
 	if int32(result) < 0 {
-		return fmt.Errorf("创建回收站接口失败: 0x%08x", uint32(result))
+		return fmt.Errorf(tr("创建回收站接口失败: 0x%08x"), uint32(result))
 	}
 	defer operation.call(2)
 	// RECYCLEONDELETE + WANTNUKEWARNING 防止回收站不可用时静默永久删除。
@@ -67,14 +68,14 @@ func trashLocalFile(path string) error {
 		return err
 	}
 	if err := operation.call(21); err != nil {
-		return fmt.Errorf("移入回收站失败: %w", err)
+		return fmt.Errorf(tr("移入回收站失败: %w"), err)
 	}
 	var aborted int32
 	if err := operation.call(22, uintptr(unsafe.Pointer(&aborted))); err != nil {
 		return err
 	}
 	if aborted != 0 {
-		return fmt.Errorf("移入回收站已取消或未完成")
+		return errors.New(tr("移入回收站已取消或未完成"))
 	}
 	return nil
 }
@@ -89,7 +90,7 @@ func fileActionShellItem(path string) (*fileActionCOM, error) {
 	result, _, _ := fileActionShell.NewProc("SHCreateItemFromParsingName").Call(
 		uintptr(unsafe.Pointer(name)), 0, uintptr(unsafe.Pointer(&iface)), uintptr(unsafe.Pointer(&item)))
 	if int32(result) < 0 {
-		return nil, fmt.Errorf("定位回收站文件失败: 0x%08x", uint32(result))
+		return nil, fmt.Errorf(tr("定位回收站文件失败: 0x%08x"), uint32(result))
 	}
 	return item, nil
 }

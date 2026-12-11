@@ -59,10 +59,10 @@ func (state *windowState) Configure(config *app.Config) {
 	}
 	state.geometry = saved
 	state.mu.Unlock()
-	onFrame, onMaximize, title := config.OnFrameChange, config.OnMaximize, config.Title
+	onFrame, onMaximize := config.OnFrameChange, config.OnMaximize
 	config.OnFrameChange = func(frame gfx.Rect) {
 		state.mu.Lock()
-		offset, scale, known := windowFrameOffset(title, frame)
+		offset, scale, known := windowFrameOffset(config.Title, frame)
 		if known {
 			state.offset, state.offsetKnown = offset, true
 			state.geometry.Scale = scale

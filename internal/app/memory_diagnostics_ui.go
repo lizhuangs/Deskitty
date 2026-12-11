@@ -11,28 +11,28 @@ import (
 
 func memoryDiagnosticsSettings(c ui.C, enabled *bool, message *string) {
 	ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
-		ui.Text(c, "内存诊断")
-		ui.Checkbox(c, enabled, "记录内存诊断日志")
+		ui.Text(c, tr("内存诊断"))
+		ui.Checkbox(c, enabled, tr("记录内存诊断日志"))
 		path := memoryDiagnosticsLocation()
 		if path == "" {
-			ui.Wrap(c, "日志位置不可用").Muted()
+			ui.Wrap(c, tr("日志位置不可用")).Muted()
 		} else {
-			ui.Wrap(c, "日志位置："+path).FillWidth()
+			ui.Wrap(c, tr("日志位置：")+path).FillWidth()
 		}
-		ui.Wrap(c, "每15秒记录一次，单日志最大1M，最多保留30个日志文件。").Muted()
+		ui.Wrap(c, tr("每15秒记录一次，单日志最大1M，最多保留30个日志文件。")).Muted()
 		ui.Row(c).Gap(8).Children(func() {
-			if ui.Button(c, "打开日志目录").Disabled(path == "").Clicked() {
+			if ui.Button(c, tr("打开日志目录")).Disabled(path == "").Clicked() {
 				if err := openDiagnosticsDirectory(filepath.Dir(path)); err != nil {
-					*message = "打开日志目录失败：" + err.Error()
+					*message = tr("打开日志目录失败：") + err.Error()
 				} else {
 					*message = ""
 				}
 			}
-			if ui.Button(c, "清除诊断日志").Clicked() {
+			if ui.Button(c, tr("清除诊断日志")).Clicked() {
 				if err := clearMemoryDiagnostics(); err != nil {
-					*message = "清除失败：" + err.Error()
+					*message = tr("清除失败：") + err.Error()
 				} else {
-					*message = "诊断日志已清除；诊断开启时会继续生成。"
+					*message = tr("诊断日志已清除；诊断开启时会继续生成。")
 				}
 			}
 		})

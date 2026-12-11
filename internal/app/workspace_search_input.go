@@ -110,12 +110,12 @@ func (g *gallery) searchControls(c ui.C) {
 		s.editor = text.NewEditor("")
 		s.field.Bind(s.editor)
 	}
-	field := ui.TextField(c.Key("wallpaper-search"), &s.field, "壁纸搜索", "搜索想要的壁纸").
+	field := ui.TextField(c.Key("wallpaper-search"), &s.field, tr("壁纸搜索"), tr("搜索想要的壁纸")).
 		Width(0).Grow(1).Radius(16).Border(0, c.Theme().Background)
 	value := s.field.Text()
 	_, composing := s.editor.Composition()
 	if value != "" {
-		field.Action(searchClearIcon, "清除搜索")
+		field.Action(searchClearIcon, tr("清除搜索"))
 	}
 	if field.ActionClicked() {
 		g.clearSearchInput()
@@ -129,7 +129,7 @@ func (g *gallery) searchControls(c ui.C) {
 		g.updateSuggestions(strings.TrimSpace(value))
 	}
 	enter := field.Submitted()
-	clicked := ui.Button(c, "搜索").IconOnly().Icon(searchIcon).Ghost().Size(30, 30).Radius(15).Disabled(strings.TrimSpace(value) == "" || composing).Clicked()
+	clicked := ui.Button(c, tr("搜索")).IconOnly().Icon(searchIcon).Ghost().Size(30, 30).Radius(15).Disabled(strings.TrimSpace(value) == "" || composing).Clicked()
 	if !composing && (enter || clicked) {
 		g.submitSearchText(value)
 	}

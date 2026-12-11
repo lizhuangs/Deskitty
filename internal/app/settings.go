@@ -15,6 +15,7 @@ type libraryDirectory struct {
 }
 
 type appSettings struct {
+	Language            string               `json:"language,omitempty"`
 	Logo                string               `json:"logo,omitempty"`
 	UpdateProxy         string               `json:"update_proxy,omitempty"`
 	UpdateProxyDisabled bool                 `json:"update_proxy_disabled,omitempty"`

@@ -20,7 +20,7 @@ func trashLocalFile(path string) error {
 	defer cancel()
 	output, err := exec.CommandContext(ctx, "gio", "trash", "--", absolute).CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("移入回收站失败（文件不会自动永久删除）: %w %s", err, strings.TrimSpace(string(output)))
+		return fmt.Errorf(tr("移入回收站失败（文件不会自动永久删除）: %w %s"), err, strings.TrimSpace(string(output)))
 	}
 	return nil
 }

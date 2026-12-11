@@ -10,14 +10,17 @@ import (
 func (g *gallery) initializeWorkspace() {
 	g.lifetime, g.shutdown = context.WithCancel(context.Background())
 	library, err := openLocalLibrary("", func() { g.post(g.syncLocal) })
-	if err != nil {
-		g.status = "读取素材库失败：" + err.Error()
-	} else {
-		g.library = library
-	}
 	var settings appSettings
 	if library != nil {
 		settings = library.Settings()
+	}
+	setLanguage(settings.Language)
+	if err != nil {
+		g.status = tr("读取素材库失败：") + err.Error()
+	} else {
+		g.library = library
+	}
+	if library != nil {
 		g.tab = max(0, min(2, settings.LastTab))
 		g.filter = max(0, min(2, settings.Filter))
 		g.cardSize.Value = max(minCardSize, min(maxCardSize, settings.CardSize))
@@ -28,7 +31,7 @@ func (g *gallery) initializeWorkspace() {
 	config, _ := os.UserConfigDir()
 	g.favorites, err = NewFavoritesStore(filepath.Join(config, "Deskitty", "favorites.json"))
 	if err != nil {
-		g.status = "读取收藏失败：" + err.Error()
+		g.status = tr("读取收藏失败：") + err.Error()
 	}
 	g.client = NewOnlineClient()
 	g.downloads = NewDownloadManager(g.client, "", settings.DownloadDirectory)

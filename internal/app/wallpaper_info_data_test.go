@@ -12,6 +12,20 @@ import (
 	"time"
 )
 
+func TestWallpaperInfoLocalizesMetadataAndPreservesTitle(t *testing.T) {
+	previous := activeLanguage.Load()
+	t.Cleanup(func() { activeLanguage.Store(previous) })
+	setLanguage("ko")
+	var manager *DownloadManager
+	info := manager.wallpaperInfo(context.Background(), OnlineItem{Title: "未知", ID: "未下载"})
+	if info.Size != "알 수 없음" || info.Downloaded != "다운로드하지 않음" {
+		t.Fatalf("unexpected localized metadata: %+v", info)
+	}
+	if info.Title != "未知" || info.ID != "未下载" {
+		t.Fatalf("wallpaper data changed during localization: %+v", info)
+	}
+}
+
 func TestWallpaperInfoReadsDownloadedOriginal(t *testing.T) {
 	for _, oldDirectory := range []bool{false, true} {
 		m := NewDownloadManager(nil, t.TempDir(), t.TempDir())

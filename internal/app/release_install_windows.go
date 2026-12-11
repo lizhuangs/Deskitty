@@ -17,13 +17,13 @@ try {
     $wait = [Threading.ManualResetEvent]::new($false)
     $wait.SafeWaitHandle = [Microsoft.Win32.SafeHandles.SafeWaitHandle]::new([IntPtr]::new([long]$env:DESKITTY_EXIT_HANDLE), $true)
     try {
-        if (!$wait.WaitOne(60000)) { throw 'Deskitty 未能在 60 秒内退出。请从托盘退出后重试。' }
+        if (!$wait.WaitOne(60000)) { throw $env:DESKITTY_EXIT_TIMEOUT }
     } finally { $wait.Dispose() }
     $options = '/DIR="' + $env:DESKITTY_INSTALL_DIR + '" /SILENT /NORESTART'
     Start-Process -FilePath $env:DESKITTY_INSTALLER -ArgumentList $options -ErrorAction Stop
 } catch {
     Add-Type -AssemblyName System.Windows.Forms
-    [void][Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Deskitty 更新失败')
+    [void][Windows.Forms.MessageBox]::Show($_.Exception.Message, $env:DESKITTY_UPDATE_FAILED)
     exit 1
 }
 `
@@ -52,6 +52,7 @@ func startInstaller(path string) error {
 func installerWaitCommand(system string, parent windows.Handle, path, dir string) *exec.Cmd {
 	cmd := exec.Command(filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", installAfterExit)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, AdditionalInheritedHandles: []syscall.Handle{syscall.Handle(parent)}}
-	cmd.Env = append(os.Environ(), fmt.Sprintf("DESKITTY_EXIT_HANDLE=%d", parent), "DESKITTY_INSTALLER="+path, "DESKITTY_INSTALL_DIR="+dir)
+	cmd.Env = append(os.Environ(), fmt.Sprintf("DESKITTY_EXIT_HANDLE=%d", parent), "DESKITTY_INSTALLER="+path, "DESKITTY_INSTALL_DIR="+dir,
+		"DESKITTY_EXIT_TIMEOUT="+tr("Deskitty 未能在 60 秒内退出。请从托盘退出后重试。"), "DESKITTY_UPDATE_FAILED="+tr("Deskitty 更新失败"))
 	return cmd
 }

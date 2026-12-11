@@ -40,7 +40,7 @@ func (l *localLibrary) watch(ctx context.Context) {
 		}
 		if err != nil {
 			l.mu.Lock()
-			l.watchError = fmt.Errorf("目录监听不可用，已退回 5 秒轮询: %w", err)
+			l.watchError = fmt.Errorf(tr("目录监听不可用，已退回 5 秒轮询: %w"), err)
 			l.mu.Unlock()
 			l.notify()
 		}
@@ -81,7 +81,7 @@ func (l *localLibrary) watch(ctx context.Context) {
 			}
 			fallback = true
 			l.mu.Lock()
-			l.watchError = fmt.Errorf("目录监听错误，已退回 5 秒轮询: %w", err)
+			l.watchError = fmt.Errorf(tr("目录监听错误，已退回 5 秒轮询: %w"), err)
 			l.mu.Unlock()
 			l.notify()
 			pending = time.Now()

@@ -41,7 +41,7 @@ func openImagePreview(application *app.Application, path string, onClose ...func
 }
 
 func openImagePreviewSeed(application *app.Application, path string, seed gfx.Bitmap, footer func(ui.C), onClose ...func()) (*app.Window, error) {
-	return openProgressiveImagePreviewWithFooter(application, filepath.Base(path)+" — 图片预览", seed, footer, func(ctx context.Context) (gfx.Bitmap, error) {
+	return openProgressiveImagePreviewWithFooter(application, filepath.Base(path)+tr(" — 图片预览"), seed, footer, func(ctx context.Context) (gfx.Bitmap, error) {
 		if err := ctx.Err(); err != nil {
 			return gfx.Bitmap{}, err
 		}
@@ -56,9 +56,9 @@ func openProgressiveImagePreview(application *app.Application, title string, see
 func openProgressiveImagePreviewWithFooter(application *app.Application, title string, seed gfx.Bitmap, footer func(ui.C), load func(context.Context) (gfx.Bitmap, error), onClose ...func()) (*app.Window, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	task := newPreviewTask(onClose)
-	model := &imagePreview{bitmap: seed, status: "正在加载图片…", footer: footer}
+	model := &imagePreview{bitmap: seed, status: tr("正在加载图片…"), footer: footer}
 	if seed.Pix != nil {
-		model.status = "正在加载高清图…"
+		model.status = tr("正在加载高清图…")
 	}
 	var wake app.Invalidator
 	var window *app.Window
@@ -88,9 +88,9 @@ func openProgressiveImagePreviewWithFooter(application *app.Application, title s
 				return
 			}
 			if err != nil {
-				model.status = "高清图加载失败，已保留当前预览。"
+				model.status = tr("高清图加载失败，已保留当前预览。")
 				if model.bitmap.Pix == nil {
-					model.status = "无法加载图片：" + err.Error()
+					model.status = tr("无法加载图片：") + err.Error()
 				}
 				return
 			}

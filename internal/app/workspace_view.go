@@ -35,7 +35,7 @@ func (g *gallery) workspacePage(c ui.C) {
 			if inlineSearch {
 				g.searchInputBar(c)
 			}
-			if g.openSettings != nil && ui.Button(c, "设置").IconOnly().Icon(settingsIcon).Ghost().Size(36, 36).Tooltip("设置").Clicked() {
+			if g.openSettings != nil && ui.Button(c, tr("设置")).IconOnly().Icon(settingsIcon).Ghost().Size(36, 36).Tooltip(tr("设置")).Clicked() {
 				g.application.Post(g.openSettings)
 			}
 		})
@@ -60,7 +60,7 @@ func (g *gallery) workspaceTabs(c ui.C) {
 	for _, entry := range []struct {
 		label string
 		tab   int
-	}{{"动态壁纸", 1}, {"静态壁纸", 2}, {"本地目录", 0}} {
+	}{{tr("动态壁纸"), 1}, {tr("静态壁纸"), 2}, {tr("本地目录"), 0}} {
 		button := ui.Button(c, entry.label).Radius(16)
 		switch entry.tab {
 		case 1:
@@ -99,9 +99,9 @@ func (g *gallery) workspaceContent(c ui.C) {
 		if len(g.pictures) > 0 {
 			g.localCards(c)
 		} else if g.scanning {
-			ui.Text(c, "正在扫描目录…")
+			ui.Text(c, tr("正在扫描目录…"))
 		} else {
-			ui.Text(c, "选择包含图片或视频的目录。")
+			ui.Text(c, tr("选择包含图片或视频的目录。"))
 		}
 	} else {
 		g.onlineCards(c)

@@ -22,7 +22,7 @@ func (g *gallery) wallpaperState(source string) downloadStatus {
 		state.message = ""
 	}
 	if state.busy && state.token != 0 && state.token != g.intent {
-		state.busy, state.message = false, "设置已取消"
+		state.busy, state.message = false, tr("设置已取消")
 	}
 	return state
 }
@@ -55,7 +55,7 @@ func (g *gallery) startOnlineDownload(item OnlineItem, apply bool) {
 		token = g.intent
 	}
 	if g.downloads == nil {
-		g.recordWallpaperState(item.ID, downloadStatus{message: "下载服务不可用"})
+		g.recordWallpaperState(item.ID, downloadStatus{message: tr("下载服务不可用")})
 		return
 	}
 	if state.fetching {
@@ -64,7 +64,7 @@ func (g *gallery) startOnlineDownload(item OnlineItem, apply bool) {
 		g.recordWallpaperState(item.ID, state)
 		return
 	}
-	g.recordWallpaperState(item.ID, downloadStatus{message: "准备壁纸…", busy: true, fetching: true, token: token})
+	g.recordWallpaperState(item.ID, downloadStatus{message: tr("准备壁纸…"), busy: true, fetching: true, token: token})
 	manager := g.downloads
 	go func() {
 		last := time.Time{}
@@ -73,9 +73,9 @@ func (g *gallery) startOnlineDownload(item OnlineItem, apply bool) {
 				return
 			}
 			last = time.Now()
-			text := fmt.Sprintf("下载 %.1f MB", float64(done)/1e6)
+			text := fmt.Sprintf(tr("下载 %.1f MB"), float64(done)/1e6)
 			if total > 0 {
-				text = fmt.Sprintf("下载 %d%%", done*100/total)
+				text = fmt.Sprintf(tr("下载 %d%%"), done*100/total)
 			}
 			g.post(func() {
 				state := g.downloadsState[item.ID]
@@ -86,28 +86,28 @@ func (g *gallery) startOnlineDownload(item OnlineItem, apply bool) {
 				}
 			})
 		})
-		failure := "下载失败"
+		failure := tr("下载失败")
 		if err == nil && g.library != nil {
 			err = g.library.registerOnlineFile(path, item)
-			failure = "素材库登记失败"
+			failure = tr("素材库登记失败")
 		}
 		g.post(func() {
 			state := g.downloadsState[item.ID]
 			state.fetching, state.busy = false, false
 			state.path = path
 			if err != nil {
-				state.message = failure + "，可重试"
+				state.message = failure + tr("，可重试")
 				if state.token == 0 || state.token == g.intent {
 					g.status = failure + "：" + err.Error()
 				} else {
-					state.message = "设置已取消"
+					state.message = tr("设置已取消")
 				}
 				g.recordWallpaperState(item.ID, state)
 				return
 			}
-			state.message = "已下载"
+			state.message = tr("已下载")
 			if state.token != 0 && state.token != g.intent {
-				state.message = "设置已取消"
+				state.message = tr("设置已取消")
 			}
 			g.recordWallpaperState(item.ID, state)
 			g.syncLocal()
@@ -143,7 +143,7 @@ func (g *gallery) applyWaitingWallpaper() {
 
 func (g *gallery) finishCancelledRequest(req wallpaperRequest) {
 	if state := g.downloadsState[req.source]; req.source != "" && state.token == req.token {
-		state.busy, state.message = false, "设置已取消"
+		state.busy, state.message = false, tr("设置已取消")
 		g.recordWallpaperState(req.source, state)
 	}
 }
@@ -152,13 +152,13 @@ func (g *gallery) applyWallpaperRequest(req wallpaperRequest) {
 	if req.token != g.intent || g.stopped {
 		return
 	}
-	state := downloadStatus{path: req.path, token: req.token, busy: true, message: "正在应用…"}
+	state := downloadStatus{path: req.path, token: req.token, busy: true, message: tr("正在应用…")}
 	if g.applying {
 		if g.waitingApply != nil {
 			g.finishCancelledRequest(*g.waitingApply)
 		}
 		g.waitingApply = &req
-		state.message = "等待应用…"
+		state.message = tr("等待应用…")
 		if req.source != "" {
 			g.recordWallpaperState(req.source, state)
 		}
@@ -168,7 +168,7 @@ func (g *gallery) applyWallpaperRequest(req wallpaperRequest) {
 		g.recordWallpaperState(req.source, state)
 	}
 	g.applying = true
-	g.status = "正在应用壁纸…"
+	g.status = tr("正在应用壁纸…")
 	finish := func(err error) {
 		g.applying = false
 		state.busy = false
@@ -177,14 +177,14 @@ func (g *gallery) applyWallpaperRequest(req wallpaperRequest) {
 		}
 		if req.token == g.intent {
 			if err != nil {
-				state.message = "设置失败，可重试"
-				g.status = "设置壁纸失败：" + err.Error()
+				state.message = tr("设置失败，可重试")
+				g.status = tr("设置壁纸失败：") + err.Error()
 			} else {
-				state.message = "应用成功"
+				state.message = tr("应用成功")
 				g.status = ""
 			}
 		} else {
-			state.message = "设置已取消"
+			state.message = tr("设置已取消")
 		}
 		if req.source != "" && g.downloadsState[req.source].token == req.token {
 			g.recordWallpaperState(req.source, state)
@@ -229,7 +229,7 @@ func (g *gallery) applyWallpaperRequest(req wallpaperRequest) {
 }
 
 func (g *gallery) chooseDownloadDirectory() error {
-	path, err := app.OpenDirectory(app.OpenDirectoryOptions{Title: "选择下载根目录", InitialDirectory: g.downloads.DownloadDir})
+	path, err := app.OpenDirectory(app.OpenDirectoryOptions{Title: tr("选择下载根目录"), InitialDirectory: g.downloads.DownloadDir})
 	if errors.Is(err, app.ErrCanceled) {
 		return nil
 	}
@@ -237,7 +237,7 @@ func (g *gallery) chooseDownloadDirectory() error {
 		return err
 	}
 	if err := ValidateDownloadDirectory(g.downloads.CacheDir, path); err != nil {
-		return fmt.Errorf("下载目录无效：%w", err)
+		return fmt.Errorf(tr("下载目录无效：%w"), err)
 	}
 	if g.library != nil {
 		if err := g.library.UpdatePreferences(func(s *appSettings) { s.DownloadDirectory = path }); err != nil {

@@ -204,7 +204,7 @@ func openDesktopVideo(application *app.Application, path string) (*desktopVideo,
 	player.SetMuted(true)
 	player.SetLoop(true)
 	title := fmt.Sprintf("Deskitty wallpaper %d:%d", os.Getpid(), desktopWindowID.Add(1))
-	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) { video.View(c, "动态壁纸", player).Fill() }})
+	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) { video.View(c, tr("动态壁纸"), player).Fill() }})
 	page.SetApplication(application)
 	config := ui.Configure(page, app.Config{
 		Title: title, Width: 1, Height: 1, WindowMode: app.WindowNotification,

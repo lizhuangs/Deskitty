@@ -28,27 +28,27 @@ func (g *gallery) onlineCardIn(c ui.C, item OnlineItem, width float32, scope str
 
 func (g *gallery) onlineCardMenu(c ui.C, card ui.Box, item OnlineItem, scope string) {
 	ui.ContextMenu(c, card, func(menu *ui.MenuItems) {
-		if menu.Item("预览").Clicked() {
+		if menu.Item(tr("预览")).Clicked() {
 			g.requestOnlinePreview(item)
 		}
-		if desktopPreviewLabel != "预览" && menu.Item(desktopPreviewLabel).Clicked() {
+		if desktopPreviewLabel != "预览" && menu.Item(tr(desktopPreviewLabel)).Clicked() {
 			g.previewOnDesktop(item)
 		}
-		action := "设为静态壁纸"
+		action := tr("设为静态壁纸")
 		if item.Type == 1 {
-			action = "设为动态壁纸"
+			action = tr("设为动态壁纸")
 		}
 		if menu.Item(action).Clicked() {
 			g.startOnlineDownload(item, true)
 		}
 		g.favoriteMenuItem(menu, item)
-		if (scope == "home-list" || scope == "home-hero") && menu.Item("不感兴趣").Clicked() {
+		if (scope == "home-list" || scope == "home-hero") && menu.Item(tr("不感兴趣")).Clicked() {
 			g.dislikeHomeItem(item.ID, scope == "home-hero")
 		}
-		if menu.Item("下载").Clicked() {
+		if menu.Item(tr("下载")).Clicked() {
 			g.startOnlineDownload(item, false)
 		}
-		if menu.Item("详情").Clicked() {
+		if menu.Item(tr("详情")).Clicked() {
 			g.openWallpaperInfo(item)
 		}
 	})
@@ -74,7 +74,7 @@ func (g *gallery) dislikeHomeItem(id string, hero bool) {
 		g.post(func() {
 			delete(feed.dislikesPending, id)
 			if err != nil {
-				g.status = "操作失败，请稍后重试"
+				g.status = tr("操作失败，请稍后重试")
 				return
 			}
 			match := func(item OnlineItem) bool { return item.ID == id }
@@ -82,15 +82,15 @@ func (g *gallery) dislikeHomeItem(id string, hero bool) {
 			h := &feed.discovery
 			h.heroes = slices.DeleteFunc(h.heroes, match)
 			h.hero = min(h.hero, max(0, len(feed.carouselItems())-1))
-			g.status = "已减少此类推荐"
+			g.status = tr("已减少此类推荐")
 		})
 	}()
 }
 
 func (g *gallery) favoriteMenuItem(menu *ui.MenuItems, item OnlineItem) {
-	label := "加入收藏"
+	label := tr("加入收藏")
 	if g.favorites != nil && g.favorites.Contains(item.ID) {
-		label = "取消收藏"
+		label = tr("取消收藏")
 	}
 	if menu.Item(label).Clicked() {
 		g.toggleFavorite(item)

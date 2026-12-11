@@ -30,7 +30,7 @@ func (g *gallery) cancelDesktopPreview() {
 	}
 	if trial.restore != nil {
 		if err := trial.restore(); err != nil {
-			g.status = "恢复桌面窗口失败：" + err.Error()
+			g.status = tr("恢复桌面窗口失败：") + err.Error()
 		}
 	}
 }

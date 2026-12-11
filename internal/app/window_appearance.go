@@ -20,47 +20,47 @@ var windowThemes = []windowTheme{
 func (theme windowTheme) label() string {
 	switch theme {
 	case "blueprint":
-		return "轨道夜航"
+		return tr("轨道夜航")
 	case "taxicab":
-		return "雾面钛银"
+		return tr("雾面钛银")
 	case "cabaret":
-		return "碳纤维"
+		return tr("碳纤维")
 	case "signal":
-		return "电子墨水"
+		return tr("电子墨水")
 	case "terminal":
-		return "磷光终端"
+		return tr("磷光终端")
 	case "ultraviolet":
-		return "紫电霓虹"
+		return tr("紫电霓虹")
 	case "aurora":
-		return "极光渐变"
+		return tr("极光渐变")
 	case "mint":
-		return "薄荷微风"
+		return tr("薄荷微风")
 	case "linen":
-		return "亚麻"
+		return tr("亚麻")
 	case "plum":
-		return "青梅"
+		return tr("青梅")
 	case "berry":
-		return "莓果"
+		return tr("莓果")
 	case "porcelain":
-		return "青瓷"
+		return tr("青瓷")
 	case "dark":
-		return "深色"
+		return tr("深色")
 	case "ocean":
-		return "海蓝"
+		return tr("海蓝")
 	case "forest":
-		return "森林"
+		return tr("森林")
 	case "lavender":
-		return "薰衣草"
+		return tr("薰衣草")
 	case "sakura":
-		return "樱花"
+		return tr("樱花")
 	case "amber":
-		return "琥珀"
+		return tr("琥珀")
 	case "terracotta":
-		return "赤陶"
+		return tr("赤陶")
 	case "graphite":
-		return "石墨"
+		return tr("石墨")
 	default:
-		return "浅色"
+		return tr("浅色")
 	}
 }
 
@@ -201,7 +201,7 @@ func configureWindowAppearance(config *app.Config, palette *gfx.Theme) {
 	config.WindowControls = func() app.WindowControlsStyle {
 		return app.WindowControlsStyle{
 			Foreground: palette.Foreground, Hover: palette.Hover,
-			Minimize: "最小化", Maximize: "最大化", Restore: "还原", CloseName: "关闭",
+			Minimize: tr("最小化"), Maximize: tr("最大化"), Restore: tr("还原"), CloseName: tr("关闭"),
 		}
 	}
 }

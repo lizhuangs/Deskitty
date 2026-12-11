@@ -28,10 +28,10 @@ func (g *gallery) localPreviewFooter(p picture) func(ui.C) {
 				ui.Text(c, resolution).Muted()
 			}
 			ui.Spacer(c).Grow(1)
-			if desktopPreviewLabel != "预览" && ui.Button(c, desktopPreviewLabel).Clicked() {
+			if desktopPreviewLabel != "预览" && ui.Button(c, tr(desktopPreviewLabel)).Clicked() {
 				g.previewLocalOnDesktop(p)
 			}
-			if ui.Button(c, "设为壁纸").Disabled(g.wallpaperBusy(p.path)).Clicked() {
+			if ui.Button(c, tr("设为壁纸")).Disabled(g.wallpaperBusy(p.path)).Clicked() {
 				g.startLocalWallpaper(p.path, p.isVideo)
 			}
 		})
@@ -62,10 +62,10 @@ func (g *gallery) requestOnlinePreview(item OnlineItem) {
 		if g.preview != nil {
 			g.preview.Close()
 		}
-		status := "正在加载预览…"
+		status := tr("正在加载预览…")
 		var wake app.Invalidator
 		loading, err := ui.OpenWindow(g.application, app.Config{
-			Title: item.Title + " — 预览", Width: 1180, Height: 780, Invalidator: &wake, OnClosed: cancel,
+			Title: item.Title + tr(" — 预览"), Width: 1180, Height: 780, Invalidator: &wake, OnClosed: cancel,
 		}, ui.PageConfig{View: func(c ui.C) { ui.Column(c).Fill().Center().Children(func() { ui.Wrap(c, status) }) }})
 		if err != nil {
 			g.status = err.Error()
@@ -84,7 +84,7 @@ func (g *gallery) requestOnlinePreview(item OnlineItem) {
 					return
 				}
 				if err != nil {
-					status = "预览加载失败：" + err.Error()
+					status = tr("预览加载失败：") + err.Error()
 					wake.Invalidate()
 					return
 				}

@@ -16,7 +16,7 @@ func (g *gallery) openOnlineImagePreview(ctx context.Context, cancel context.Can
 			g.preview.Close()
 		}
 		g.previewPath = ""
-		window, err := openProgressiveImagePreviewWithFooter(g.application, item.Title+" — 图片预览", seed, g.previewFooter(item), func(windowCtx context.Context) (gfx.Bitmap, error) {
+		window, err := openProgressiveImagePreviewWithFooter(g.application, item.Title+tr(" — 图片预览"), seed, g.previewFooter(item), func(windowCtx context.Context) (gfx.Bitmap, error) {
 			stop := context.AfterFunc(windowCtx, cancel)
 			defer stop()
 			path := manager.FullPath(item)

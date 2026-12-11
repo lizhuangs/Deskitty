@@ -89,7 +89,7 @@ func (g *gallery) startDesktopPreview(video bool, resolve func(context.Context) 
 	ctx, cancel := context.WithCancel(g.lifetime)
 	trial := &desktopPreviewTrial{cancel: cancel, confirm: confirm}
 	g.desktopTrial = trial
-	g.status = "正在准备桌面预览…"
+	g.status = tr("正在准备桌面预览…")
 	go func() {
 		path, release, err := resolve(ctx)
 		if release == nil {
@@ -111,7 +111,7 @@ func (g *gallery) startDesktopPreview(video bool, resolve func(context.Context) 
 			fail := func(err error) {
 				if g.desktopTrial == trial {
 					g.cancelDesktopPreview()
-					g.status = "桌面预览失败：" + err.Error()
+					g.status = tr("桌面预览失败：") + err.Error()
 					g.wake.Invalidate()
 				}
 			}
@@ -186,12 +186,12 @@ func (g *gallery) showTrialControls(trial *desktopPreviewTrial) error {
 		OnClosed: func() { finish(false) },
 	}, ui.PageConfig{View: func(c ui.C) {
 		ui.Column(c).Fill().Center().Gap(8).Background(c.Theme().Card).Children(func() {
-			ui.Text(c, fmt.Sprintf("预览倒计时（%d 秒）", desktopPreviewSeconds(until, time.Now())))
+			ui.Text(c, fmt.Sprintf(tr("预览倒计时（%d 秒）"), desktopPreviewSeconds(until, time.Now())))
 			ui.Row(c).Gap(10).Children(func() {
-				if ui.Button(c, "退出预览").Background(ui.RGB(40, 40, 44)).Color(ui.RGB(255, 255, 255)).Clicked() {
+				if ui.Button(c, tr("退出预览")).Background(ui.RGB(40, 40, 44)).Color(ui.RGB(255, 255, 255)).Clicked() {
 					finish(false)
 				}
-				if ui.Button(c, "设为壁纸").Background(ui.RGB(255, 201, 27)).Color(ui.RGB(28, 26, 18)).Clicked() {
+				if ui.Button(c, tr("设为壁纸")).Background(ui.RGB(255, 201, 27)).Color(ui.RGB(28, 26, 18)).Clicked() {
 					finish(true)
 				}
 			})

@@ -16,6 +16,10 @@ func TestNativeWorkspaceOnlineBrowsing(t *testing.T) {
 		t.Skip("requires a desktop and the real online API")
 	}
 	root := t.TempDir()
+	t.Setenv("LC_ALL", "zh_CN.UTF-8")
+	t.Setenv("LANGUAGE", "zh_CN")
+	oldLanguage := activeLanguage.Load()
+	t.Cleanup(func() { activeLanguage.Store(oldLanguage) })
 	t.Setenv("XDG_CONFIG_HOME", root)
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(root, "cache"))
 	x, err := openWallpaperX11()

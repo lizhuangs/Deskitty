@@ -6,19 +6,19 @@ import (
 )
 
 func (g *gallery) deleteDialog(c ui.C) {
-	description := "将文件移入回收站：\n" + g.deleteTarget.path
-	action := "移入回收站"
+	description := tr("将文件移入回收站：\n") + g.deleteTarget.path
+	action := tr("移入回收站")
 	if g.permanentDelete {
-		description = "回收站操作失败。永久删除无法恢复：\n" + g.deleteTarget.path + "\n" + g.deleteError
-		action = "永久删除"
+		description = tr("回收站操作失败。永久删除无法恢复：\n") + g.deleteTarget.path + "\n" + g.deleteError
+		action = tr("永久删除")
 	}
 	if g.deleteTarget.path == g.active && !g.deleteTarget.isVideo {
-		description += "\n当前静态壁纸会继续显示独立导入副本。"
+		description += tr("\n当前静态壁纸会继续显示独立导入副本。")
 	}
 	if g.deleteTarget.path == g.active && g.deleteTarget.isVideo {
-		description += "\n将先停止动态壁纸并恢复静态背景。"
+		description += tr("\n将先停止动态壁纸并恢复静态背景。")
 	}
-	if ui.AlertDialog(c, &g.deleteOpen, ui.AlertDialogSpec{Title: "删除本地素材", Description: description, ActionLabel: action, CancelLabel: "取消", ActionVariant: ui.ButtonDestructive, Disabled: g.deleting}) {
+	if ui.AlertDialog(c, &g.deleteOpen, ui.AlertDialogSpec{Title: tr("删除本地素材"), Description: description, ActionLabel: action, CancelLabel: tr("取消"), ActionVariant: ui.ButtonDestructive, Disabled: g.deleting}) {
 		g.deletionTarget = g.deleteTarget
 		g.deletionPermanent = g.permanentDelete
 		g.intent++
@@ -70,7 +70,7 @@ func (g *gallery) performDelete() {
 		g.post(func() {
 			g.deleting = false
 			if err != nil {
-				g.status = "删除失败：" + err.Error()
+				g.status = tr("删除失败：") + err.Error()
 				if !deleted && !permanent {
 					g.deleteError = err.Error()
 					g.permanentDelete = true
@@ -97,9 +97,9 @@ func (g *gallery) performDelete() {
 					delete(g.downloadsState, id)
 				}
 			}
-			g.status = "已删除：" + target.name
+			g.status = tr("已删除：") + target.name
 			if favoriteErr != nil {
-				g.status += "（收藏记录移除失败）"
+				g.status += tr("（收藏记录移除失败）")
 			}
 		})
 	}()
