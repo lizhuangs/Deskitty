@@ -12,6 +12,7 @@ import (
 type wallpaperRequest struct {
 	source, path string
 	video        bool
+	historyStep  int
 	token        uint64
 	onDone       func(error)
 }
@@ -181,6 +182,7 @@ func (g *gallery) applyWallpaperRequest(req wallpaperRequest) {
 				g.status = tr("设置壁纸失败：") + err.Error()
 			} else {
 				state.message = tr("应用成功")
+				g.history.applied(req)
 				g.status = ""
 			}
 		} else {

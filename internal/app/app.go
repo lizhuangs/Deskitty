@@ -47,6 +47,7 @@ type gallery struct {
 	pending      *desktopVideo
 	stopped      bool
 	applying     bool
+	history      wallpaperHistory
 	waitingApply *wallpaperRequest
 	active       string
 	apply        func(string) error

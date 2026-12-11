@@ -160,6 +160,66 @@ func (s *wallpaperSchedule) switchNow(g *gallery) {
 	s.rotate(g, true)
 }
 
+type wallpaperEntry struct {
+	path  string
+	video bool
+}
+
+type wallpaperHistory struct {
+	entries []wallpaperEntry
+	index   int
+}
+
+func (h *wallpaperHistory) canMove(step int) bool {
+	i := h.index + step
+	return i >= 0 && i < len(h.entries)
+}
+
+func (h *wallpaperHistory) applied(req wallpaperRequest) {
+	if req.historyStep != 0 {
+		h.index += req.historyStep
+		return
+	}
+	entry := wallpaperEntry{req.path, req.video}
+	if len(h.entries) > 0 {
+		if h.entries[h.index] == entry {
+			return
+		}
+		h.entries = h.entries[:h.index+1]
+	}
+	const limit = 100
+	if len(h.entries) == limit {
+		copy(h.entries, h.entries[1:])
+		h.entries = h.entries[:limit-1]
+	}
+	h.entries = append(h.entries, entry)
+	h.index = len(h.entries) - 1
+}
+
+func (s *wallpaperSchedule) navigate(g *gallery, step int) {
+	if g.stopped || g.applying {
+		return
+	}
+	if !g.history.canMove(step) {
+		if step > 0 {
+			s.switchNow(g)
+		}
+		return
+	}
+	s.stop()
+	g.intent++
+	entry := g.history.entries[g.history.index+step]
+	generation := s.generation
+	g.applyWallpaperRequest(wallpaperRequest{
+		path: entry.path, video: entry.video, token: g.intent, historyStep: step,
+		onDone: func(error) {
+			if generation == s.generation && !g.stopped {
+				s.arm(g)
+			}
+		},
+	})
+}
+
 func (p wallpaperPreferences) rotationSources(manual bool) wallpaperPreferences {
 	if manual && p.Interval == "" {
 		return wallpaperPreferences{Source: sourceAll, Dynamic: true, Static: true}

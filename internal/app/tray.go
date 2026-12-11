@@ -52,7 +52,8 @@ func (t *desktopTray) register() {
 		Menu: func() []app.MenuItem {
 			return []app.MenuItem{
 				{Title: tr("显示主窗口"), OnSelect: t.openMain},
-				{Title: tr("切换壁纸"), OnSelect: func() { t.schedule.switchNow(t.gallery) }},
+				{Title: tr("上一张"), Disabled: !t.gallery.history.canMove(-1), OnSelect: func() { t.schedule.navigate(t.gallery, -1) }},
+				{Title: tr("下一张"), OnSelect: func() { t.schedule.navigate(t.gallery, 1) }},
 				{Title: tr("设置…"), OnSelect: t.openSettings},
 				{Title: tr("检查更新"), OnSelect: func() { t.openAbout(true) }},
 				{Title: tr("关于"), OnSelect: func() { t.openAbout(false) }},
