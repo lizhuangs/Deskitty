@@ -135,7 +135,7 @@ func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 			for _, category := range categories {
 				selected := (category.ID == -2 && f.discovery.fullRank) ||
 					(!f.discovery.fullRank && max(0, category.ID) == f.category && category.ID != -2)
-				button := ui.Button(c, category.Name).PadX(7).Radius(14)
+				button := ui.Button(c, categoryLabel(category.Name)).PadX(7).Radius(14)
 				selected = selected && !f.favoritesOnly && category.ID != favoritesCategory
 				if category.ID == favoritesCategory {
 					selected = f.favoritesOnly
@@ -340,10 +340,11 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 		if expanded {
 			ui.Text(c, fmt.Sprintf("TOP %d", position)).Absolute().Left(10).Top(0).Pad(5).Bold().Background(ui.RGB(255, 195, 61)).Color(ui.RGB(49, 36, 8))
 			ui.Row(c).Absolute().Left(0).Bottom(0).Width(width).Pad(6).Gap(6).Items(ui.Center).Background(ui.RGBA(0, 0, 0, .56)).Children(func() {
-				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().Grow(1)
+				ui.Text(c, item.Title).Width(0).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().Grow(1)
 				if height >= 60 {
 					id := gfx.Item(g.cardIndex("apply:rank:"+item.ID) + 1)
-					if ui.Button(c, tr("设为壁纸")).Hit(id, tr("设为壁纸")).Size(80, 26).Pad(0).Radius(13).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76)).Disabled(g.wallpaperBusy(item.ID)).Clicked() {
+					button, _ := coverApplyButton(c, id, width-40, 26)
+					if button.Shrink(0).Disabled(g.wallpaperBusy(item.ID)).Clicked() {
 						g.startOnlineDownload(item, true)
 					}
 				}
@@ -356,7 +357,11 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 		}
 		buttonHeight := min(float32(24), height-4)
 		ui.Row(c).Absolute().Right(6).Top(min(float32(6), (height-buttonHeight)/2)).Children(func() {
-			if g.coverPreviewButton(c, "rank:"+item.ID, !expanded, buttonHeight).Clicked() {
+			available := float32(30)
+			if expanded {
+				available = width - 72
+			}
+			if g.coverPreviewButton(c, "rank:"+item.ID, available, buttonHeight).Clicked() {
 				g.previewOnDesktop(item)
 			}
 		})
