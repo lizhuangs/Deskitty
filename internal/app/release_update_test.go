@@ -39,6 +39,30 @@ func TestReleaseVersionStatus(t *testing.T) {
 	}
 }
 
+func TestReleasePageFallback(t *testing.T) {
+	for _, tc := range []struct {
+		status                                   int
+		current, location, message, downloadPage string
+	}{
+		{403, "0.0.17", releasesURL + "/tag/v0.0.17", "当前已是最新版本", ""},
+		{429, "0.0.14", releasesURL + "/tag/v0.0.17", "发现新版本", releasesURL + "/tag/v0.0.17"},
+		{403, "0.0.17", "https://example.com/tag/v0.0.17", "HTTP 403", ""},
+	} {
+		client := &http.Client{Transport: onlineRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+			resp := &http.Response{Request: r, Body: http.NoBody, StatusCode: tc.status}
+			if r.URL.String() == releasesURL+"/latest" && r.Method == http.MethodHead {
+				resp.StatusCode = http.StatusFound
+				resp.Header = http.Header{"Location": {tc.location}}
+			}
+			return resp, nil
+		})}
+		got := latestRelease(client, tc.current)
+		if !strings.Contains(got.message, tc.message) || got.downloadPage != tc.downloadPage {
+			t.Errorf("%+v: got %+v", tc, got)
+		}
+	}
+}
+
 func TestReleaseInstallerNames(t *testing.T) {
 	for name, valid := range map[string]bool{
 		"Deskitty-1.2.3-windows-amd64.exe": true,

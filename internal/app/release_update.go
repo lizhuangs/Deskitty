@@ -21,6 +21,7 @@ import (
 )
 
 const releaseAPI = "https://api.github.com/repos/lizhuangs/Deskitty/releases/latest"
+const releasesURL = "https://github.com/lizhuangs/Deskitty/releases"
 const installerName = "Deskitty-Setup-x64.exe"
 
 var releaseNumber = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
@@ -31,11 +32,12 @@ type releaseAsset struct {
 	URL          string `json:"browser_download_url"`
 }
 type releaseUpdate struct {
-	tag, notes string
-	message    string
-	busy       bool
-	asset      releaseAsset
-	progress   downloadProgress
+	tag, notes   string
+	message      string
+	busy         bool
+	asset        releaseAsset
+	downloadPage string
+	progress     downloadProgress
 }
 
 func (t *desktopTray) about(c ui.C) {
@@ -65,6 +67,7 @@ func (t *desktopTray) about(c ui.C) {
 		})
 	})
 	ui.Spacer(c).Grow(1)
+	var install bool
 	ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Pad(12).Radius(12).Background(c.Theme().Muted).Children(func() {
 		ui.Column(c).Grow(1).Gap(4).Children(func() {
 			ui.Text(c, tr("版本 ")+t.version)
@@ -75,15 +78,22 @@ func (t *desktopTray) about(c ui.C) {
 		if t.update.tag != "" && ui.Button(c, tr("更新说明")).Ghost().Clicked() {
 			t.showReleaseNotes = true
 		}
-		if ui.Button(c, tr("检查更新")).Secondary().Disabled(t.update.busy).Clicked() {
-			t.checkRelease()
+		switch {
+		case t.update.asset.URL != "":
+			install = ui.Button(c, tr("下载并安装更新")).Disabled(t.update.busy).Clicked()
+		case t.update.downloadPage != "":
+			t.aboutLink(c, tr("点击下载"), t.update.downloadPage)
+		default:
+			if ui.Button(c, tr("检查更新")).Secondary().Disabled(t.update.busy).Clicked() {
+				t.checkRelease()
+			}
 		}
 	})
 	if p := t.update.progress; p.total > 0 {
 		ui.Progress(c, float32(p.bytes)/float32(p.total)).FillWidth()
 		ui.Text(c, fmt.Sprintf("%.1f%%　%.2f / %.2f MiB　%.1f KiB/s", 100*float64(p.bytes)/float64(p.total), float64(p.bytes)/(1<<20), float64(p.total)/(1<<20), p.speed/1024))
 	}
-	if t.update.asset.URL != "" && ui.Button(c, tr("下载并安装更新")).Disabled(t.update.busy).Clicked() {
+	if install {
 		asset := t.update.asset
 		t.update.busy = true
 		t.update.message = tr("正在连接下载服务器…")
@@ -196,10 +206,26 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 		Assets []releaseAsset
 		Body   string
 	}
-	if resp.StatusCode != 200 {
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+		// 从公开发布页的重定向读取版本，无需 API 配额。
+		web := *client
+		web.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		page, err := web.Head(releasesURL + "/latest")
+		if err == nil {
+			defer page.Body.Close()
+			location, err := page.Location()
+			if err == nil && page.StatusCode >= 300 && page.StatusCode < 400 {
+				if tag, ok := strings.CutPrefix(location.String(), releasesURL+"/tag/v"); ok && releaseNumber.MatchString(tag) {
+					info.Tag = "v" + tag
+				}
+			}
+		}
+		if info.Tag == "" {
+			return releaseUpdate{message: fmt.Sprintf(tr("版本检查失败：HTTP %d"), resp.StatusCode)}
+		}
+	} else if resp.StatusCode != 200 {
 		return releaseUpdate{message: fmt.Sprintf(tr("版本检查失败：HTTP %d"), resp.StatusCode)}
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info); err != nil {
+	} else if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info); err != nil {
 		return releaseUpdate{message: tr("版本信息解析失败：") + err.Error()}
 	}
 	latest := strings.TrimPrefix(info.Tag, "v")
@@ -219,6 +245,7 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 		return result
 	}
 	result.message = fmt.Sprintf(tr("发现新版本 %s，可前往 GitHub Releases 下载。"), info.Tag)
+	result.downloadPage = releasesURL + "/tag/" + info.Tag
 	versionedInstaller := "Deskitty-" + latest + "-windows-amd64.exe"
 	previousInstaller := "Deskitty-Setup-v" + latest + "-x64.exe"
 	for _, asset := range info.Assets {
