@@ -1,9 +1,10 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
-	"strings"
 )
 
 // 标题、类型和操作共用封面的边界，窗口缩放时仍然贴在图内。
@@ -21,7 +22,7 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 		if dynamic {
 			ui.Text(c, tr("动态")).Absolute().Left(6).Top(5).Color(white).FontSize(12).PadX(7).PadY(2).Radius(12).Background(glass)
 		}
-		if preview != nil && g.coverPreviewButton(c, key, width < 145, 24).Absolute().Right(6).Top(5).Clicked() {
+		if preview != nil && g.coverPreviewButton(c, key, width-64, 24).Absolute().Right(6).Top(5).Clicked() {
 			preview()
 		}
 		titleWidth := width - 20
@@ -51,8 +52,6 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 		}
 		pointerOnCard := hover == cardID || hover == applyID || (preview != nil && hover == gfx.Item(g.cardIndex("preview:"+key)+1))
 		if pointerOnCard && !(feedback.busy && feedback.token != 0) {
-			buttonWidth := min(float32(88), width-16)
-			titleWidth -= buttonWidth + 6
 			buttonHeight, bottom := float32(29), float32(8)
 			if compactFeedback {
 				buttonHeight, bottom = 24, 3
@@ -60,7 +59,9 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 			if slideCount > 1 || hero && len(tags) > 0 {
 				bottom = 32
 			}
-			button := ui.Button(c, tr("设为壁纸")).Hit(applyID, tr("设为壁纸")).Absolute().Right(8).Bottom(bottom).Width(buttonWidth).Height(buttonHeight).Pad(0).Radius(15).Color(white).Background(glass)
+			button, buttonWidth := coverApplyButton(c, applyID, width-40, buttonHeight)
+			button.Absolute().Right(8).Bottom(bottom).Background(glass)
+			titleWidth -= buttonWidth + 6
 			button.Hover(ui.Look{}.Color(white).Background(gfx.RGBA(18, 26, 29, 0.84)))
 			if button.Clicked() {
 				apply()
@@ -102,13 +103,26 @@ var cardPreviewIcon = gfx.Icon{
 	},
 }
 
-func (g *gallery) coverPreviewButton(c ui.C, key string, compact bool, height float32) ui.Box {
+func (g *gallery) coverPreviewButton(c ui.C, key string, available, height float32) ui.Box {
 	id := gfx.Item(g.cardIndex("preview:"+key) + 1)
-	button := ui.Button(c, tr(desktopPreviewLabel)).Hit(id, tr(desktopPreviewLabel)).Icon(cardPreviewIcon).Pad(0).Height(height).Radius(height / 2).FontSize(12).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76))
-	if compact {
-		return button.IconOnly().Width(30)
+	label := tr(desktopPreviewLabel)
+	button := ui.Button(c, label).Hit(id, label).Icon(cardPreviewIcon).Pad(0).Height(height).Radius(height / 2).FontSize(12).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76))
+	// 为预览图标、图文间距及两侧内边距留出空间。
+	width := c.Canvas().TextWidthWeight(label, 12, 500) + 38
+	if width > available {
+		return button.IconOnly().Width(30).Tooltip(label)
 	}
-	return button.Width(86)
+	return button.Width(width)
+}
+
+func coverApplyButton(c ui.C, id gfx.ID, available, height float32) (ui.Box, float32) {
+	label := tr("设为壁纸")
+	button := ui.Button(c, label).Hit(id, label).Height(height).Pad(0).Radius(height / 2).FontSize(13).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76))
+	width := c.Canvas().TextWidthWeight(label, 13, 500) + 16
+	if width > available {
+		return button.Icon(imageTabIcon).IconOnly().Width(30).Tooltip(label), 30
+	}
+	return button.Width(width), width
 }
 
 func (g *gallery) wallpaperFeedback(c ui.C, source string) {
