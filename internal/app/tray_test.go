@@ -32,6 +32,59 @@ func TestSettingsLanguagePicker(t *testing.T) {
 	clickGalleryControl(t, driver, "테마", gfx.PointerButtonPrimary)
 }
 
+func TestSettingsSidebarFitsAllLanguages(t *testing.T) {
+	previous := activeLanguage.Load()
+	t.Cleanup(func() { activeLanguage.Store(previous) })
+	for _, tag := range languageChoices[1:] {
+		t.Run(tag, func(t *testing.T) {
+			setLanguage(tag)
+			tray := &desktopTray{palette: windowTheme("light").palette(), settingsTab: "语言"}
+			driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 580, Height: 360}), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(driver.Close)
+			snapshot := driver.Snapshot()
+			visible := false
+			for _, hit := range snapshot.Hits {
+				if hit.Label == "English" && hit.Bounds.Width > 0 && hit.Bounds.X+hit.Bounds.Width <= 580 {
+					visible = true
+					break
+				}
+			}
+			if !visible {
+				t.Fatal("language options outside the window")
+			}
+			for _, key := range []string{"壁纸切换", "下载目录", "主题", "语言", "诊断", "高级", "关于"} {
+				label := tr(key)
+				var width float32
+				for _, hit := range snapshot.Hits {
+					if hit.Label == label && hit.Role == gfx.RoleButton {
+						width = hit.Bounds.Width
+						if hit.Bounds.Y+hit.Bounds.Height > 360 {
+							t.Errorf("%q extends below the window: %+v", label, hit.Bounds)
+						}
+						break
+					}
+				}
+				found := false
+				for i, run := range snapshot.Texts {
+					if run.Value == label {
+						found = true
+						if snapshot.TextWidths[i]+12 > width {
+							t.Errorf("%q needs %.1f px plus padding in a %.1f px button", label, snapshot.TextWidths[i], width)
+						}
+						break
+					}
+				}
+				if !found {
+					t.Errorf("sidebar label %q is missing or truncated", label)
+				}
+			}
+		})
+	}
+}
+
 func TestAboutLongReleaseNotesScrollbar(t *testing.T) {
 	tray := &desktopTray{palette: windowTheme("graphite").palette(), update: releaseUpdate{
 		message: "发现新版本", tag: "v0.0.3", notes: strings.Repeat("一项更新说明。\n", 200),
