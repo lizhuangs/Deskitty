@@ -145,6 +145,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 	proxyEnabled := proxy != "" && !settings.UpdateProxyDisabled
 	draft := t.schedule.preferences
 	diagnosticsEnabled := !draft.DiagnosticsDisabled
+	pauseWhenCovered := !draft.KeepPlayingWhenCovered
 	enabled := draft.Interval != ""
 	if !enabled {
 		draft.Interval = "30m"
@@ -275,9 +276,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 								ui.Checkbox(c, &draft.Favorites, tr("包含在线收藏")).Disabled(!enabled || !draft.includesOnline())
 							})
 							if runtime.GOOS == "windows" {
-								pause := !draft.KeepPlayingWhenCovered
-								ui.Checkbox(c, &pause, tr("全屏或最大化窗口遮住桌面时暂停动态壁纸"))
-								draft.KeepPlayingWhenCovered = !pause
+								ui.Checkbox(c, &pauseWhenCovered, tr("全屏或最大化窗口遮住桌面时暂停动态壁纸"))
 							}
 							ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
 								ui.Text(c, tr("启动"))
@@ -308,6 +307,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 			}
 			next := draft
 			next.DiagnosticsDisabled = !diagnosticsEnabled
+			next.KeepPlayingWhenCovered = !pauseWhenCovered
 			if !enabled {
 				next.Interval = ""
 			}
@@ -320,6 +320,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 						draft.Interval = "30m"
 					}
 					diagnosticsEnabled = !draft.DiagnosticsDisabled
+					pauseWhenCovered = !draft.KeepPlayingWhenCovered
 				} else {
 					message = ""
 				}

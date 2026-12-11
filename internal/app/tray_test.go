@@ -1,6 +1,7 @@
 package app
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -234,6 +235,40 @@ func TestSettingsHasNoSaveButton(t *testing.T) {
 		if hit.Label == "保存" {
 			t.Fatal("unexpected save button")
 		}
+	}
+}
+
+func TestSettingsTogglePauseWhenCovered(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows playback setting")
+	}
+	previous := activeLanguage.Load()
+	t.Cleanup(func() { activeLanguage.Store(previous) })
+	for _, tag := range languageChoices[1:] {
+		t.Run(tag, func(t *testing.T) {
+			setLanguage(tag)
+			dir := t.TempDir()
+			library, err := openLocalLibrary(dir, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tray := &desktopTray{gallery: &gallery{workspaceState: workspaceState{library: library}}, palette: windowTheme("light").palette()}
+			driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 680, Height: 540}), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(driver.Close)
+			for _, keepPlaying := range []bool{true, false} {
+				clickGalleryControl(t, driver, tr("全屏或最大化窗口遮住桌面时暂停动态壁纸"), gfx.PointerButtonPrimary)
+				reopened, err := openLocalLibrary(dir, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := reopened.Settings().Wallpaper.KeepPlayingWhenCovered; got != keepPlaying {
+					t.Fatalf("saved keep-playing preference = %t, want %t", got, keepPlaying)
+				}
+			}
+		})
 	}
 }
 
