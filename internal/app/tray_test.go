@@ -9,6 +9,29 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+func TestSettingsLanguagePicker(t *testing.T) {
+	previous := activeLanguage.Load()
+	t.Cleanup(func() { activeLanguage.Store(previous) })
+	setLanguage("zh-Hans")
+	library, err := openLocalLibrary(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tray := &desktopTray{gallery: &gallery{}, palette: windowTheme("light").palette()}
+	tray.gallery.library = library
+	driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 680, Height: 540}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(driver.Close)
+	clickGalleryControl(t, driver, "语言", gfx.PointerButtonPrimary)
+	clickGalleryControl(t, driver, "한국어", gfx.PointerButtonPrimary)
+	if got := library.Settings().Language; got != "ko" {
+		t.Fatalf("language selection persisted as %q", got)
+	}
+	clickGalleryControl(t, driver, "테마", gfx.PointerButtonPrimary)
+}
+
 func TestAboutLongReleaseNotesScrollbar(t *testing.T) {
 	tray := &desktopTray{palette: windowTheme("graphite").palette(), update: releaseUpdate{
 		message: "发现新版本", tag: "v0.0.3", notes: strings.Repeat("一项更新说明。\n", 200),

@@ -75,6 +75,33 @@ func TestWorkspaceTabSwitching(t *testing.T) {
 	}
 }
 
+func TestWorkspaceLocalizedNavigation(t *testing.T) {
+	previous := activeLanguage.Load()
+	t.Cleanup(func() { activeLanguage.Store(previous) })
+	for _, test := range []struct{ tag, local, static string }{
+		{"zh-Hans", "本地目录", "静态壁纸"},
+		{"en", "Local folders", "Static wallpapers"},
+		{"zh-Hant", "本機資料夾", "靜態桌布"},
+		{"ja", "ローカルフォルダー", "静止画の壁紙"},
+		{"ko", "로컬 폴더", "정적 배경 화면"},
+	} {
+		t.Run(test.tag, func(t *testing.T) {
+			setLanguage(test.tag)
+			g := workspaceTestGallery(t)
+			g.feeds[2].loaded = true
+			driver := workspaceTestDriver(t, g)
+			clickGalleryControl(t, driver, test.static, gfx.PointerButtonPrimary)
+			if g.tab != 2 {
+				t.Fatalf("static wallpaper tab = %d", g.tab)
+			}
+			clickGalleryControl(t, driver, test.local, gfx.PointerButtonPrimary)
+			if g.tab != 0 {
+				t.Fatalf("local folders tab = %d", g.tab)
+			}
+		})
+	}
+}
+
 func TestOnlineDisplayOptions(t *testing.T) {
 	g := workspaceTestGallery(t)
 	driver := workspaceTestDriver(t, g)

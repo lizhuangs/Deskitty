@@ -64,7 +64,7 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 			feed.loading = false
 			if err != nil {
 				if ctx.Err() == nil {
-					feed.err = "加载失败：" + err.Error()
+					feed.err = tr("加载失败：") + err.Error()
 				}
 				return
 			}
@@ -168,12 +168,12 @@ func (g *gallery) onlineCards(c ui.C) {
 			}
 		})
 	} else {
-		text := "暂无素材"
+		text := tr("暂无素材")
 		if feed.loading {
-			text = "正在加载…"
+			text = tr("正在加载…")
 		}
 		if feed.favoritesOnly {
-			text = "还没有收藏，右键壁纸即可加入收藏。"
+			text = tr("还没有收藏，右键壁纸即可加入收藏。")
 		}
 		ui.Text(c, text).Muted()
 	}
@@ -182,17 +182,17 @@ func (g *gallery) onlineCards(c ui.C) {
 	}
 	if feed.err != "" {
 		ui.Wrap(c, feed.err)
-		if ui.Button(c, "重试").Clicked() {
+		if ui.Button(c, tr("重试")).Clicked() {
 			g.loadOnline(tab, feed.retryRefresh)
 		}
 		return
 	}
 	if feed.loading {
-		ui.Text(c, "加载中…").Muted()
+		ui.Text(c, tr("加载中…")).Muted()
 		return
 	}
 	if feed.loaded && !feed.hasMore {
-		ui.Text(c, "已全部加载").Muted()
+		ui.Text(c, tr("已全部加载")).Muted()
 		return
 	}
 	_, last := state.Visible()
@@ -215,9 +215,9 @@ func (g *gallery) toggleFavorite(item OnlineItem) {
 		err := g.favorites.Set(item, next)
 		g.post(func() {
 			if err != nil {
-				g.status = "收藏保存失败：" + err.Error()
+				g.status = tr("收藏保存失败：") + err.Error()
 			} else {
-				g.status = fmt.Sprintf("已更新收藏：%s", item.Title)
+				g.status = fmt.Sprintf(tr("已更新收藏：%s"), item.Title)
 			}
 		})
 	}()

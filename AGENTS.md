@@ -1,3 +1,9 @@
+# 界面国际化
+
+新增或修改页面时，必须在同一提交中同步维护简体中文、英语、繁体中文、日语和韩语。此要求也适用于托盘菜单、对话框、提示信息、错误信息和无障碍标签等用户可见文案。
+
+界面使用 `tr("简体中文源文案")`。优先复用含义一致的词条；新增或修改词条时，在 `internal/app/i18n*.go` 的对应词表中按英语、繁体中文、日语、韩语的顺序补齐译文，并保留格式占位符。提交前运行 `go test ./internal/app -run 'TestTranslationCatalog|TestWorkspaceLocalizedNavigation|TestSettingsLanguagePicker'`，并检查本次变更涉及的页面在五种语言下的显示效果。
+
 # GitHub 自动发布
 
 打包版本取最新正式 Git tag（`vMAJOR.MINOR.PATCH`，按版本号排序），先同步发布远程标签。不得从旧产物或开发版本推测版本；无标签时停止打包。使用 `scripts/release-version.sh` 解析版本。

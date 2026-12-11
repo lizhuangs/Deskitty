@@ -81,7 +81,7 @@ func openDesktopVideo(application *app.Application, path string) (*desktopVideo,
 }
 
 func (s *desktopVideo) openWindow(application *app.Application) (*desktopVideo, error) {
-	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) { video.View(c, "动态壁纸", s.player).Fill() }})
+	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) { video.View(c, tr("动态壁纸"), s.player).Fill() }})
 	page.SetApplication(application)
 	// 固定版本的 Viva 将原生拖拽预览模式排在通知模式前。
 	config := ui.Configure(page, app.Config{

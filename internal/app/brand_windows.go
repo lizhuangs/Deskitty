@@ -99,7 +99,7 @@ func updateDesktopIconFile(path string, data []byte) (bool, error) {
 		return false, err
 	}
 	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || info.NumberOfLinks != 1 {
-		return false, errors.New("安装图标文件不是独立的普通文件")
+		return false, errors.New(tr("安装图标文件不是独立的普通文件"))
 	}
 	if info.FileSizeHigh == 0 && uint64(info.FileSizeLow) == uint64(len(data)) {
 		current := make([]byte, len(data))

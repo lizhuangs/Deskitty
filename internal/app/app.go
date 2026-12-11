@@ -47,6 +47,7 @@ type gallery struct {
 	pending      *desktopVideo
 	stopped      bool
 	applying     bool
+	history      wallpaperHistory
 	waitingApply *wallpaperRequest
 	active       string
 	apply        func(string) error
@@ -73,12 +74,12 @@ func (g *gallery) chooseDirectory() {
 			initial = sampleDirectory
 		}
 	}
-	path, err := app.OpenDirectory(app.OpenDirectoryOptions{Title: "选择壁纸目录", InitialDirectory: initial})
+	path, err := app.OpenDirectory(app.OpenDirectoryOptions{Title: tr("选择壁纸目录"), InitialDirectory: initial})
 	if errors.Is(err, app.ErrCanceled) {
 		return
 	}
 	if err != nil {
-		g.status = "无法打开目录选择器。"
+		g.status = tr("无法打开目录选择器。")
 		return
 	}
 	if g.library != nil {
@@ -111,7 +112,7 @@ func (g *gallery) scan(path string) {
 			g.pictures = pictures
 			g.scanning = false
 			if err != nil {
-				g.status = "目录读取不完整，请检查文件夹权限。"
+				g.status = tr("目录读取不完整，请检查文件夹权限。")
 			}
 		}) {
 			return
@@ -184,13 +185,13 @@ func (g *gallery) watchDesktopVideo(session *desktopVideo, path string) {
 		}
 		if session.backgroundOverridden() {
 			g.stopDynamicWallpaper()
-			g.status = "系统背景已更改，已停止动态壁纸。"
+			g.status = tr("系统背景已更改，已停止动态壁纸。")
 			return
 		}
 		session.close()
 		g.dynamic = nil
 		g.applying = true
-		g.status = "正在恢复动态壁纸…"
+		g.status = tr("正在恢复动态壁纸…")
 		g.wake.Invalidate()
 		g.retryDesktopVideo(path, 3)
 	})
@@ -204,13 +205,13 @@ func (g *gallery) retryDesktopVideo(path string, attempts int) {
 		g.startDesktopVideo(path, func(err error) {
 			switch {
 			case err == nil:
-				g.status = "已恢复动态壁纸：" + filepath.Base(path)
+				g.status = tr("已恢复动态壁纸：") + filepath.Base(path)
 			case attempts > 1:
 				g.retryDesktopVideo(path, attempts-1)
 				return
 			default:
 				g.active = ""
-				g.status = "动态壁纸恢复失败，已显示系统静态背景。"
+				g.status = tr("动态壁纸恢复失败，已显示系统静态背景。")
 			}
 			g.applying = false
 			g.applyWaitingWallpaper()
@@ -241,7 +242,7 @@ func (g *gallery) cards(c ui.C) {
 				}
 			}
 			if count == 0 {
-				ui.Text(c, "没有匹配的素材。").Muted()
+				ui.Text(c, tr("没有匹配的素材。")).Muted()
 			}
 		})
 	})
@@ -257,10 +258,10 @@ func localFavoriteItem(p picture) OnlineItem {
 
 func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 	preview := g.previewImage
-	action := "设为静态壁纸"
+	action := tr("设为静态壁纸")
 	if picture.isVideo {
 		preview = g.previewVideo
-		action = "设为动态壁纸"
+		action = tr("设为动态壁纸")
 	}
 	set := func() { g.startLocalWallpaper(picture.path, picture.isVideo) }
 	desktop := func() { g.previewLocalOnDesktop(picture) }
@@ -269,23 +270,23 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 		preview(picture.path)
 	}
 	ui.ContextMenu(c, card, func(menu *ui.MenuItems) {
-		if menu.Item("预览").Clicked() {
+		if menu.Item(tr("预览")).Clicked() {
 			preview(picture.path)
 		}
-		if desktopPreviewLabel != "预览" && menu.Item(desktopPreviewLabel).Clicked() {
+		if desktopPreviewLabel != "预览" && menu.Item(tr(desktopPreviewLabel)).Clicked() {
 			desktop()
 		}
 		if menu.Item(action).Clicked() {
 			set()
 		}
 		g.favoriteMenuItem(menu, localFavoriteItem(picture))
-		if menu.Item("删除…").Clicked() && !g.deleting {
+		if menu.Item(tr("删除…")).Clicked() && !g.deleting {
 			g.deleteTarget = picture
 			g.permanentDelete = false
 			g.deleteError = ""
 			g.deleteOpen = true
 		}
-		if menu.Item("详情").Clicked() {
+		if menu.Item(tr("详情")).Clicked() {
 			g.openLocalWallpaperInfo(picture)
 		}
 	})
@@ -363,7 +364,7 @@ func Run(version string) {
 		}
 	}()
 	config := app.Config{
-		Title: "Deskitty — 壁纸", Class: desktopWindowClass, Width: 920, Height: 640,
+		Class: desktopWindowClass, Width: 920, Height: 640,
 		MinWidth: 460, MinHeight: 420, Invalidator: &g.wake,
 	}
 	windowState, stateErr := openWindowState("")
@@ -386,9 +387,6 @@ func Run(version string) {
 		if runtime.GOOS == "windows" {
 			go watchUIResponsiveness(watchContext, application.Post)
 		}
-		if windowState != nil {
-			windowState.Configure(&config)
-		}
 		g.application = application
 		openPreview := func(path string, isVideo bool) {
 			g.previewPath = path
@@ -410,7 +408,7 @@ func Run(version string) {
 				}
 				if err != nil {
 					log.Printf("Open media preview: %v", err)
-					g.status = "无法打开素材预览窗口。"
+					g.status = tr("无法打开素材预览窗口。")
 					g.wake.Invalidate()
 					return
 				}
@@ -429,6 +427,11 @@ func Run(version string) {
 		g.previewVideo = func(path string) { openPreview(path, true) }
 		g.openSettings = tray.openSettings
 		g.initializeWorkspace()
+		config.Title = tr("Deskitty — 壁纸")
+		tray.mainConfig = &config
+		if windowState != nil {
+			windowState.Configure(&config)
+		}
 		if g.library != nil {
 			tray.schedule.preferences = g.library.Settings().Wallpaper
 		}

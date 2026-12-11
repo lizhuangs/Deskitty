@@ -73,7 +73,7 @@ func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
 				return
 			}
 			if err != nil {
-				page.detailError = "详情加载失败：" + err.Error()
+				page.detailError = tr("详情加载失败：") + err.Error()
 				return
 			}
 			page.item = detail
@@ -92,7 +92,7 @@ func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
 			}
 			page.loadingRelated = false
 			if err != nil {
-				page.relatedError = "推荐加载失败：" + err.Error()
+				page.relatedError = tr("推荐加载失败：") + err.Error()
 				return
 			}
 			page.hot, page.similar = hot, similar
@@ -122,10 +122,10 @@ func (g *gallery) backDiscoveryDetail() {
 func (g *gallery) discoveryDetailPage(c ui.C) {
 	page := g.detailPage
 	ui.Row(c).FillWidth().Items(ui.Center).Gap(10).Children(func() {
-		if ui.Button(c, "返回").Clicked() {
+		if ui.Button(c, tr("返回")).Clicked() {
 			g.backDiscoveryDetail()
 		}
-		ui.Text(c, "壁纸详情")
+		ui.Text(c, tr("壁纸详情"))
 		ui.Spacer(c).Grow(1)
 		g.displayOptions(c)
 	})
@@ -163,16 +163,16 @@ func (g *gallery) discoveryDetailPage(c ui.C) {
 				if page.relatedError != "" {
 					ui.Wrap(c, page.relatedError)
 				}
-				if ui.Button(c, "重新加载详情").Clicked() {
+				if ui.Button(c, tr("重新加载详情")).Clicked() {
 					g.loadDiscoveryDetail(page.item)
 				}
 			}
-			ui.Text(c, "更多相似壁纸")
+			ui.Text(c, tr("更多相似壁纸"))
 			switch {
 			case page.loadingRelated:
-				ui.Text(c, "正在加载推荐…").Muted()
+				ui.Text(c, tr("正在加载推荐…")).Muted()
 			case len(page.similar) == 0 && page.relatedError == "":
-				ui.Text(c, "暂无相似壁纸").Muted()
+				ui.Text(c, tr("暂无相似壁纸")).Muted()
 			default:
 				columns, w := g.gridDimensions(c)
 				for i := 0; i < len(page.similar); i += columns {
@@ -186,7 +186,7 @@ func (g *gallery) discoveryDetailPage(c ui.C) {
 		})
 	})
 	if area.ScrollState().Offset > 0 {
-		if ui.Button(c, "回到顶部").IconOnly().Icon(backToTopIcon).Tooltip("回到顶部").Size(42, 42).Radius(21).Absolute().Right(22).Bottom(16).Clicked() {
+		if ui.Button(c, tr("回到顶部")).IconOnly().Icon(backToTopIcon).Tooltip(tr("回到顶部")).Size(42, 42).Radius(21).Absolute().Right(22).Bottom(16).Clicked() {
 			area.ScrollState().ScrollTo(0)
 			g.post(func() {})
 		}
@@ -203,27 +203,27 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 		var previewTarget ui.Box
 		panel.Children(func() {
 			if page.player != nil && page.player.Err() == nil {
-				video.View(c, "动态壁纸播放", page.player).Width(width).Height(height)
+				video.View(c, tr("动态壁纸播放"), page.player).Width(width).Height(height)
 			} else if page.image.Pix != nil {
 				showImage(c, page.image, width, height)
 			} else if image := g.thumbnails[key]; image.Pix != nil {
 				showImage(c, image, width, height)
 			} else {
-				ui.Text(c, "壁纸封面").Muted()
+				ui.Text(c, tr("壁纸封面")).Muted()
 			}
 			// 视频控件有独立的命中区域，在媒体上方统一处理左右键。
 			previewTarget = ui.Column(c.Key(panelKey+"-input")).Absolute().Left(0).Top(0).Size(width, height).
-				Hit(gfx.Item(g.cardIndex(panelKey)+1), "壁纸大图 "+item.Title)
+				Hit(gfx.Item(g.cardIndex(panelKey)+1), tr("壁纸大图 ")+item.Title)
 		})
 		if page.imageError {
-			ui.Text(c, "高清图加载失败").Muted()
-			if ui.Button(c, "重试高清图").Clicked() {
+			ui.Text(c, tr("高清图加载失败")).Muted()
+			if ui.Button(c, tr("重试高清图")).Clicked() {
 				g.loadDiscoveryDetail(item)
 			}
 		}
 		if page.videoError != "" || page.player != nil && page.player.Err() != nil {
-			ui.Text(c, "动态预览加载失败").Muted()
-			if ui.Button(c, "重试播放").Clicked() {
+			ui.Text(c, tr("动态预览加载失败")).Muted()
+			if ui.Button(c, tr("重试播放")).Clicked() {
 				g.loadDiscoveryDetail(item)
 			}
 		}
@@ -266,13 +266,13 @@ func (g *gallery) wallpaperActionBar(c ui.C, item *OnlineItem) {
 		if options := item.qualityOptions(); len(options) > 0 {
 			ui.Select(c, &item.quality, options, func(key string) string {
 				return strings.ToUpper(strings.TrimPrefix(key, "url_"))
-			}).Width(85).Label("分辨率")
+			}).Width(85).Label(tr("分辨率"))
 		}
 		ui.Spacer(c).Grow(1)
-		if ui.Button(c, desktopPreviewLabel).Clicked() {
+		if ui.Button(c, tr(desktopPreviewLabel)).Clicked() {
 			g.previewOnDesktop(*item)
 		}
-		if ui.Button(c, "设为壁纸").Disabled(g.wallpaperBusy(item.ID)).Clicked() {
+		if ui.Button(c, tr("设为壁纸")).Disabled(g.wallpaperBusy(item.ID)).Clicked() {
 			g.startOnlineDownload(*item, true)
 		}
 	})
@@ -280,7 +280,7 @@ func (g *gallery) wallpaperActionBar(c ui.C, item *OnlineItem) {
 
 func (g *gallery) discoveryHot(c ui.C, page *discoveryDetail, width float32, columns int) {
 	ui.Column(c).Width(width).Gap(6).Children(func() {
-		ui.Text(c, "热门壁纸推荐")
+		ui.Text(c, tr("热门壁纸推荐"))
 		count := len(page.hot)
 		if !page.allHot {
 			count = min(3, count)
@@ -294,9 +294,9 @@ func (g *gallery) discoveryHot(c ui.C, page *discoveryDetail, width float32, col
 			})
 		}
 		if len(page.hot) > 3 {
-			label := "展开热门推荐"
+			label := tr("展开热门推荐")
 			if page.allHot {
-				label = "收起热门推荐"
+				label = tr("收起热门推荐")
 			}
 			if ui.Button(c, label).Ghost().Clicked() {
 				page.allHot = !page.allHot

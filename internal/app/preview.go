@@ -108,7 +108,7 @@ func openVideoPreviewWithFooter(application *app.Application, path string, foote
 	var player *video.Player
 	var seek ui.SliderState
 	var window *app.Window
-	status := "正在加载视频…"
+	status := tr("正在加载视频…")
 	view := func(c ui.C) {
 		if ui.Shortcut(c, 0, "escape") && window != nil {
 			application.Post(window.Close)
@@ -122,15 +122,15 @@ func openVideoPreviewWithFooter(application *app.Application, path string, foote
 				return
 			}
 			ui.Stack(c).Grow(1).FillWidth().Children(func() {
-				video.View(c, "视频预览", player).Fill()
+				video.View(c, tr("视频预览"), player).Fill()
 				if player.Err() != nil {
-					ui.Text(c, "无法播放此视频，请检查编码或文件是否损坏。").Color(ui.RGB(224, 226, 231))
+					ui.Text(c, tr("无法播放此视频，请检查编码或文件是否损坏。")).Color(ui.RGB(224, 226, 231))
 				}
 			})
 			ui.Row(c).FillWidth().Pad(12).Gap(12).Items(ui.Center).Children(func() {
-				label := "播放"
+				label := tr("播放")
 				if player.Playing() {
-					label = "暂停"
+					label = tr("暂停")
 				}
 				if ui.Button(c, label).Clicked() {
 					if player.Playing() {
@@ -146,7 +146,7 @@ func openVideoPreviewWithFooter(application *app.Application, path string, foote
 				if !seek.Dragging() {
 					seek.Value = float32(player.Position().Seconds())
 				}
-				slider := ui.Slider(c, &seek).Range(0, max(0.001, duration)).Grow(1).Label("播放进度")
+				slider := ui.Slider(c, &seek).Range(0, max(0.001, duration)).Grow(1).Label(tr("播放进度"))
 				if slider.Disabled(duration <= 0).Changed() {
 					player.Seek(time.Duration(float64(seek.Value) * float64(time.Second)))
 				}
@@ -155,7 +155,7 @@ func openVideoPreviewWithFooter(application *app.Application, path string, foote
 	}
 	var err error
 	window, err = ui.OpenWindow(application, app.Config{
-		Title: filepath.Base(path) + " — 视频预览", Width: 1180, Height: 780,
+		Title: filepath.Base(path) + tr(" — 视频预览"), Width: 1180, Height: 780,
 		MinWidth: 360, MinHeight: 280, Invalidator: &wake, OnClosed: task.close,
 	}, ui.PageConfig{View: view})
 	if err != nil {
@@ -172,7 +172,7 @@ func openVideoPreviewWithFooter(application *app.Application, path string, foote
 				return
 			}
 			if err != nil {
-				status = "无法加载视频：" + err.Error()
+				status = tr("无法加载视频：") + err.Error()
 				return
 			}
 			player = loaded

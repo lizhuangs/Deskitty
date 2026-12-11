@@ -46,7 +46,7 @@ var scheduleIntervals = []struct {
 	id, label string
 	delay     time.Duration
 }{
-	{"", "关闭", 0}, {"startup", "每次启动", 0},
+	{"", "不启用", 0}, {"startup", "每次启动", 0},
 	{"1m", "1 分钟", time.Minute}, {"5m", "5 分钟", 5 * time.Minute},
 	{"10m", "10 分钟", 10 * time.Minute}, {"20m", "20 分钟", 20 * time.Minute},
 	{"30m", "30 分钟", 30 * time.Minute}, {"1h", "1 小时", time.Hour},
@@ -65,15 +65,15 @@ func (p wallpaperPreferences) delay() time.Duration {
 
 func (p wallpaperPreferences) validate() error {
 	if p.Interval != "" && p.Interval != "startup" && p.delay() == 0 {
-		return errors.New("未知的切换频率")
+		return errors.New(tr("未知的切换频率"))
 	}
 	switch p.Source {
 	case sourceOnline, sourceLocal, sourceAll:
 	default:
-		return errors.New("未知的壁纸来源")
+		return errors.New(tr("未知的壁纸来源"))
 	}
 	if p.Interval != "" && !p.Dynamic && !p.Static && !(p.includesOnline() && p.Favorites) {
-		return errors.New("请至少选择一种壁纸类型")
+		return errors.New(tr("请至少选择一种壁纸类型"))
 	}
 	return nil
 }
@@ -158,6 +158,66 @@ func (s *wallpaperSchedule) switchNow(g *gallery) {
 	s.stop()
 	g.intent++
 	s.rotate(g, true)
+}
+
+type wallpaperEntry struct {
+	path  string
+	video bool
+}
+
+type wallpaperHistory struct {
+	entries []wallpaperEntry
+	index   int
+}
+
+func (h *wallpaperHistory) canMove(step int) bool {
+	i := h.index + step
+	return i >= 0 && i < len(h.entries)
+}
+
+func (h *wallpaperHistory) applied(req wallpaperRequest) {
+	if req.historyStep != 0 {
+		h.index += req.historyStep
+		return
+	}
+	entry := wallpaperEntry{req.path, req.video}
+	if len(h.entries) > 0 {
+		if h.entries[h.index] == entry {
+			return
+		}
+		h.entries = h.entries[:h.index+1]
+	}
+	const limit = 100
+	if len(h.entries) == limit {
+		copy(h.entries, h.entries[1:])
+		h.entries = h.entries[:limit-1]
+	}
+	h.entries = append(h.entries, entry)
+	h.index = len(h.entries) - 1
+}
+
+func (s *wallpaperSchedule) navigate(g *gallery, step int) {
+	if g.stopped || g.applying {
+		return
+	}
+	if !g.history.canMove(step) {
+		if step > 0 {
+			s.switchNow(g)
+		}
+		return
+	}
+	s.stop()
+	g.intent++
+	entry := g.history.entries[g.history.index+step]
+	generation := s.generation
+	g.applyWallpaperRequest(wallpaperRequest{
+		path: entry.path, video: entry.video, token: g.intent, historyStep: step,
+		onDone: func(error) {
+			if generation == s.generation && !g.stopped {
+				s.arm(g)
+			}
+		},
+	})
 }
 
 func (p wallpaperPreferences) rotationSources(manual bool) wallpaperPreferences {
@@ -245,9 +305,9 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 			if err != nil {
 				finish(err)
 				log.Printf("Rotate wallpaper: %v", err)
-				g.status = "切换壁纸失败，请检查网络和壁纸来源。"
+				g.status = tr("切换壁纸失败，请检查网络和壁纸来源。")
 				if prefs.Source == sourceLocal {
-					g.status = "本地目录没有符合所选类型的壁纸，已保留当前壁纸。"
+					g.status = tr("本地目录没有符合所选类型的壁纸，已保留当前壁纸。")
 				}
 			} else {
 				g.syncLocal()

@@ -17,7 +17,7 @@ func localFileActionPath(path string) (string, error) {
 		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("只能删除普通文件: %s", absolute)
+		return "", fmt.Errorf(tr("只能删除普通文件: %s"), absolute)
 	}
 	return absolute, nil
 }

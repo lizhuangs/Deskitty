@@ -24,6 +24,7 @@ type desktopTray struct {
 	schedule         wallpaperSchedule
 	item             *app.StatusItem
 	main, settings   *app.Window
+	mainConfig       *app.Config
 	theme            windowTheme
 	palette          gfx.Theme
 	settingsTab      string
@@ -38,7 +39,7 @@ func (t *desktopTray) register() {
 		t.logo = knownLogo(t.gallery.library.Settings().Logo)
 	}
 	if err := syncDesktopLogo(knownLogo(t.logo)); err != nil {
-		t.logoMessage = "桌面图标同步失败：" + err.Error()
+		t.logoMessage = tr("桌面图标同步失败：") + err.Error()
 	}
 	icon, err := application.AddStatusItem(app.StatusItemConfig{
 		Tooltip: "Deskitty",
@@ -50,13 +51,14 @@ func (t *desktopTray) register() {
 		},
 		Menu: func() []app.MenuItem {
 			return []app.MenuItem{
-				{Title: "显示主窗口", OnSelect: t.openMain},
-				{Title: "切换壁纸", OnSelect: func() { t.schedule.switchNow(t.gallery) }},
-				{Title: "设置…", OnSelect: t.openSettings},
-				{Title: "检查更新", OnSelect: func() { t.openAbout(true) }},
-				{Title: "关于", OnSelect: func() { t.openAbout(false) }},
+				{Title: tr("显示主窗口"), OnSelect: t.openMain},
+				{Title: tr("上一张"), Disabled: !t.gallery.history.canMove(-1), OnSelect: func() { t.schedule.navigate(t.gallery, -1) }},
+				{Title: tr("下一张"), OnSelect: func() { t.schedule.navigate(t.gallery, 1) }},
+				{Title: tr("设置…"), OnSelect: t.openSettings},
+				{Title: tr("检查更新"), OnSelect: func() { t.openAbout(true) }},
+				{Title: tr("关于"), OnSelect: func() { t.openAbout(false) }},
 				{Separator: true},
-				{Title: "退出", OnSelect: application.Quit},
+				{Title: tr("退出"), OnSelect: application.Quit},
 			}
 		},
 	})
@@ -109,13 +111,13 @@ func (t *desktopTray) openSettings() {
 		return
 	}
 	config := app.Config{
-		Title: "Deskitty — 设置", Class: desktopWindowClass, Width: 680, Height: 540,
+		Title: tr("Deskitty — 设置"), Class: desktopWindowClass, Width: 680, Height: 540,
 		Icon:     runningWindowIcon(t.logo),
 		MinWidth: 580, MinHeight: 360, Invalidator: &t.settingsWake,
 		OnClosed: func() { t.settings = nil; t.flushProxy = nil; t.settingsTab = "" },
 	}
 	configureWindowAppearance(&config, &t.palette)
-	page := t.settingsPage(config.Title)
+	page := t.settingsPage("Deskitty — 设置")
 	config.OnDeactivate = func() gfx.EventResult {
 		t.flushProxy()
 		return gfx.EventResult{}
@@ -138,6 +140,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 		settings = t.gallery.library.Settings()
 	}
 	proxy := settings.UpdateProxy
+	language := settings.Language
 	proxyEnabled := proxy != "" && !settings.UpdateProxyDisabled
 	draft := t.schedule.preferences
 	diagnosticsEnabled := !draft.DiagnosticsDisabled
@@ -156,7 +159,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 			return
 		}
 		if err := t.saveProxy(proxy, proxyEnabled); err != nil {
-			message = "代理设置未生效：" + err.Error()
+			message = tr("代理设置未生效：") + err.Error()
 			proxy, proxyEnabled = appliedProxy, appliedEnabled
 		} else {
 			appliedProxy, appliedEnabled = proxy, proxyEnabled
@@ -170,17 +173,17 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 	return ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
 		proxyFocused := false
 		ui.Column(c).Fill().Children(func() {
-			windowTitlebar(c, title, nil)
+			windowTitlebar(c, tr(title), nil)
 			ui.Row(c).Grow(1).FillWidth().Children(func() {
 				ui.Column(c).Width(120).Shrink(0).FillHeight().PadSides(16, 8, 8, 8).Gap(4).Background(c.Theme().Background).Children(func() {
-					for _, name := range []string{"壁纸切换", "下载目录", "主题", "诊断", "高级", "关于"} {
+					for _, name := range []string{"壁纸切换", "下载目录", "主题", "语言", "诊断", "高级", "关于"} {
 						item := ui.Row(c).FillWidth().Radius(8)
 						if t.settingsTab == name {
 							item.Background(c.Theme().Muted.Mix(c.Theme().Foreground, 0.10)).
 								Border(1, c.Theme().Muted.Mix(c.Theme().Foreground, 0.22))
 						}
 						item.Children(func() {
-							if ui.Button(c, name).Ghost().FillWidth().Clicked() && t.settingsTab != name {
+							if ui.Button(c, tr(name)).Ghost().FillWidth().Clicked() && t.settingsTab != name {
 								if t.settingsTab == "高级" {
 									t.flushProxy()
 								}
@@ -199,11 +202,28 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 				ui.Scroll(c).Grow(1).FillWidth().Children(func() {
 					ui.Column(c).FillWidth().Pad(16).Gap(12).Children(func() {
 						switch t.settingsTab {
+						case "语言":
+							ui.Text(c, tr("界面语言"))
+							ui.Column(c).FocusGroup(ui.FocusBoth).Gap(8).Children(func() {
+								for _, choice := range languageChoices {
+									ui.Radio(c, &language, choice, languageName(choice))
+								}
+							})
+							if language != settings.Language {
+								if err := t.saveLanguage(language); err != nil {
+									message = tr("设置未生效：") + err.Error()
+									language = settings.Language
+								} else {
+									settings.Language = language
+									message = ""
+								}
+								t.settingsWake.Invalidate()
+							}
 						case "下载目录":
-							ui.Text(c, "壁纸下载目录")
+							ui.Text(c, tr("壁纸下载目录"))
 							if t.gallery != nil && t.gallery.downloads != nil {
 								ui.Wrap(c, t.gallery.downloads.DownloadDir)
-								if ui.Button(c, "更改目录…").Clicked() {
+								if ui.Button(c, tr("更改目录…")).Clicked() {
 									t.settingsWake.Post(func() {
 										if err := t.gallery.chooseDownloadDirectory(); err != nil {
 											message = err.Error()
@@ -215,59 +235,59 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 								}
 							}
 						case "高级":
-							ui.Checkbox(c, &proxyEnabled, "启用更新代理")
-							field := ui.TextField(c, &proxy, "代理地址", "http://127.0.0.1:7890").FillWidth().Disabled(!proxyEnabled)
+							ui.Checkbox(c, &proxyEnabled, tr("启用更新代理"))
+							field := ui.TextField(c, &proxy, tr("代理地址"), "http://127.0.0.1:7890").FillWidth().Disabled(!proxyEnabled)
 							proxyFocused = proxyEnabled && field.GetF().Focused(field.N())
-							ui.Wrap(c, "支持 HTTP、HTTPS 和 SOCKS5。离开输入框后用于版本检查和安装包下载。关闭后保留代理地址。")
+							ui.Wrap(c, tr("支持 HTTP、HTTPS 和 SOCKS5。离开输入框后用于版本检查和安装包下载。关闭后保留代理地址。"))
 						case "主题":
-							ui.Text(c, "外观主题")
+							ui.Text(c, tr("外观主题"))
 							t.themePreviews(c)
 						case "诊断":
 							memoryDiagnosticsSettings(c, &diagnosticsEnabled, &message)
 						case "壁纸切换":
 							ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
-								ui.Checkbox(c, &enabled, "自动切换壁纸")
+								ui.Checkbox(c, &enabled, tr("自动切换壁纸"))
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-									ui.Text(c, "切换频率").Width(96)
+									ui.Text(c, tr("切换频率")).Width(96)
 									ui.Select(c, &draft.Interval, intervals, func(id string) string {
 										for _, option := range scheduleIntervals {
 											if option.id == id {
-												return option.label
+												return tr(option.label)
 											}
 										}
-										return "关闭"
-									}).Grow(1).Label("切换频率").Disabled(!enabled)
+										return tr("不启用")
+									}).Grow(1).Label(tr("切换频率")).Disabled(!enabled)
 								})
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-									ui.Text(c, "壁纸来源").Width(96)
+									ui.Text(c, tr("壁纸来源")).Width(96)
 									ui.Row(c).FocusGroup(ui.FocusBoth).Gap(8).Disabled(!enabled).Children(func() {
-										ui.Radio(c, &draft.Source, sourceOnline, "在线")
-										ui.Radio(c, &draft.Source, sourceLocal, "本地目录")
-										ui.Radio(c, &draft.Source, sourceAll, "全部")
+										ui.Radio(c, &draft.Source, sourceOnline, tr("在线"))
+										ui.Radio(c, &draft.Source, sourceLocal, tr("本地目录"))
+										ui.Radio(c, &draft.Source, sourceAll, tr("全部"))
 									})
 								})
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-									ui.Text(c, "壁纸类型").Width(96)
-									ui.Checkbox(c, &draft.Dynamic, "动态壁纸").Disabled(!enabled)
-									ui.Checkbox(c, &draft.Static, "静态壁纸").Disabled(!enabled)
+									ui.Text(c, tr("壁纸类型")).Width(96)
+									ui.Checkbox(c, &draft.Dynamic, tr("动态壁纸")).Disabled(!enabled)
+									ui.Checkbox(c, &draft.Static, tr("静态壁纸")).Disabled(!enabled)
 								})
-								ui.Checkbox(c, &draft.Favorites, "包含在线收藏").Disabled(!enabled || !draft.includesOnline())
+								ui.Checkbox(c, &draft.Favorites, tr("包含在线收藏")).Disabled(!enabled || !draft.includesOnline())
 							})
 							ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
-								ui.Text(c, "启动")
-								ui.Checkbox(c, &draft.Autostart, "登录后自动启动")
+								ui.Text(c, tr("启动"))
+								ui.Checkbox(c, &draft.Autostart, tr("登录后自动启动"))
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-									ui.Text(c, "启动显示方式").Width(96)
+									ui.Text(c, tr("启动显示方式")).Width(96)
 									ui.Select(c, &draft.Launch, []string{"", "minimized", "tray"}, func(id string) string {
 										switch id {
 										case "minimized":
-											return "最小化"
+											return tr("最小化")
 										case "tray":
-											return "仅托盘"
+											return tr("仅托盘")
 										default:
-											return "正常显示"
+											return tr("正常显示")
 										}
-									}).Grow(1).Label("启动显示方式")
+									}).Grow(1).Label(tr("启动显示方式"))
 								})
 							})
 						}
@@ -287,7 +307,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 			}
 			if next != t.schedule.preferences {
 				if err := t.saveWallpaper(next); err != nil {
-					message = "设置未生效：" + err.Error()
+					message = tr("设置未生效：") + err.Error()
 					draft = t.schedule.preferences
 					enabled = draft.Interval != ""
 					if !enabled {
@@ -306,20 +326,45 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 	}}
 }
 
+func (t *desktopTray) saveLanguage(language string) error {
+	if t.gallery == nil || t.gallery.library == nil {
+		return errors.New(tr("设置存储不可用"))
+	}
+	if err := t.gallery.library.UpdatePreferences(func(s *appSettings) { s.Language = language }); err != nil {
+		return err
+	}
+	setLanguage(language)
+	if t.mainConfig != nil {
+		t.mainConfig.Title = tr("Deskitty — 壁纸")
+	}
+	if t.main != nil {
+		if err := t.main.SetTitle(tr("Deskitty — 壁纸")); err != nil {
+			log.Printf("Update main window title: %v", err)
+		}
+	}
+	if t.settings != nil {
+		if err := t.settings.SetTitle(tr("Deskitty — 设置")); err != nil {
+			log.Printf("Update settings window title: %v", err)
+		}
+	}
+	t.gallery.wake.Invalidate()
+	return nil
+}
+
 func (t *desktopTray) saveProxy(proxy string, proxyEnabled bool) error {
 	address, err := parseUpdateProxy(proxy)
 	if err != nil {
 		return err
 	}
 	if proxyEnabled && address == nil {
-		return errors.New("请填写代理地址")
+		return errors.New(tr("请填写代理地址"))
 	}
 	proxy = ""
 	if address != nil {
 		proxy = address.String()
 	}
 	if t.gallery == nil || t.gallery.library == nil {
-		return errors.New("设置存储不可用")
+		return errors.New(tr("设置存储不可用"))
 	}
 	return t.gallery.library.UpdatePreferences(func(s *appSettings) {
 		s.UpdateProxy = proxy
@@ -329,7 +374,7 @@ func (t *desktopTray) saveProxy(proxy string, proxyEnabled bool) error {
 
 func (t *desktopTray) saveWallpaper(prefs wallpaperPreferences) error {
 	if t.gallery == nil || t.gallery.library == nil {
-		return errors.New("设置存储不可用")
+		return errors.New(tr("设置存储不可用"))
 	}
 	if err := prefs.validate(); err != nil {
 		return err

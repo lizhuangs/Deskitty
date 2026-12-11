@@ -21,7 +21,7 @@ const (
 )
 
 func (g *gallery) sizeSlider(c ui.C) ui.Box {
-	return ui.Slider(c, &g.cardSize).Range(minCardSize, maxCardSize).Step(1).Label("卡片大小")
+	return ui.Slider(c, &g.cardSize).Range(minCardSize, maxCardSize).Step(1).Label(tr("卡片大小"))
 }
 
 func (g *gallery) cardIndex(key string) int {
@@ -98,7 +98,7 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 					render(row.C, i, width)
 				}
 			})
-		}).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(workspaceScrollbarWidth).ScrollbarLabels("素材列表滚动条", "")
+		}).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(workspaceScrollbarWidth).ScrollbarLabels(tr("素材列表滚动条"), "")
 		if g.scrollOffsets == nil {
 			g.scrollOffsets = make(map[*ui.ListState]float32)
 		}
@@ -110,7 +110,7 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 			g.scrollOffsets[state] = area.ScrollState().Offset
 		}
 		if area.ScrollState().Offset > 0 {
-			if ui.Button(c, "回到顶部").IconOnly().Icon(backToTopIcon).Tooltip("回到顶部").Size(42, 42).Radius(21).Absolute().Right(22).Bottom(16).Clicked() {
+			if ui.Button(c, tr("回到顶部")).IconOnly().Icon(backToTopIcon).Tooltip(tr("回到顶部")).Size(42, 42).Radius(21).Absolute().Right(22).Bottom(16).Clicked() {
 				state.ScrollTo(0, ui.ListStart)
 				area.ScrollState().ScrollTo(0)
 				g.scrollOffsets[state] = 0
@@ -152,7 +152,7 @@ func (g *gallery) localCards(c ui.C) {
 		}
 	}
 	if len(visible) == 0 {
-		ui.Text(c, "没有匹配的素材。").Muted()
+		ui.Text(c, tr("没有匹配的素材。")).Muted()
 		return
 	}
 	g.grid(c, &g.localList, len(visible), func(c ui.C, index int, width float32) {

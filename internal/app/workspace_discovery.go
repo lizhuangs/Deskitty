@@ -54,7 +54,7 @@ func (g *gallery) loadDiscovery(tab int, refresh bool) {
 			h.pending--
 			h.categoryError = ""
 			if err != nil {
-				h.categoryError = "分类加载失败"
+				h.categoryError = tr("分类加载失败")
 				return
 			}
 			h.categories = categories
@@ -79,7 +79,7 @@ func (g *gallery) loadDiscovery(tab int, refresh bool) {
 				h.pending--
 				h.rankErrors[rank] = ""
 				if err != nil {
-					h.rankErrors[rank] = "榜单加载失败"
+					h.rankErrors[rank] = tr("榜单加载失败")
 					return
 				}
 				h.ranks[rank] = items
@@ -122,13 +122,13 @@ func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 	}
 	categories := f.discovery.categories
 	if len(categories) == 0 {
-		categories = []browseCategory{{Name: "推荐"}}
+		categories = []browseCategory{{Name: tr("推荐")}}
 	}
 	const favoritesCategory = -3
 	menus := make([]browseCategory, 0, len(categories)+1)
 	at := min(2, len(categories))
 	menus = append(menus, categories[:at]...)
-	menus = append(menus, browseCategory{ID: favoritesCategory, Name: "收藏"})
+	menus = append(menus, browseCategory{ID: favoritesCategory, Name: tr("收藏")})
 	categories = append(menus, categories[at:]...)
 	ui.Row(c).FillWidth().Gap(6).Items(ui.Start).Children(func() {
 		ui.Flow(c).Grow(1).Gap(3).LineGap(4).Children(func() {
@@ -180,7 +180,7 @@ func selectedHero(feed *onlineFeed) OnlineItem {
 
 func (g *gallery) rankTabs(c ui.C, h *discoveryHome) {
 	ui.Row(c).Gap(4).Children(func() {
-		for i, label := range []string{"近期热门", "新品飙升"} {
+		for i, label := range []string{tr("近期热门"), tr("新品飙升")} {
 			button := ui.Button(c, label).PadX(7).Radius(14)
 			if i == 0 {
 				button.Icon(rankFlameIcon)
@@ -232,11 +232,11 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 			rankWidth = width - 12 - heroWidth
 		}
 		panelID := gfx.Item(g.cardIndex("discovery-rank-panel") + 1)
-		ui.Column(c).Width(rankWidth).Pad(8).Gap(6).Radius(10).Background(c.Theme().Card).Hit(panelID, "发现榜单").Children(func() {
+		ui.Column(c).Width(rankWidth).Pad(8).Gap(6).Radius(10).Background(c.Theme().Card).Hit(panelID, tr("发现榜单")).Children(func() {
 			ui.Row(c).Items(ui.Center).FillWidth().Children(func() {
 				g.rankTabs(c, h)
 				ui.Column(c).Grow(1)
-				if ui.Button(c, "查看更多").Ghost().PadX(4).Clicked() {
+				if ui.Button(c, tr("查看更多")).Ghost().PadX(4).Clicked() {
 					h.fullRank = true
 				}
 			})
@@ -306,10 +306,10 @@ func (h *discoveryHome) carouselControls(c ui.C, count int, height float32) {
 			Size(arrowSize, arrowSize).Pad(0).Radius(arrowSize / 2).
 			Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .72))
 	}
-	if arrow("上一张", previousSlideIcon).Left(8).Clicked() {
+	if arrow(tr("上一张"), previousSlideIcon).Left(8).Clicked() {
 		selectHero((h.hero + count - 1) % count)
 	}
-	if arrow("下一张", nextSlideIcon).Right(8).Clicked() {
+	if arrow(tr("下一张"), nextSlideIcon).Right(8).Clicked() {
 		selectHero((h.hero + 1) % count)
 	}
 	ui.Row(c).Absolute().Right(8).Bottom(6).Items(ui.Center).Radius(12).PadX(4).Background(gfx.RGBA(18, 26, 29, .55)).Children(func() {
@@ -318,7 +318,7 @@ func (h *discoveryHome) carouselControls(c ui.C, count int, height float32) {
 			if i == h.hero {
 				width, color = 18, ui.RGB(255, 203, 28)
 			}
-			label := fmt.Sprintf("切换到第 %d 张", i+1)
+			label := fmt.Sprintf(tr("切换到第 %d 张"), i+1)
 			button := ui.Button(c.Key(label), "").Ghost().Label(label).Pad(0).Size(width+8, 20).Center()
 			button.Children(func() { ui.Column(c).Size(width, 6).Radius(3).Background(color) })
 			if button.Clicked() {
@@ -343,7 +343,7 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().Grow(1)
 				if height >= 60 {
 					id := gfx.Item(g.cardIndex("apply:rank:"+item.ID) + 1)
-					if ui.Button(c, "设为壁纸").Hit(id, "设为壁纸").Size(80, 26).Pad(0).Radius(13).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76)).Disabled(g.wallpaperBusy(item.ID)).Clicked() {
+					if ui.Button(c, tr("设为壁纸")).Hit(id, tr("设为壁纸")).Size(80, 26).Pad(0).Radius(13).Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .76)).Disabled(g.wallpaperBusy(item.ID)).Clicked() {
 						g.startOnlineDownload(item, true)
 					}
 				}
@@ -370,7 +370,7 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 func (g *gallery) discoveryRetry(c ui.C, message string) {
 	ui.Row(c).Items(ui.Center).Children(func() {
 		ui.Text(c, message).Muted()
-		if ui.Button(c.Key(message), "重试").Ghost().Clicked() {
+		if ui.Button(c.Key(message), tr("重试")).Ghost().Clicked() {
 			g.loadDiscovery(g.tab, true)
 		}
 	})
@@ -380,9 +380,9 @@ func (g *gallery) rankStatus(c ui.C, h *discoveryHome) {
 	if msg := h.rankErrors[h.rank]; msg != "" {
 		g.discoveryRetry(c, msg)
 	} else if len(h.currentRank()) == 0 {
-		text := "暂无榜单壁纸"
+		text := tr("暂无榜单壁纸")
 		if h.pending > 0 {
-			text = "正在加载榜单…"
+			text = tr("正在加载榜单…")
 		}
 		ui.Text(c, text).Muted()
 	}
@@ -391,7 +391,7 @@ func (g *gallery) rankStatus(c ui.C, h *discoveryHome) {
 func (g *gallery) fullRankPage(c ui.C, feed *onlineFeed) {
 	h := &feed.discovery
 	ui.Row(c).Gap(10).Children(func() {
-		if ui.Button(c, "返回列表").Outline().Clicked() {
+		if ui.Button(c, tr("返回列表")).Outline().Clicked() {
 			h.fullRank = false
 		}
 		g.rankTabs(c, h)

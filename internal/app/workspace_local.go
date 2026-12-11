@@ -39,7 +39,7 @@ func (g *gallery) selectLocalDirectory(path string) {
 		g.post(func() {
 			g.scanning = false
 			if err != nil {
-				g.status = "目录读取失败：" + err.Error()
+				g.status = tr("目录读取失败：") + err.Error()
 				return
 			}
 			g.status = ""
@@ -76,7 +76,7 @@ func (g *gallery) persistPreferences() {
 			s.LocalScope = scope
 		})
 		if err != nil {
-			g.post(func() { g.status = "保存偏好失败：" + err.Error() })
+			g.post(func() { g.status = tr("保存偏好失败：") + err.Error() })
 		}
 	}()
 }
@@ -84,25 +84,25 @@ func (g *gallery) persistPreferences() {
 func (g *gallery) localToolbar(c ui.C) {
 	ui.Row(c).FillWidth().Items(ui.Center).Gap(6).Children(func() {
 		if g.library == nil {
-			if ui.Button(c, "选择目录…").Clicked() {
+			if ui.Button(c, tr("选择目录…")).Clicked() {
 				g.requestDirectory()
 			}
 		} else {
 			g.directoryPicker(c)
-			if ui.Button(c, "添加目录").IconOnly().Icon(addDirectoryIcon).Width(36).Tooltip("添加目录").Clicked() {
+			if ui.Button(c, tr("添加目录")).IconOnly().Icon(addDirectoryIcon).Width(36).Tooltip(tr("添加目录")).Clicked() {
 				g.directoryPickerOpen = false
 				g.requestDirectory()
 			}
 		}
-		refresh := ui.Button(c, "刷新").Outline().Width(48)
+		refresh := ui.Button(c, tr("刷新")).Outline().MinWidth(48)
 		if g.library != nil && g.directory != "" {
-			refresh.Tooltip("自动刷新：" + g.directory)
+			refresh.Tooltip(tr("自动刷新：") + g.directory)
 		}
 		if refresh.Clicked() {
 			g.refreshLocal()
 		}
 		ui.Row(c).Gap(2).Children(func() {
-			for i, label := range []string{"全部", "图片", "视频"} {
+			for i, label := range []string{tr("全部"), tr("图片"), tr("视频")} {
 				button := ui.Button(c, label).MinWidth(42).PadX(6)
 				if i != g.filter {
 					button.Ghost()
@@ -113,7 +113,7 @@ func (g *gallery) localToolbar(c ui.C) {
 				}
 			}
 		})
-		button := ui.Button(c, "收藏")
+		button := ui.Button(c, tr("收藏"))
 		if !g.localFavoritesOnly {
 			button.Outline()
 		}
@@ -130,16 +130,16 @@ func (g *gallery) localToolbar(c ui.C) {
 }
 
 func (g *gallery) displayOptions(c ui.C) {
-	button := ui.Button(c, "显示 ▾").Outline().Width(66)
+	button := ui.Button(c, tr("显示 ▾")).Outline().MinWidth(66)
 	if button.Clicked() {
 		g.displayOpen = !g.displayOpen
 	}
 	ui.Popover(c, button, &g.displayOpen, ui.PopoverSpec{Width: 220, Align: ui.End}, func() {
 		if g.tab == 0 {
-			ui.Text(c, fmt.Sprintf("%d 个素材", len(g.pictures))).Muted()
-			order := "大小：从大到小"
+			ui.Text(c, fmt.Sprintf(tr("%d 个素材"), len(g.pictures))).Muted()
+			order := tr("大小：从大到小")
 			if g.ascending {
-				order = "大小：从小到大"
+				order = tr("大小：从小到大")
 			}
 			if ui.Button(c, order).Ghost().FillWidth().Clicked() {
 				g.ascending = !g.ascending
@@ -147,16 +147,16 @@ func (g *gallery) displayOptions(c ui.C) {
 				g.persistPreferences()
 			}
 		}
-		ui.Text(c, "卡片大小")
+		ui.Text(c, tr("卡片大小"))
 		g.sizeSlider(c).FillWidth()
 	})
 }
 
 func (g *gallery) directoryPicker(c ui.C) {
-	label := "全部目录"
+	label := tr("全部目录")
 	switch g.localScope {
 	case "@downloads":
-		label = "在线下载"
+		label = tr("在线下载")
 	case "":
 	default:
 		label = filepath.Base(g.localScope)
@@ -170,10 +170,10 @@ func (g *gallery) directoryPicker(c ui.C) {
 	}
 	ui.Popover(c, button, &g.directoryPickerOpen, ui.PopoverSpec{Width: 242, Padding: 8, Align: ui.Start}, func() {
 		ui.Row(c).Gap(4).Children(func() {
-			if ui.Button(c, "全部目录").Ghost().Clicked() {
+			if ui.Button(c, tr("全部目录")).Ghost().Clicked() {
 				g.setLocalScope("")
 			}
-			if ui.Button(c, "在线下载").Ghost().Clicked() {
+			if ui.Button(c, tr("在线下载")).Ghost().Clicked() {
 				g.setLocalScope("@downloads")
 			}
 		})
@@ -186,7 +186,7 @@ func (g *gallery) directoryPicker(c ui.C) {
 						if ui.Button(c, filepath.Base(path)).Ghost().Width(134).Ellipsis().Tooltip(path).Clicked() {
 							g.setLocalScope(path)
 						}
-						if ui.Button(c, "移除目录").Ghost().Clicked() {
+						if ui.Button(c, tr("移除目录")).Ghost().Clicked() {
 							g.removeLocalDirectory(path)
 						}
 					})

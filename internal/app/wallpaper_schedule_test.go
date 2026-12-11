@@ -65,3 +65,27 @@ func TestTrayRotationUsesAllSourcesWhenScheduleIsOff(t *testing.T) {
 		t.Fatalf("unexpected one-time rotation sources: %+v", got)
 	}
 }
+func TestWallpaperHistoryNavigation(t *testing.T) {
+	var h wallpaperHistory
+	a := wallpaperRequest{path: "a.jpg"}
+	b := wallpaperRequest{path: "b.mp4", video: true}
+	h.applied(a)
+	h.applied(a)
+	if h.canMove(-1) {
+		t.Fatal("duplicate wallpaper created history")
+	}
+	h.applied(b)
+	h.applied(wallpaperRequest{historyStep: -1})
+	if !h.canMove(1) || h.entries[h.index].path != a.path {
+		t.Fatal("previous wallpaper or forward history missing")
+	}
+	h.applied(wallpaperRequest{historyStep: 1})
+	if !h.entries[h.index].video {
+		t.Fatal("video history lost")
+	}
+	h.applied(wallpaperRequest{historyStep: -1})
+	h.applied(wallpaperRequest{path: "c.jpg"})
+	if h.canMove(1) || len(h.entries) != 2 {
+		t.Fatal("new wallpaper retained obsolete forward history")
+	}
+}

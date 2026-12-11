@@ -59,7 +59,7 @@ func (g *gallery) loadSearchPage(p *searchResults) {
 		return
 	}
 	if g.client == nil {
-		p.err = "在线搜索暂不可用"
+		p.err = tr("在线搜索暂不可用")
 		return
 	}
 	ctx, cancel := context.WithCancel(g.lifetime)
@@ -80,7 +80,7 @@ func (g *gallery) loadSearchPage(p *searchResults) {
 			}
 			p.cancel, p.loading = nil, false
 			if err != nil {
-				p.err = "搜索失败：" + err.Error()
+				p.err = tr("搜索失败：") + err.Error()
 				return
 			}
 			before := len(p.items)
@@ -98,16 +98,16 @@ func (g *gallery) loadSearchPage(p *searchResults) {
 func (g *gallery) searchResultsPage(c ui.C) {
 	p := g.searchPage
 	ui.Row(c).Items(ui.Center).Gap(8).FillWidth().Children(func() {
-		if ui.Button(c, "返回").Outline().Clicked() {
+		if ui.Button(c, tr("返回")).Outline().Clicked() {
 			g.closeSearch()
 		}
 		title := p.query
 		if p.tagID == 0 {
-			title = fmt.Sprintf("“%s”的搜索结果", p.query)
+			title = fmt.Sprintf(tr("“%s”的搜索结果"), p.query)
 		}
 		ui.Text(c, title).Bold().Ellipsis()
 		if p.loaded {
-			ui.Text(c, fmt.Sprintf("共 %d 张", p.total)).Muted()
+			ui.Text(c, fmt.Sprintf(tr("共 %d 张"), p.total)).Muted()
 		}
 	})
 	if g.searchPage != p {
@@ -115,7 +115,7 @@ func (g *gallery) searchResultsPage(c ui.C) {
 	}
 	if p.tagID == 0 {
 		ui.Row(c).Gap(6).Items(ui.Center).Children(func() {
-			for kind, label := range []string{"全部", "动态", "静态"} {
+			for kind, label := range []string{tr("全部"), tr("动态"), tr("静态")} {
 				button := ui.Button(c, label)
 				if kind != p.kind {
 					button.Ghost()
@@ -124,7 +124,7 @@ func (g *gallery) searchResultsPage(c ui.C) {
 					g.replaceSearch(p.query, kind, p.only4K)
 				}
 			}
-			if ui.Checkbox(c, &p.only4K, "仅看 4K").Changed() {
+			if ui.Checkbox(c, &p.only4K, tr("仅看 4K")).Changed() {
 				g.replaceSearch(p.query, p.kind, p.only4K)
 			}
 		})
@@ -141,13 +141,13 @@ func (g *gallery) searchResultsPage(c ui.C) {
 	switch {
 	case p.err != "":
 		ui.Wrap(c, p.err)
-		if ui.Button(c, "重试").Clicked() {
+		if ui.Button(c, tr("重试")).Clicked() {
 			g.loadSearchPage(p)
 		}
 	case p.loading:
-		ui.Text(c, "正在加载搜索结果…").Muted()
+		ui.Text(c, tr("正在加载搜索结果…")).Muted()
 	case p.hasMore:
-		if ui.Button(c, "加载更多").Clicked() {
+		if ui.Button(c, tr("加载更多")).Clicked() {
 			g.loadSearchPage(p)
 		}
 		_, last := p.list.Visible()
@@ -159,6 +159,6 @@ func (g *gallery) searchResultsPage(c ui.C) {
 			})
 		}
 	case p.loaded && len(p.items) == 0:
-		ui.Text(c, "没有找到符合条件的壁纸").Muted()
+		ui.Text(c, tr("没有找到符合条件的壁纸")).Muted()
 	}
 }

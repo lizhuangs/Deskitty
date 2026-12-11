@@ -15,13 +15,13 @@ type wallpaperInfoData struct {
 func (m *DownloadManager) wallpaperInfo(ctx context.Context, item OnlineItem, knownPaths ...string) wallpaperInfoData {
 	info := wallpaperInfoData{
 		Title: strings.TrimSpace(item.Title), Resolution: resolutionLabel(item.Width, item.Height),
-		Size: "未知", Downloaded: "未下载", ID: item.ID,
+		Size: tr("未知"), Downloaded: tr("未下载"), ID: item.ID,
 	}
 	if info.Title == "" {
-		info.Title = "未知"
+		info.Title = tr("未知")
 	}
 	if info.Resolution == "" {
-		info.Resolution = "未知"
+		info.Resolution = tr("未知")
 	}
 	if m == nil || ctx.Err() != nil {
 		return info
