@@ -8,14 +8,18 @@ if (!$env:GITEE_TOKEN) { throw 'Configure the GITEE_TOKEN repository secret.' }
 $headers = @{ Authorization = "Bearer $env:GITEE_TOKEN" }
 $base = 'https://gitee.com/api/v5/repos/lizhuang/Deskitty/releases'
 $ref = "refs/tags/$Tag"
-$source = git ls-remote --exit-code https://github.com/lizhuangs/Deskitty.git $ref
+$github = 'https://github.com/lizhuangs/Deskitty.git'
+$source = git ls-remote --exit-code $github $ref
 if ($LASTEXITCODE) { throw "Missing GitHub tag $Tag." }
 $target = git ls-remote --exit-code https://gitee.com/lizhuang/Deskitty.git $ref
 if ($LASTEXITCODE -eq 2) {
-    $localTag = git rev-parse --verify $ref
-    if ($LASTEXITCODE -or $localTag -cne ($source -split '\s+')[0]) { throw "Local tag differs from GitHub." }
+    $tagObject = ($source -split '\s+')[0]
+    git fetch --no-tags $github $ref
+    if ($LASTEXITCODE) { throw "Could not fetch GitHub tag $Tag." }
+    $fetched = git rev-parse --verify FETCH_HEAD
+    if ($LASTEXITCODE -or $fetched -cne $tagObject) { throw "GitHub tag $Tag changed during synchronization." }
     $credential = '!f() { if [ "$1" = get ]; then printf "username=lizhuang\npassword=%s\n" "$GITEE_TOKEN"; fi; }; f'
-    git -c credential.helper= -c "credential.helper=$credential" push https://gitee.com/lizhuang/Deskitty.git "${ref}:$ref"
+    git -c credential.helper= -c "credential.helper=$credential" push https://gitee.com/lizhuang/Deskitty.git "${tagObject}:$ref"
     if ($LASTEXITCODE) { throw "Could not publish tag $Tag to Gitee." }
     $target = git ls-remote --exit-code https://gitee.com/lizhuang/Deskitty.git $ref
 }
