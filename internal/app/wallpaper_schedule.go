@@ -106,12 +106,33 @@ func scheduledCandidate(items []scheduledWallpaper, previous string) scheduledWa
 }
 
 type wallpaperSchedule struct {
+	remaining   map[string]bool
 	preferences wallpaperPreferences
 	stopTimer   func()
 	cancel      context.CancelFunc
 	generation  uint64
 	busy        bool
 	last        string
+}
+
+func localRoundCandidate(items []scheduledWallpaper, remaining map[string]bool, previous string) (scheduledWallpaper, map[string]bool) {
+	var pending []scheduledWallpaper
+	for _, item := range items {
+		if remaining[item.key] {
+			pending = append(pending, item)
+		}
+	}
+	if len(pending) == 0 {
+		pending = items
+	}
+	next := scheduledCandidate(pending, previous)
+	rest := make(map[string]bool, len(pending))
+	for _, item := range pending {
+		if item.key != "" && item.key != next.key {
+			rest[item.key] = true
+		}
+	}
+	return next, rest
 }
 
 func (s *wallpaperSchedule) stop() {
@@ -235,6 +256,7 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 	s.cancel, s.busy = cancel, true
 	prefs, generation, intent := s.preferences.rotationSources(manual), s.generation, g.intent
 	previous, client, downloads, library := s.last, g.client, g.downloads, g.library
+	remaining := s.remaining
 	var items []OnlineItem
 	if prefs.includesOnline() && prefs.Favorites && g.favorites != nil {
 		if prefs.Dynamic || !prefs.Static {
@@ -269,7 +291,12 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 				}
 			}
 		}
-		item := scheduledCandidate(candidates, previous)
+		var item scheduledWallpaper
+		if prefs.Source == sourceLocal {
+			item, remaining = localRoundCandidate(local, remaining, previous)
+		} else {
+			item = scheduledCandidate(candidates, previous)
+		}
 		var err error
 		if item.key == "" {
 			err = errors.Join(errors.New("no wallpaper candidates"), loadErr)
@@ -293,6 +320,9 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 				}
 				if err == nil && g.intent == intent {
 					s.last = item.key
+					if prefs.Source == sourceLocal {
+						s.remaining = remaining
+					}
 				}
 				if manual {
 					s.arm(g)

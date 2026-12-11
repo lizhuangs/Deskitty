@@ -49,6 +49,28 @@ func TestWallpaperScheduleSources(t *testing.T) {
 	}
 }
 
+func TestLocalRotationRounds(t *testing.T) {
+	items := []scheduledWallpaper{{key: "a"}, {key: "b"}, {key: "a"}, {key: "c"}}
+	var remaining map[string]bool
+	var previous string
+	for range 3 {
+		seen := map[string]bool{}
+		for range 3 {
+			var next scheduledWallpaper
+			next, remaining = localRoundCandidate(items, remaining, previous)
+			if next.key == "" || seen[next.key] || next.key == previous {
+				t.Fatalf("unexpected choice %q after %q, already played %v", next.key, previous, seen)
+			}
+			seen[next.key] = true
+			previous = next.key
+		}
+	}
+	next, rest := localRoundCandidate(items, map[string]bool{"b": true, "removed": true}, "a")
+	if next.key != "b" || len(rest) != 0 {
+		t.Fatalf("changed library yielded %q, remaining %v", next.key, rest)
+	}
+}
+
 func TestTrayRotationUsesConfiguredSources(t *testing.T) {
 	for _, interval := range []string{"5m", "startup"} {
 		prefs := wallpaperPreferences{Interval: interval, Source: sourceOnline, Favorites: true}
