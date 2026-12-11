@@ -27,14 +27,21 @@ func coversWorkArea(frame, work monitorRect) bool {
 		frame.right >= work.right && frame.bottom >= work.bottom
 }
 
-func wallpaperHidden(window, host uintptr) bool {
+func wallpaperHidden(window, host uintptr, pauseWhenCovered bool) bool {
 	desktop, _, _ := threadDesktop.Call(uintptr(windows.GetCurrentThreadId()))
 	var input, needed uint32
 	// UOI_IO：锁屏或进入安全桌面后，应用所在桌面不再接收输入。
 	ok, _, _ := userObjectInfo.Call(desktop, 6, uintptr(unsafe.Pointer(&input)), 4, uintptr(unsafe.Pointer(&needed)))
-	if ok != 0 && input == 0 {
-		return true
-	}
+	return shouldPauseWallpaper(ok != 0 && input == 0, pauseWhenCovered, func() bool {
+		return wallpaperMonitorCovered(window, host)
+	})
+}
+
+func shouldPauseWallpaper(desktopInactive, pauseWhenCovered bool, covered func() bool) bool {
+	return desktopInactive || pauseWhenCovered && covered()
+}
+
+func wallpaperMonitorCovered(window, host uintptr) bool {
 	monitor, _, _ := monitorForWindow.Call(window, 0)
 	var info struct {
 		size         uint32
@@ -42,7 +49,7 @@ func wallpaperHidden(window, host uintptr) bool {
 		flags        uint32
 	}
 	info.size = uint32(unsafe.Sizeof(info))
-	ok, _, _ = workAreaInfo.Call(monitor, uintptr(unsafe.Pointer(&info)))
+	ok, _, _ := workAreaInfo.Call(monitor, uintptr(unsafe.Pointer(&info)))
 	if ok == 0 {
 		return false
 	}

@@ -181,10 +181,12 @@ func (session *desktopVideo) healthy() bool {
 		return false
 	}
 	visible, _, _ := windowVisible.Call(session.host)
-	if visible == 0 {
-		return false
-	}
-	hidden := wallpaperHidden(session.handle, session.host)
+	return visible != 0
+}
+
+func (g *gallery) updatePlaybackVisibility(session *desktopVideo) {
+	pauseWhenCovered := g.library == nil || !g.library.Settings().Wallpaper.KeepPlayingWhenCovered
+	hidden := wallpaperHidden(session.handle, session.host, pauseWhenCovered)
 	if hidden != session.pausedHidden {
 		if hidden {
 			session.player.Pause()
@@ -193,7 +195,6 @@ func (session *desktopVideo) healthy() bool {
 		}
 		session.pausedHidden = hidden
 	}
-	return true
 }
 
 func openDesktopVideo(application *app.Application, path string) (*desktopVideo, error) {

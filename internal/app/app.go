@@ -180,6 +180,9 @@ func (g *gallery) watchDesktopVideo(session *desktopVideo, path string) {
 			return
 		}
 		if g.applying || session.healthy() {
+			if !g.applying {
+				g.updatePlaybackVisibility(session)
+			}
 			g.watchDesktopVideo(session, path)
 			return
 		}

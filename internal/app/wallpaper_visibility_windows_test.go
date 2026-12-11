@@ -2,6 +2,28 @@ package app
 
 import "testing"
 
+func TestWallpaperPausePolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name                            string
+		locked, enabled, covered, pause bool
+	}{
+		{"lock overrides disabled switch", true, false, false, true},
+		{"lock with switch enabled", true, true, false, true},
+		{"unlock to desktop", false, true, false, false},
+		{"unlock to game", false, true, true, true},
+		{"disable while covered", false, false, true, false},
+	} {
+		called := false
+		got := shouldPauseWallpaper(tc.locked, tc.enabled, func() bool {
+			called = true
+			return tc.covered
+		})
+		if got != tc.pause || called != (!tc.locked && tc.enabled) {
+			t.Errorf("%s: paused=%t, checked windows=%t", tc.name, got, called)
+		}
+	}
+}
+
 func TestCoversWorkArea(t *testing.T) {
 	work := monitorRect{-1920, 0, 0, 1040}
 	for _, tc := range []struct {

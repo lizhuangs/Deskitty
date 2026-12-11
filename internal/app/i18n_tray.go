@@ -2,6 +2,7 @@ package app
 
 func init() {
 	registerTranslations(map[string][4]string{
+		"全屏或最大化窗口遮住桌面时暂停动态壁纸": {"Pause live wallpaper when a fullscreen or maximized window covers the desktop", "全螢幕或最大化視窗遮住桌面時暫停動態桌布", "全画面または最大化したウィンドウがデスクトップを覆うときにライブ壁紙を一時停止", "전체 화면 또는 최대화된 창이 바탕 화면을 가리면 동적 배경 화면 일시 중지"},
 		"界面语言":          {"Interface language", "介面語言", "表示言語", "표시 언어"},
 		"不启用":           {"Off", "停用", "オフ", "끄기"},
 		"显示主窗口":         {"Show main window", "顯示主視窗", "メインウィンドウを表示", "메인 창 표시"},

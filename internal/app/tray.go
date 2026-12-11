@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"log"
+	"runtime"
 	"time"
 
 	"github.com/vivaui/viva/app"
@@ -273,6 +274,11 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 								})
 								ui.Checkbox(c, &draft.Favorites, tr("包含在线收藏")).Disabled(!enabled || !draft.includesOnline())
 							})
+							if runtime.GOOS == "windows" {
+								pause := !draft.KeepPlayingWhenCovered
+								ui.Checkbox(c, &pause, tr("全屏或最大化窗口遮住桌面时暂停动态壁纸"))
+								draft.KeepPlayingWhenCovered = !pause
+							}
 							ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
 								ui.Text(c, tr("启动"))
 								ui.Checkbox(c, &draft.Autostart, tr("登录后自动启动"))
