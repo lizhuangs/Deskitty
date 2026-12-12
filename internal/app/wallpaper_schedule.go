@@ -284,7 +284,7 @@ func (m *DownloadManager) rotationCandidate(item OnlineItem, active string) sche
 }
 
 func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
-	if s.busy || g.applying {
+	if s.busy || g.applying || (!manual && desktopInactive()) {
 		return
 	}
 	ctx, cancel := context.WithCancel(g.lifetime)
@@ -352,7 +352,7 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 					s.arm(g)
 				}
 			}
-			if g.intent != intent || g.applying {
+			if g.intent != intent || g.applying || (!manual && desktopInactive()) {
 				finish(context.Canceled)
 				return
 			}

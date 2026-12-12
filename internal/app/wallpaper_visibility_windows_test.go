@@ -2,6 +2,12 @@ package app
 
 import "testing"
 
+func TestOpaqueLayer(t *testing.T) {
+	if !opaqueLayer(2, 255) || opaqueLayer(2, 254) || opaqueLayer(3, 255) || opaqueLayer(0, 255) {
+		t.Fatal("only a fully opaque alpha layer without a color key should block playback")
+	}
+}
+
 func TestWallpaperPausePolicy(t *testing.T) {
 	for _, tc := range []struct {
 		name                            string

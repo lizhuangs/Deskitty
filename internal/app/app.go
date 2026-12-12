@@ -184,6 +184,7 @@ func (g *gallery) loadDesktopVideo(path string, done func(error)) {
 			g.dynamic.close()
 			g.dynamic = session
 			g.active = path
+			g.updatePlaybackVisibility(session)
 			g.watchDesktopVideo(session, path)
 		}
 		done(err)
