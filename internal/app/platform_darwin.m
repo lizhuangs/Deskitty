@@ -44,17 +44,28 @@ static char *copy_error(NSError *error, const char *fallback) {
 }
 @end
 
-void *deskitty_video_open(const char *path) {
+void *deskitty_video_prepare(const char *path) {
+    @autoreleasepool {
+        NSString *file = [NSString stringWithUTF8String:path];
+        if (!file) return NULL;
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:file] options:nil];
+        CMTime duration = asset.duration;
+        if (!CMTIME_IS_NUMERIC(duration) || CMTimeCompare(duration, kCMTimeZero) <= 0 ||
+            ![asset tracksWithMediaType:AVMediaTypeVideo].count) return NULL;
+        return [asset retain];
+    }
+}
+
+void deskitty_video_release_asset(void *asset) {
+    @autoreleasepool { [(AVURLAsset *)asset release]; }
+}
+
+void *deskitty_video_open(void *prepared) {
     __block NSMutableDictionary *outputs = nil;
     on_main(^{
         @autoreleasepool {
-            NSString *file = [NSString stringWithUTF8String:path];
-            if (!file || !NSScreen.screens.count) return;
-            NSURL *url = [NSURL fileURLWithPath:file];
-            AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
-            CMTime duration = asset.duration;
-            if (!CMTIME_IS_NUMERIC(duration) || CMTimeCompare(duration, kCMTimeZero) <= 0 ||
-                ![asset tracksWithMediaType:AVMediaTypeVideo].count) return;
+            if (!prepared || !NSScreen.screens.count) return;
+            AVURLAsset *asset = (AVURLAsset *)prepared;
             outputs = [[NSMutableDictionary alloc] init];
             for (NSScreen *screen in NSScreen.screens) {
                 DeskittyVideoScreen *output = [[[DeskittyVideoScreen alloc] init] autorelease];

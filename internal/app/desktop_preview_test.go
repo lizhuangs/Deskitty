@@ -6,6 +6,27 @@ import (
 	"time"
 )
 
+func TestDesktopPreviewDiscardsWindowsAfterReentrantCancel(t *testing.T) {
+	old := &desktopPreviewTrial{cancel: func() {}}
+	next := &desktopPreviewTrial{cancel: func() {}}
+	g := &gallery{desktopTrial: old}
+	g.cancelDesktopPreview()
+	g.desktopTrial = next
+	closed := 0
+	for _, slot := range []*func(){&old.closeLayer, &old.closeControl} {
+		if g.adoptTrialWindow(old, slot, func() { closed++ }) || *slot != nil {
+			t.Fatal("obsolete window was retained")
+		}
+	}
+	if !g.adoptTrialWindow(next, &next.closeLayer, func() { closed++ }) || closed != 2 {
+		t.Fatal("obsolete windows must close without disturbing the replacement")
+	}
+	g.cancelDesktopPreview()
+	if closed != 3 {
+		t.Fatal("replacement must close once")
+	}
+}
+
 func TestDesktopPreviewEndsOnceAndKeepsOriginalWallpaper(t *testing.T) {
 	for _, confirm := range []bool{true, false} {
 		ctx, cancel := context.WithCancel(context.Background())

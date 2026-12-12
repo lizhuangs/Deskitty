@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"runtime"
 
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui/video"
@@ -29,9 +28,7 @@ func (g *gallery) startDetailVideo(ctx context.Context, page *discoveryDetail) {
 	}
 	manager, item := g.downloads, page.item
 	task := newPreviewTask(nil)
-	if runtime.GOOS == "windows" {
-		task.uiPost = g.application.Post
-	}
+	task.uiPost = g.application.Post
 	page.playTask = task
 	go func() {
 		path := manager.FullPath(item)
@@ -50,13 +47,8 @@ func (g *gallery) startDetailVideo(ctx context.Context, page *discoveryDetail) {
 			}
 			return
 		}
-		load := func() {
-			if ctx.Err() != nil {
-				task.loaded(nil)
-				return
-			}
-			release := manager.Pin(path)
-			player, closePlayer, openErr := openVideoPlayer(path)
+		release := manager.Pin(path)
+		task.loadPlayer(path, func(player *video.Player, closePlayer func(), openErr error) {
 			if !task.loaded(func() {
 				if closePlayer != nil {
 					closePlayer()
@@ -79,11 +71,6 @@ func (g *gallery) startDetailVideo(ctx context.Context, page *discoveryDetail) {
 				player.SetLoop(true)
 				player.Play()
 			})
-		}
-		if task.uiPost != nil {
-			task.uiPost(load)
-		} else {
-			load()
-		}
+		})
 	}()
 }

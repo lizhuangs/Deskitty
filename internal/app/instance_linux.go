@@ -33,5 +33,10 @@ func initializePlatform() (func(), error) {
 		return nil, fmt.Errorf("Deskitty is already running or restoring the desktop: %w", err)
 	}
 	applicationLock = file
-	return func() { file.Close(); applicationLock = nil }, nil
+	return func() {
+		desktopWorkers.Wait()
+		drainDecoders()
+		file.Close()
+		applicationLock = nil
+	}, nil
 }

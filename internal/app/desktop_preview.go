@@ -15,6 +15,16 @@ type desktopPreviewTrial struct {
 	restore      func() error
 }
 
+// 原生调用期间可能重入并取消预览，过期的窗口不能留给下一次预览。
+func (g *gallery) adoptTrialWindow(trial *desktopPreviewTrial, slot *func(), closeWindow func()) bool {
+	if g.stopped || g.desktopTrial != trial {
+		closeWindow()
+		return false
+	}
+	*slot = closeWindow
+	return true
+}
+
 func (g *gallery) cancelDesktopPreview() {
 	trial := g.desktopTrial
 	if trial == nil {

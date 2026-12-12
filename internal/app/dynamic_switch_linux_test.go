@@ -137,6 +137,7 @@ func TestNativeDesktopWallpaperSwitching(t *testing.T) {
 						return
 					}
 					b.close()
+					<-b.leaseDone
 					if err := checkBackground("after B closes", static); err != nil {
 						finish(err)
 						return
@@ -147,6 +148,7 @@ func TestNativeDesktopWallpaperSwitching(t *testing.T) {
 							return
 						}
 						c.close()
+						<-c.leaseDone
 						finish(checkBackground("after C closes", static))
 					})
 				})

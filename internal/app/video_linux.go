@@ -24,14 +24,18 @@ type ffmpegDecoder struct {
 	buffer        []byte
 }
 
-func openVideoPlayer(path string) (*video.Player, func(), error) {
-	d, err := newFFmpegDecoder(path, 1920)
-	if err != nil {
-		return nil, nil, err
-	}
-	p := video.NewDecoder(d)
-	var once sync.Once
-	return p, func() { once.Do(func() { d.Close(); p.Close() }) }, nil
+func (task *previewTask) loadPlayer(path string, ready playerReady) {
+	go func() {
+		d, err := newFFmpegDecoder(path, 1920)
+		task.postPlayer(func() (*video.Player, func(), error) {
+			if err != nil {
+				return nil, nil, err
+			}
+			task.stopDecoder = d.Close
+			p := video.NewDecoder(d)
+			return p, func() { p.Close() }, nil
+		}, ready)
+	}()
 }
 
 func (d *ffmpegDecoder) Duration() time.Duration { return d.duration }

@@ -5,7 +5,47 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/vivaui/viva/ui/video"
 )
+
+func TestLinuxVideoPreviewLifecycle(t *testing.T) {
+	path := testVideo(t)
+	for _, cancel := range []bool{false, true} {
+		queue := make(chan func(), 4)
+		task := newPreviewTask(nil)
+		task.uiPost = func(fn func()) { queue <- fn }
+		opened := false
+		task.loadPlayer(path, func(player *video.Player, cleanup func(), err error) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			opened = player != nil
+			if task.loaded(cleanup) {
+				player.Play()
+				task.close()
+			}
+		})
+		if cancel {
+			task.close()
+		}
+		timeout := time.After(12 * time.Second)
+	wait:
+		for {
+			select {
+			case fn := <-queue:
+				fn()
+			case <-task.done:
+				break wait
+			case <-timeout:
+				t.Fatal("decoder did not retire")
+			}
+		}
+		if opened == cancel {
+			t.Fatal("unexpected player state")
+		}
+	}
+}
 
 func testVideo(t *testing.T) string {
 	t.Helper()

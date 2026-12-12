@@ -86,6 +86,9 @@ func (g *gallery) startDesktopPreview(video bool, resolve func(context.Context) 
 		return
 	}
 	g.cancelDesktopPreview()
+	if g.desktopTrial != nil || g.stopped {
+		return
+	}
 	ctx, cancel := context.WithCancel(g.lifetime)
 	trial := &desktopPreviewTrial{cancel: cancel, confirm: confirm}
 	g.desktopTrial = trial
@@ -138,7 +141,9 @@ func (g *gallery) startDesktopPreview(video bool, resolve func(context.Context) 
 					fail(err)
 					return
 				}
-				trial.closeLayer = func() { session.close(); release() }
+				if !g.adoptTrialWindow(trial, &trial.closeLayer, func() { session.close(); release() }) {
+					return
+				}
 				session.waitAndAttach(g.application, ready)
 				return
 			}
@@ -158,7 +163,9 @@ func (g *gallery) startDesktopPreview(video bool, resolve func(context.Context) 
 				fail(err)
 				return
 			}
-			trial.closeLayer = layer.Close
+			if !g.adoptTrialWindow(trial, &trial.closeLayer, layer.Close) {
+				return
+			}
 			width, _, _ := getMetric.Call(0)
 			height, _, _ := getMetric.Call(1)
 			ready(attachDesktopWindow(namedWindow("", title), host, monitorRect{right: int32(width), bottom: int32(height)}))
@@ -169,6 +176,12 @@ func (g *gallery) startDesktopPreview(video bool, resolve func(context.Context) 
 func (g *gallery) showTrialControls(trial *desktopPreviewTrial) error {
 	if err := togglePreviewDesktop(false); err != nil {
 		return err
+	}
+	if g.desktopTrial != trial || g.stopped {
+		if g.desktopTrial == nil || g.desktopTrial.restore == nil {
+			return togglePreviewDesktop(true)
+		}
+		return nil
 	}
 	trial.restore = func() error { return togglePreviewDesktop(true) }
 	until := time.Now().Add(desktopPreviewDuration)
@@ -202,8 +215,13 @@ func (g *gallery) showTrialControls(trial *desktopPreviewTrial) error {
 	if err != nil {
 		return err
 	}
-	trial.closeControl = control.Close
+	if !g.adoptTrialWindow(trial, &trial.closeControl, control.Close) {
+		return nil
+	}
 	positionTrialControl(namedWindow("", title))
+	if g.desktopTrial != trial {
+		return nil
+	}
 	g.status = ""
 	var tick func()
 	tick = func() {

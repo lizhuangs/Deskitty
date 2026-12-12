@@ -145,7 +145,16 @@ func (g *gallery) startDesktopVideo(path string, done func(error)) {
 }
 
 func (g *gallery) loadDesktopVideo(path string, done func(error)) {
-	session, err := openDesktopVideo(g.application, path)
+	g.openDesktopAsync(path, func(session *desktopVideo, err error) {
+		g.attachDesktopVideo(path, session, err, done)
+	})
+}
+
+func (g *gallery) attachDesktopVideo(path string, session *desktopVideo, err error, done func(error)) {
+	if g.stopped {
+		session.close()
+		return
+	}
 	if err != nil {
 		done(err)
 		g.wake.Invalidate()
@@ -161,9 +170,10 @@ func (g *gallery) loadDesktopVideo(path string, done func(error)) {
 		if err != nil {
 			session.close()
 		} else {
-			g.dynamic.close()
+			previous := g.dynamic
 			g.dynamic = session
 			g.active = path
+			previous.close()
 			g.updatePlaybackVisibility(session)
 			g.watchDesktopVideo(session, path)
 		}
@@ -189,9 +199,9 @@ func (g *gallery) watchDesktopVideo(session *desktopVideo, path string) {
 			g.status = tr("系统背景已更改，已停止动态壁纸。")
 			return
 		}
-		session.close()
 		g.dynamic = nil
 		g.applying = true
+		session.close()
 		g.status = tr("正在恢复动态壁纸…")
 		g.wake.Invalidate()
 		g.retryDesktopVideo(path, 3)

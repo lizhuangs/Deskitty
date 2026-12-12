@@ -32,6 +32,8 @@ func applyStaticWallpaper(path string) error {
 }
 
 func setDesktopWallpaper(path string) error {
+	desktopBackgrounds.Lock()
+	defer desktopBackgrounds.Unlock()
 	return setDesktopWallpaperWith(path, runWallpaperBusctl)
 }
 

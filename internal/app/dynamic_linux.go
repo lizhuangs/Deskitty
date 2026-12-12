@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"sync"
 	"sync/atomic"
 
 	"github.com/vivaui/viva/app"
@@ -14,6 +15,7 @@ import (
 )
 
 var desktopWindowID atomic.Uint64
+var desktopWorkers sync.WaitGroup
 
 type desktopVideo struct {
 	window              *app.Window
@@ -27,6 +29,8 @@ type desktopVideo struct {
 	handle, host, frame uint32
 	frames              uint64
 	background          *desktopBackgroundLease
+	stopLease           chan struct{}
+	leaseDone           chan struct{}
 	stopBackgroundPoll  func()
 	backgroundChanged   atomic.Bool
 	closed              bool
@@ -42,10 +46,8 @@ func (s *desktopVideo) close() {
 	if s.stopBackgroundPoll != nil {
 		s.stopBackgroundPoll()
 	}
-	if s.background != nil {
-		if err := s.background.release(); err != nil {
-			log.Printf("Restore Deepin wallpaper: %v", err)
-		}
+	if s.stopLease != nil {
+		close(s.stopLease)
 	}
 	if s.window != nil && !s.window.Closed() {
 		s.window.Close()
@@ -56,30 +58,94 @@ func (s *desktopVideo) close() {
 	s.x11.disconnect(s.x11.conn)
 }
 
-func openDesktopVideo(application *app.Application, path string) (*desktopVideo, error) {
+func prepareDesktopVideo(path string) (*desktopPreparation, error) {
 	if os.Getenv("XDG_SESSION_TYPE") != "x11" {
 		return nil, errors.New("dynamic wallpaper requires a Deepin X11 session")
 	}
+	monitor, err := primaryMonitor()
+	if err != nil {
+		return nil, err
+	}
+	rect, err := readDesktopRect(runWallpaperBusctl)
+	if err != nil {
+		return nil, err
+	}
+	decoder, err := newFFmpegDecoder(path, 1920)
+	if err != nil {
+		return nil, err
+	}
+	return &desktopPreparation{
+		// 解码器尚未启动，首个进程由 Viva 请求第一帧时创建。
+		release: func() {},
+		open: func(application *app.Application) (*desktopVideo, error) {
+			return openPreparedDesktop(application, monitor, rect, decoder)
+		},
+	}, nil
+}
+
+func openPreparedDesktop(application *app.Application, monitor string, rect desktopRect, decoder *ffmpegDecoder) (*desktopVideo, error) {
 	x, err := openWallpaperX11()
 	if err != nil {
 		return nil, err
 	}
-	s := &desktopVideo{x11: x}
+	s := &desktopVideo{x11: x, monitor: monitor, rect: rect}
 	if err := s.prepare(); err != nil {
 		s.close()
 		return nil, err
 	}
-	player, cleanup, err := openVideoPlayer(path)
-	if err != nil {
-		s.close()
-		return nil, err
+	player := video.NewDecoder(decoder)
+	s.player = player
+	s.cleanup = func() {
+		retireDecoder(decoder.Close, application.Post, func() { player.Close() })
 	}
-	s.player, s.cleanup = player, cleanup
 	player.Fit(video.Cover)
 	player.SetMuted(true)
 	player.SetLoop(true)
 	s.title = fmt.Sprintf("Deskitty wallpaper %d:%d", os.Getpid(), desktopWindowID.Add(1))
 	return s.openWindow(application)
+}
+
+// 独立连接由后台任务持有，关闭窗口不会在 D-Bus 请求中途断开它。
+func (s *desktopVideo) attachBackground(application *app.Application, done func(error)) {
+	stop := make(chan struct{})
+	s.stopLease = stop
+	s.leaseDone = make(chan struct{})
+	monitor, workspace, rect, host := s.monitor, s.workspace, s.rect, s.host
+	desktopWorkers.Go(func() {
+		defer close(s.leaseDone)
+		select {
+		case <-stop:
+			return
+		default:
+		}
+		x, err := openWallpaperX11()
+		var lease *desktopBackgroundLease
+		if err == nil {
+			if x.currentWorkspace() != workspace {
+				err = errors.New("X11 workspace changed while loading wallpaper")
+			} else {
+				lease, err = acquireDesktopBackground(monitor, workspace, rect, x, host)
+			}
+			x.disconnect(x.conn)
+		}
+		application.Post(func() {
+			if s.closed {
+				done(errors.New("wallpaper window closed while loading"))
+				return
+			}
+			if err == nil {
+				s.background = lease
+				s.watchBackground()
+			}
+			done(err)
+		})
+		if lease != nil {
+			<-stop
+			if err := lease.release(); err != nil {
+				log.Printf("Restore Deepin wallpaper: %v", err)
+			}
+		}
+	})
 }
 
 func (s *desktopVideo) openWindow(application *app.Application) (*desktopVideo, error) {

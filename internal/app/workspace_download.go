@@ -225,8 +225,9 @@ func (g *gallery) applyWallpaperRequest(req wallpaperRequest) {
 		g.post(func() {
 			if err == nil {
 				g.active = req.path
-				g.dynamic.close()
+				previous := g.dynamic
 				g.dynamic = nil
+				previous.close()
 			}
 			finish(err)
 		})

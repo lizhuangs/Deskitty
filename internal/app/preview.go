@@ -2,7 +2,6 @@ package app
 
 import (
 	"path/filepath"
-	"runtime"
 	"sync"
 	"time"
 
@@ -18,6 +17,7 @@ type previewTask struct {
 	mu              sync.Mutex
 	closed, working bool
 	cleanup         func()
+	stopDecoder     func()
 	uiPost          func(func())
 	callbacks       []func()
 	done            chan struct{}
@@ -70,7 +70,9 @@ func (task *previewTask) close() {
 	working, cleanup := task.working, task.cleanup
 	task.mu.Unlock()
 	if !working {
-		if task.uiPost != nil {
+		if task.stopDecoder != nil {
+			retireDecoder(task.stopDecoder, task.uiPost, func() { task.finish(cleanup) })
+		} else if task.uiPost != nil {
 			// OnClosed 已在 UI 线程，原生播放器必须在这里释放。
 			task.finish(cleanup)
 		} else {
@@ -86,6 +88,10 @@ func (task *previewTask) loaded(cleanup func()) bool {
 	closed := task.closed
 	task.mu.Unlock()
 	if closed {
+		if task.stopDecoder != nil {
+			retireDecoder(task.stopDecoder, task.uiPost, func() { task.finish(cleanup) })
+			return false
+		}
 		if task.uiPost != nil {
 			task.uiPost(func() { task.finish(cleanup) })
 		} else {
@@ -106,9 +112,7 @@ func openVideoPreview(application *app.Application, path string, onClose ...func
 
 func openVideoPreviewWithFooter(application *app.Application, path string, footer func(ui.C), onClose ...func()) (*app.Window, error) {
 	task := newPreviewTask(onClose)
-	if runtime.GOOS == "windows" {
-		task.uiPost = application.Post
-	}
+	task.uiPost = application.Post
 	var wake app.Invalidator
 	var player *video.Player
 	var seek ui.SliderState
@@ -167,8 +171,7 @@ func openVideoPreviewWithFooter(application *app.Application, path string, foote
 		return nil, err
 	}
 	registerPreviewTask(window, task)
-	load := func() {
-		loaded, cleanup, err := openVideoPlayer(path)
+	task.loadPlayer(path, func(loaded *video.Player, cleanup func(), err error) {
 		if !task.loaded(cleanup) {
 			return
 		}
@@ -185,11 +188,6 @@ func openVideoPreviewWithFooter(application *app.Application, path string, foote
 			player.SetMuted(true)
 			player.Play()
 		})
-	}
-	if task.uiPost != nil {
-		task.uiPost(load)
-	} else {
-		go load()
-	}
+	})
 	return window, nil
 }

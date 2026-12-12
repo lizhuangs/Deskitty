@@ -1,8 +1,9 @@
 package app
 
 func (g *gallery) stopDynamicWallpaper() {
-	g.dynamic.close()
+	previous := g.dynamic
 	g.dynamic = nil
 	g.active = ""
+	previous.close()
 	g.status = tr("已停止动态壁纸。")
 }

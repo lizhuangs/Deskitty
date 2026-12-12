@@ -6,7 +6,73 @@ import (
 	"time"
 
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/ui/video"
 )
+
+func TestPreviewWorkCancelledBeforeOpen(t *testing.T) {
+	task := newPreviewTask(nil)
+	var post func()
+	task.uiPost = func(fn func()) { post = fn }
+	task.postPlayer(func() (*video.Player, func(), error) {
+		t.Fatal("cancelled preview opened a player")
+		return nil, nil, nil
+	}, func(_ *video.Player, _ func(), _ error) { task.loaded(nil) })
+	task.close()
+	post()
+	post()
+	select {
+	case <-task.done:
+	default:
+		t.Fatal("cancelled preview did not finish")
+	}
+}
+
+func TestPreviewWorkDecoderShutdownDrainsPendingClose(t *testing.T) {
+	queue := make(chan func(), 1)
+	cleaned := 0
+	retireDecoder(func() {}, func(fn func()) { queue <- fn }, func() { cleaned++ })
+	drainDecoders()
+	if cleaned != 1 {
+		t.Fatal("exit did not finish pending decoder")
+	}
+	(<-queue)()
+	if cleaned != 1 {
+		t.Fatal("late callback repeated cleanup")
+	}
+}
+
+func TestPreviewWorkDecoderStopsBeforeUICleanup(t *testing.T) {
+	for _, late := range []bool{false, true} {
+		task := newPreviewTask(nil)
+		queue := make(chan func(), 1)
+		task.uiPost = func(fn func()) { queue <- fn }
+		stopped := make(chan struct{})
+		task.stopDecoder = func() { close(stopped) }
+		if late {
+			task.close()
+		}
+		cleaned := false
+		task.loaded(func() { cleaned = true })
+		task.close()
+		select {
+		case finish := <-queue:
+			if cleaned || len(queue) != 0 {
+				t.Fatal("cleanup must wait for UI dispatch")
+			}
+			select {
+			case <-stopped:
+			default:
+				t.Fatal("decoder still running")
+			}
+			finish()
+			if !cleaned {
+				t.Fatal("missing cleanup")
+			}
+		case <-time.After(time.Second):
+			t.Fatal("missing UI cleanup")
+		}
+	}
+}
 
 func TestPreviewWorkWaitsForCleanup(t *testing.T) {
 	var cleanupComplete atomic.Bool

@@ -5,7 +5,9 @@ package app
 #include <stdlib.h>
 
 char *deskitty_set_wallpaper(const char *path);
-void *deskitty_video_open(const char *path);
+void *deskitty_video_prepare(const char *path);
+void deskitty_video_release_asset(void *asset);
+void *deskitty_video_open(void *asset);
 int deskitty_video_state(void *session, int show);
 int deskitty_desktop_inactive(void);
 void deskitty_video_visibility(void *session, int pauseWhenCovered);
@@ -137,8 +139,9 @@ func (g *gallery) updatePlaybackVisibility(s *desktopVideo) {
 
 func (s *desktopVideo) close() {
 	if s != nil && s.handle != nil {
-		C.deskitty_video_close(s.handle)
+		handle := s.handle
 		s.handle = nil
+		C.deskitty_video_close(handle)
 	}
 }
 
@@ -168,7 +171,7 @@ func (s *desktopVideo) waitAndAttach(application *app.Application, done func(err
 	check()
 }
 
-func openDesktopVideo(_ *app.Application, path string) (*desktopVideo, error) {
+func prepareDesktopVideo(path string) (*desktopPreparation, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -178,9 +181,18 @@ func openDesktopVideo(_ *app.Application, path string) (*desktopVideo, error) {
 	}
 	nativePath := C.CString(path)
 	defer C.free(unsafe.Pointer(nativePath))
-	handle := C.deskitty_video_open(nativePath)
-	if handle == nil {
+	asset := C.deskitty_video_prepare(nativePath)
+	if asset == nil {
 		return nil, errors.New("could not open video on the desktop displays")
 	}
-	return &desktopVideo{handle: handle}, nil
+	return &desktopPreparation{
+		release: func() { C.deskitty_video_release_asset(asset) },
+		open: func(*app.Application) (*desktopVideo, error) {
+			handle := C.deskitty_video_open(asset)
+			if handle == nil {
+				return nil, errors.New("could not open video on the desktop displays")
+			}
+			return &desktopVideo{handle: handle}, nil
+		},
+	}, nil
 }

@@ -79,6 +79,7 @@ func TestNativeDesktopVideo(t *testing.T) {
 	if session != nil {
 		session.close()
 	}
+	desktopWorkers.Wait()
 	if original != "" {
 		current, restoreErr := readWorkspaceBackground(monitor, workspace)
 		if restoreErr != nil || !sameBackground(current, original) {

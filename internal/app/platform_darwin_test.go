@@ -17,6 +17,13 @@ func TestDarwinDesktopVideoRejectsInvalidPaths(t *testing.T) {
 		t.Fatalf("directory: session=%v err=%v", session, err)
 	}
 	session.close()
+	empty := filepath.Join(dir, "empty.mp4")
+	if err := os.WriteFile(empty, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if prepared, err := prepareDesktopVideo(empty); prepared != nil || err == nil {
+		t.Fatal("empty video should fail before creating desktop windows")
+	}
 }
 
 func TestDarwinMissingVideoThumbnailFails(t *testing.T) {

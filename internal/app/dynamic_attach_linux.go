@@ -16,13 +16,6 @@ func (s *desktopVideo) prepare() error {
 	if s.host == 0 {
 		return errors.New("could not find the Deepin desktop window")
 	}
-	var err error
-	if s.monitor, err = primaryMonitor(); err != nil {
-		return err
-	}
-	if s.rect, err = readDesktopRect(runWallpaperBusctl); err != nil {
-		return err
-	}
 	s.workspace = s.x11.currentWorkspace()
 	if s.workspace == 0 {
 		return errors.New("could not find the current X11 workspace")
@@ -67,12 +60,7 @@ func (s *desktopVideo) waitAndAttach(application *app.Application, done func(err
 				done(errors.New("X11 workspace changed while loading wallpaper"))
 				return
 			}
-			var err error
-			s.background, err = acquireDesktopBackground(s.monitor, s.workspace, s.rect, s.x11, s.host)
-			if err == nil {
-				s.watchBackground()
-			}
-			done(err)
+			s.attachBackground(application, done)
 			return
 		}
 		application.PostAfter(80*time.Millisecond, check)

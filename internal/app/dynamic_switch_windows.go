@@ -2,6 +2,10 @@ package app
 
 var retiringDesktopVideos videoRetirement
 
+func (g *gallery) openDesktopAsync(path string, ready func(*desktopVideo, error)) {
+	ready(openDesktopVideo(g.application, path))
+}
+
 func (g *gallery) prepareDesktopVideoSwitch(open func()) {
 	// 先释放旧解码器和窗口渲染资源，避免新旧设备、纹理同时驻留。
 	if g.dynamic != nil {
