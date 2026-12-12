@@ -24,6 +24,16 @@ func settingsCard(c ui.C) ui.Box {
 	return ui.Column(c).FillWidth().Pad(14).Gap(12).Radius(12).Background(c.Theme().Card).Border(1, c.Theme().Border)
 }
 
+func settingsChoice(c ui.C, button ui.Box, selected bool) {
+	p := c.Theme()
+	hover := p.Hover
+	if selected {
+		button.Background(p.Secondary)
+		hover = p.Accent
+	}
+	button.Hover(ui.Look{}.Background(hover)).Focus(ui.Look{}.Background(p.Accent)).Transition()
+}
+
 func settingsHeading(c ui.C, label string) {
 	ui.Text(c, label).FontSize(20).Bold()
 }
@@ -46,9 +56,9 @@ func (t *desktopTray) settingsSidebar(c ui.C) {
 			selected := t.settingsTab == name
 			color := p.Foreground
 			button := ui.Button(c.Key(name), "").Label(label).Ghost().FillWidth().Height(36).Radius(9).Pad(0)
+			settingsChoice(c, button, selected)
 			if selected {
-				button.Background(p.Secondary)
-				color = p.Primary
+				color = workspaceAccent(p)
 			}
 			button.Children(func() {
 				ui.Row(c).Fill().Items(ui.Center).PadX(10).Gap(9).Children(func() {
@@ -119,21 +129,25 @@ func themePreviewCard(c ui.C, theme windowTheme, index int, selected bool) bool 
 	if selected {
 		border = c.Theme().Primary
 	}
-	card := ui.Column(c.Key(string(theme))).Width(0).Grow(1).Radius(12).Pad(7).Gap(6).
+	card := ui.Button(c.Key(string(theme)), "").Ghost().Width(0).Grow(1).Height(126).Radius(12).Pad(7).
 		Background(c.Theme().Card).Border(1, border).Hit(gfx.Item(index), theme.label())
+	highlight := ui.Look{}.Border(c.Theme().Primary).Shadow(gfx.ShadowSM).Background(c.Theme().Hover)
+	card.Hover(highlight).Focus(highlight).Transition()
 	if c.Canvas().TextWidthWeight(theme.label(), 13, 400) > 94 {
 		card.Tooltip(theme.label())
 	}
 	card.Children(func() {
-		themeMiniature(c, p)
-		ui.Row(c).FillWidth().Height(22).PadX(3).Gap(5).Items(ui.Center).Children(func() {
-			ui.Column(c).Size(9, 9).Radius(5).Background(p.Primary)
-			ui.Text(c, theme.label()).FontSize(13).Width(0).Grow(1).Ellipsis()
-			if selected {
-				ui.Column(c).Size(18, 18).Radius(9).Center().Background(c.Theme().Primary).Children(func() {
-					ui.Text(c, "✓").FontSize(12).Bold().Color(c.Theme().PrimaryForeground)
-				})
-			}
+		ui.Column(c).Fill().Gap(6).Children(func() {
+			themeMiniature(c, p)
+			ui.Row(c).FillWidth().Height(22).PadX(3).Gap(5).Items(ui.Center).Children(func() {
+				ui.Column(c).Size(9, 9).Radius(5).Background(p.Primary)
+				ui.Text(c, theme.label()).FontSize(13).Width(0).Grow(1).Ellipsis()
+				if selected {
+					ui.Column(c).Size(18, 18).Radius(9).Center().Background(c.Theme().Primary).Children(func() {
+						ui.Text(c, "✓").FontSize(12).Bold().Color(c.Theme().PrimaryForeground)
+					})
+				}
+			})
 		})
 	})
 	return card.Clicked()

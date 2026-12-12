@@ -216,9 +216,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 							settingsCard(c).FocusGroup(ui.FocusBoth).Gap(4).Children(func() {
 								for _, choice := range languageChoices {
 									option := ui.Radio(c, &language, choice, languageName(choice)).FillWidth().Height(36).PadX(10).Radius(8)
-									if language == choice {
-										option.Background(c.Theme().Secondary)
-									}
+									settingsChoice(c, option, language == choice)
 								}
 							})
 							if language != settings.Language {
@@ -238,7 +236,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 										ui.Icon(c, folderTabIcon).Size(20, 20).Color(c.Theme().Primary)
 										ui.Wrap(c, t.gallery.downloads.DownloadDir).Width(0).Grow(1)
 									})
-									if ui.Button(c, tr("更改目录…")).Clicked() {
+									if ui.Button(c, tr("更改目录…")).Radius(8).Transition().Clicked() {
 										t.settingsWake.Post(func() {
 											if err := t.gallery.chooseDownloadDirectory(); err != nil {
 												message = err.Error()
@@ -253,7 +251,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 						case "高级":
 							settingsCard(c).Children(func() {
 								ui.Checkbox(c, &proxyEnabled, tr("启用更新代理"))
-								field := ui.TextField(c, &proxy, tr("代理地址"), "http://127.0.0.1:7890").FillWidth().Radius(8).Disabled(!proxyEnabled)
+								field := ui.TextField(c, &proxy, tr("代理地址"), "http://127.0.0.1:7890").FillWidth().Radius(8).Focus(ui.Look{}.Border(c.Theme().Ring)).Transition().Disabled(!proxyEnabled)
 								proxyFocused = proxyEnabled && field.GetF().Focused(field.N())
 								ui.Wrap(c, tr("支持 HTTP、HTTPS 和 SOCKS5。离开输入框后用于版本检查和安装包下载。关闭后保留代理地址。")).Muted()
 							})

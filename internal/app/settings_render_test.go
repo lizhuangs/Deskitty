@@ -4,6 +4,7 @@ package app
 
 import (
 	"testing"
+	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -54,5 +55,50 @@ func TestSettingsPageLayouts(t *testing.T) {
 				s.Close()
 			}
 		}
+	}
+}
+
+func TestSettingsThemeHoverKeepsSelection(t *testing.T) {
+	tray := &desktopTray{gallery: workspaceTestGallery(t), theme: "light", palette: windowTheme("light").palette(), settingsTab: "主题"}
+	s, err := headless.Open(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 800, Height: 620}), nil, headless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	bounds := func() gfx.Rect {
+		t.Helper()
+		for _, hit := range s.Snapshot().Hits {
+			if hit.Label == windowTheme("dark").label() && hit.Role == gfx.RoleButton && !hit.IsLabel {
+				return hit.Bounds
+			}
+		}
+		t.Fatal("missing dark theme button")
+		return gfx.Rect{}
+	}
+	b := bounds()
+	sample := func() [3]uint8 {
+		t.Helper()
+		frame, err := s.Image()
+		if err != nil {
+			t.Fatal(err)
+		}
+		pixel := frame.RGBAAt(int(b.X+b.Width/2), int(b.Y+b.Height-6))
+		return [3]uint8{pixel.R, pixel.G, pixel.B}
+	}
+	before := sample()
+	if err := s.Move(b.X+b.Width/2, b.Y+b.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Advance(time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if sample() == before || bounds() != b || tray.theme != "light" {
+		t.Fatal("hover should only change card styling")
+	}
+	if err := s.Click(b.X+b.Width/2, b.Y+b.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if tray.theme != "dark" || bounds() != b {
+		t.Fatal("selection changed preview layout")
 	}
 }
