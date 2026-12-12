@@ -108,7 +108,7 @@ func (g *gallery) selectCategory(tab, id int) {
 		f.items, f.viewed, f.reported = nil, nil, nil
 		f.category = id
 		f.lists[0] = ui.ListState{}
-		delete(g.scrollOffsets, &f.lists[0])
+		delete(g.gridPositions, &f.lists[0])
 		g.lastGrid = nil
 	}
 	if !f.loaded {

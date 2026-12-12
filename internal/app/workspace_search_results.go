@@ -47,7 +47,7 @@ func (g *gallery) closeSearch() {
 	if p.cancel != nil {
 		p.cancel()
 	}
-	delete(g.scrollOffsets, &p.list)
+	delete(g.gridPositions, &p.list)
 	if g.lastGrid == &p.list {
 		g.lastGrid = nil
 	}

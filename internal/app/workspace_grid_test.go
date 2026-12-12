@@ -5,7 +5,72 @@ import (
 	"testing"
 
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/ui"
 )
+
+func TestGridLayoutMixedRows(t *testing.T) {
+	// 5 列时每组 12 张，最后 8 张拆成两行。
+	layout := newGridLayout(32, 5, 150, true, false)
+	if layout.rows != 7 {
+		t.Fatal(layout)
+	}
+	for row, first := range []int{0, 5, 12, 17, 24, 29} {
+		if layout.firstItem(row+1) != first || layout.itemRow(first) != row+1 {
+			t.Fatalf("row %d, first item %d", row+1, first)
+		}
+	}
+	for _, l := range []gridLayout{layout, newGridLayout(32, 5, 150, false, true), newGridLayout(32, 2, 300, true, false)} {
+		for i := range 32 {
+			row := l.itemRow(i)
+			if row < l.headers || row >= l.rows || l.firstItem(row) > i || l.firstItem(row+1) <= i {
+				t.Fatalf("item %d misplaced in row %d of %+v", i, row, l)
+			}
+		}
+	}
+}
+
+func TestGridKeepsItemWhileResizing(t *testing.T) {
+	for _, home := range []bool{false, true} {
+		g := workspaceTestGallery(t)
+		g.tab = 1
+		feed := &g.feeds[1]
+		feed.loaded, feed.discovery.started = true, home
+		for i := range 420 {
+			feed.items = append(feed.items, OnlineItem{ID: fmt.Sprint(i + 1), Title: fmt.Sprintf("card-%d", i), Type: 1})
+		}
+		if home {
+			feed.discovery.useFeedHeroes = true
+		}
+		driver := workspaceTestDriver(t, g)
+		list := &feed.lists[0]
+		paint := func() {
+			t.Helper()
+			for range 8 {
+				if err := driver.Paint(); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		paint()
+		for _, start := range []int{18, 31} {
+			list.ScrollTo(start, ui.ListStart)
+			paint()
+			item := g.gridPositions[list].layout.firstItem(start)
+			for _, step := range []struct{ width, size int }{{920, 60}, {1400, 60}, {1280, 30}, {920, 30}} {
+				g.cardSize.Value = float32(step.size)
+				if err := driver.Resize(step.width, 640); err != nil {
+					t.Fatal(err)
+				}
+				paint()
+				p := g.gridPositions[list]
+				row := p.layout.itemRow(item)
+				if delta := p.offset - list.RowOffset(row); delta < -1 || delta > 1 {
+					t.Fatalf("home=%t step=%v item=%d row=%d delta=%v position=%+v", home, step, item, row, delta, p)
+				}
+			}
+		}
+	}
+}
 
 func TestGridCardSizeRoundTrip(t *testing.T) {
 	for _, available := range []float32{1, 269, 814, 1485.5, 1869, 3021, 3789, 7629} {

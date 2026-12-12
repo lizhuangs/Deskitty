@@ -80,9 +80,7 @@ func (g *gallery) loadOnline(tab int, refresh bool) {
 				feed.reported = nil
 				feed.emptyPages = 0
 				feed.lists[0].ScrollTo(0, ui.ListStart)
-				if g.scrollOffsets != nil {
-					g.scrollOffsets[&feed.lists[0]] = 0
-				}
+				delete(g.gridPositions, &feed.lists[0])
 			}
 			seen := make(map[string]bool, len(feed.items))
 			for _, item := range feed.items {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -98,20 +99,79 @@ func (g *gallery) gridDimensions(c ui.C) (int, float32) {
 	return columns, width
 }
 
+type gridLayout struct {
+	columns, headers, groups, rows int
+	width                          float32
+}
+
+func newGridLayout(count, columns int, width float32, header, collection bool) gridLayout {
+	l := gridLayout{columns: columns, width: width}
+	if header {
+		l.headers = 1
+	}
+	if (header || collection) && columns >= 3 {
+		l.groups = count / (3*columns - 3)
+		count %= 3*columns - 3
+	}
+	l.rows = l.headers + 2*l.groups + (count+columns-1)/columns
+	return l
+}
+
+// 混排每组有一行普通卡片和一行大小图，尾部不足一组时恢复普通行。
+func (l gridLayout) firstItem(row int) int {
+	row -= l.headers
+	groups := min(row/2, l.groups)
+	return groups*(3*l.columns-3) + (row-2*groups)*l.columns
+}
+
+func (l gridLayout) itemRow(item int) int {
+	return sort.Search(l.rows, func(row int) bool { return l.firstItem(row) > item }) - 1
+}
+
+type gridPosition struct {
+	layout   gridLayout
+	offset   float32
+	anchor   int
+	anchored bool
+}
+
+func (p *gridPosition) reflow(state *ui.ListState, next gridLayout, count int) bool {
+	old := p.layout
+	p.layout = next
+	if old.columns == 0 || old.headers != next.headers || count == 0 {
+		p.anchored = false
+		return false
+	}
+	if old.columns == next.columns && old.width == next.width {
+		return false
+	}
+	if !p.anchored {
+		// Visible 包含预渲染行，用行顶坐标跳过视口上方的行。
+		row, last := state.Visible()
+		for row < last && state.RowOffset(row+1) <= p.offset+0.5 {
+			row++
+		}
+		if p.offset <= 0 || row < old.headers || row > last {
+			return false
+		}
+		p.anchor = old.firstItem(row)
+		p.anchored = true
+	}
+	// 连续缩放时复用最初的素材序号，避免每次向行首取整而逐渐漂移。
+	state.ScrollTo(next.itemRow(min(p.anchor, count-1)), ui.ListStart)
+	return true
+}
+
 func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header func(ui.C), render func(ui.C, int, float32)) int {
 	columns, width := g.gridDimensions(c)
-	rows := (count + columns - 1) / columns
 	collection := g.searchPage != nil && state == &g.searchPage.list && g.searchPage.tagID != 0
-	mixed := (header != nil || collection) && columns >= 3
-	// 一个循环包含一行普通卡片，以及一块双列大图和若干列上下叠放的小图。
-	group := 3*columns - 3
-	if mixed {
-		tail := count % group
-		rows = 2*(count/group) + (tail+columns-1)/columns
+	layout := newGridLayout(count, columns, width, header != nil, collection)
+	rows := layout.rows
+	if g.gridPositions == nil {
+		g.gridPositions = make(map[*ui.ListState]gridPosition)
 	}
-	if header != nil {
-		rows++
-	}
+	position := g.gridPositions[state]
+	reflow := position.reflow(state, layout, count)
 	ui.Column(c.Key(fmt.Sprintf("gallery-grid-%d-%t", g.tab, g.feeds[g.tab].favoritesOnly))).Grow(1).FillWidth().Children(func() {
 		area := ui.List(c, state, rows, func(row ui.ListRow) {
 			index := row.Index
@@ -123,39 +183,36 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 				index--
 			}
 			row.Element.Gap(10).PadBottom(10).Children(func() {
-				start := index * columns
-				if mixed {
-					fullRows := 2 * (count / group)
-					if index >= fullRows {
-						start = count/group*group + (index-fullRows)*columns
-					} else {
-						start = index / 2 * group
-						if index%2 == 1 {
-							renderDiscoveryGroup(row.C, start+columns, columns, width, index/2%2 == 1, render)
-							return
-						}
-					}
+				start := layout.firstItem(row.Index)
+				if index < 2*layout.groups && index%2 == 1 {
+					renderDiscoveryGroup(row.C, start, columns, width, index/2%2 == 1, render)
+					return
 				}
 				for i := start; i < min(count, start+columns); i++ {
 					render(row.C, i, width)
 				}
 			})
 		}).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(workspaceScrollbarWidth).ScrollbarLabels(tr("素材列表滚动条"), "")
-		if g.scrollOffsets == nil {
-			g.scrollOffsets = make(map[*ui.ListState]float32)
-		}
-		if g.lastGrid != state {
-			area.ScrollState().ScrollTo(g.scrollOffsets[state])
-			g.lastGrid = state
+		scroll := area.ScrollState()
+		if g.lastGrid != state && !reflow {
+			scroll.ScrollTo(position.offset)
 			g.post(func() {})
 		} else {
-			g.scrollOffsets[state] = area.ScrollState().Offset
+			if position.anchored && !reflow && scroll.Offset != position.offset {
+				target := min(scroll.Max(), state.RowOffset(layout.itemRow(position.anchor)))
+				if scroll.Offset < target-1 || scroll.Offset > target+1 {
+					position.anchored = false
+				}
+			}
+			position.offset = scroll.Offset
 		}
+		g.lastGrid = state
+		g.gridPositions[state] = position
 		if area.ScrollState().Offset > 0 {
 			if ui.Button(c, tr("回到顶部")).IconOnly().Icon(backToTopIcon).Tooltip(tr("回到顶部")).Size(42, 42).Radius(21).Absolute().Right(22).Bottom(16).Clicked() {
 				state.ScrollTo(0, ui.ListStart)
 				area.ScrollState().ScrollTo(0)
-				g.scrollOffsets[state] = 0
+				delete(g.gridPositions, state)
 				g.post(func() {})
 			}
 		}

@@ -43,7 +43,7 @@ type downloadStatus struct {
 }
 
 type workspaceState struct {
-	scrollOffsets                         map[*ui.ListState]float32
+	gridPositions                         map[*ui.ListState]gridPosition
 	lastGrid                              *ui.ListState
 	previewPath                           string
 	deletionTarget                        picture
