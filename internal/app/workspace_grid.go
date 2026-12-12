@@ -306,7 +306,7 @@ func (g *gallery) localCards(c ui.C) {
 		}
 	}
 	if len(visible) == 0 {
-		ui.Text(c, tr("没有匹配的素材。")).Muted()
+		workspaceEmpty(c, folderTabIcon, tr("没有匹配的素材。"))
 		return
 	}
 	g.grid(c, &g.localList, len(visible), func(c ui.C, index int, width float32) {
@@ -314,9 +314,11 @@ func (g *gallery) localCards(c ui.C) {
 	})
 }
 
+func localThumbnailKey(p picture) string { return fmt.Sprintf("%s:%d:%d", p.path, p.size, p.modified) }
+
 func (g *gallery) localPictureCard(c ui.C, p picture, width float32) {
 	if g.thumbContext != nil {
-		key := fmt.Sprintf("%s:%d:%d", p.path, p.size, p.modified)
+		key := localThumbnailKey(p)
 		g.scheduleThumbnail(thumbnailJob{key: key, path: p.path, video: p.isVideo, limit: thumbnailLimit(width * c.Canvas().PixelScale())})
 	}
 	g.card(c, g.cardIndex(p.path), p, width)

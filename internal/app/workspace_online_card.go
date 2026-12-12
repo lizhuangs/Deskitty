@@ -18,7 +18,7 @@ func (g *gallery) onlineCardIn(c ui.C, item OnlineItem, width float32, scope str
 		g.startOnlineDownload(item, true)
 	}, func() {
 		g.previewOnDesktop(item)
-	}, item.Tags...)
+	}, &item, key)
 	if card.Clicked() {
 		g.openDiscoveryDetail(item)
 	}
@@ -93,6 +93,6 @@ func (g *gallery) favoriteMenuItem(menu *ui.MenuItems, item OnlineItem) {
 		label = tr("取消收藏")
 	}
 	if menu.Item(label).Clicked() {
-		g.toggleFavorite(item)
+		g.toggleFavorite(item, true)
 	}
 }

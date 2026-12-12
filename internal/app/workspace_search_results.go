@@ -141,11 +141,14 @@ func (g *gallery) searchResultsPage(c ui.C) {
 	switch {
 	case p.err != "":
 		ui.Wrap(c, p.err)
-		if ui.Button(c, tr("重试")).Clicked() {
+		if ui.Button(c, tr("重试")).Outline().Radius(10).Clicked() {
 			g.loadSearchPage(p)
 		}
 	case p.loading:
-		ui.Text(c, tr("正在加载搜索结果…")).Muted()
+		if len(p.items) == 0 {
+			g.loadingRow(c)
+		}
+		feedStatus(c, tr("正在加载搜索结果…"), true)
 	case p.hasMore:
 		if ui.Button(c, tr("加载更多")).Clicked() {
 			g.loadSearchPage(p)
@@ -159,6 +162,6 @@ func (g *gallery) searchResultsPage(c ui.C) {
 			})
 		}
 	case p.loaded && len(p.items) == 0:
-		ui.Text(c, tr("没有找到符合条件的壁纸")).Muted()
+		workspaceEmpty(c, searchIcon, tr("没有找到符合条件的壁纸"))
 	}
 }

@@ -58,7 +58,7 @@ func TestWallpaperCoverRoundedPixels(t *testing.T) {
 	g.thumbnails = map[string]gfx.Bitmap{"online:sample": bitmap}
 	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) {
 		ui.Row(c).Fill().Pad(10).Gap(10).Background(c.Theme().Background).Children(func() {
-			g.coverCard(c, "sample", gfx.Item(1), "", 160, bitmap, false, downloadStatus{}, nil, nil)
+			g.coverCard(c, "sample", gfx.Item(1), "", 160, bitmap, false, downloadStatus{}, nil, nil, nil, "")
 			g.discoveryMain(c, &discoveryDetail{item: item, image: bitmap}, 160)
 			ui.Column(c).Background(c.Theme().Card).Children(func() {
 				g.rankCoverCard(c, item, 2, 160, 30, false)
@@ -102,8 +102,8 @@ func TestWallpaperCornersAtFractionalSizes(t *testing.T) {
 				const x, y, w = float32(11.4), float32(13.75), float32(161.5)
 				h := w * 9 / 16
 				radius := 16.
-				if kind == "rank" {
-					radius = 8
+				if kind != "detail" {
+					radius = 12
 				}
 				page := ui.NewPage(ui.PageConfig{View: func(c ui.C) {
 					bg := c.Theme().Background
@@ -114,7 +114,7 @@ func TestWallpaperCornersAtFractionalSizes(t *testing.T) {
 						ui.Column(c).Absolute().Left(x).Top(y).Width(w).Children(func() {
 							switch kind {
 							case "card":
-								g.coverCard(c, "sample", gfx.Item(1), "", w, bitmap, false, downloadStatus{}, nil, nil)
+								g.coverCard(c, "sample", gfx.Item(1), "", w, bitmap, false, downloadStatus{}, nil, nil, nil, "")
 							case "rank":
 								g.rankCoverCard(c, item, 1, w, h, true)
 							case "detail":

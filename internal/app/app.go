@@ -280,14 +280,15 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 		if e.selected[picture.path] {
 			title = "✓ " + title
 		}
-		card := g.coverCard(c, picture.path, gfx.Item(index+1), title, width, g.thumbnails[picture.path], picture.isVideo, downloadStatus{}, nil, nil)
+		card := g.coverCard(c, picture.path, gfx.Item(index+1), title, width, g.thumbnails[picture.path], picture.isVideo, downloadStatus{}, nil, nil, nil, "")
 		card.Label(tr("选择壁纸") + " " + title)
 		if card.Clicked() {
 			e.toggle(picture.path)
 		}
 		return
 	}
-	card := g.coverCard(c, picture.path, gfx.Item(index+1), picture.name, width, g.thumbnails[picture.path], picture.isVideo, g.wallpaperState(picture.path), set, desktop)
+	favorite := localFavoriteItem(picture)
+	card := g.coverCard(c, picture.path, gfx.Item(index+1), picture.name, width, g.thumbnails[picture.path], picture.isVideo, g.wallpaperState(picture.path), set, desktop, &favorite, localThumbnailKey(picture))
 	if card.Clicked() {
 		preview(picture.path)
 	}
@@ -301,7 +302,7 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 		if menu.Item(action).Clicked() {
 			set()
 		}
-		g.favoriteMenuItem(menu, localFavoriteItem(picture))
+		g.favoriteMenuItem(menu, favorite)
 		if menu.Item(tr("删除…")).Clicked() && !g.deleting {
 			g.deleteTarget = picture
 			g.permanentDelete = false

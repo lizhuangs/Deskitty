@@ -5,6 +5,25 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+// 深色背景上的文字和线条使用提亮的强调色，按钮填充仍沿用主题主色。
+func workspaceAccent(p *gfx.Theme) gfx.Color {
+	if p.Background.Green < p.Foreground.Green {
+		return p.Primary.Mix(p.Foreground, .44)
+	}
+	return p.Primary
+}
+
+var favoriteIcon = gfx.Icon{ViewBox: 24, Stroke: 1.8, Join: gfx.JoinRound, Commands: []gfx.PathCommand{
+	gfx.MoveTo(12, 21), gfx.CubicTo(10, 19, 2, 13, 2, 8), gfx.CubicTo(2, 2, 9, 1, 12, 6), gfx.CubicTo(15, 1, 22, 2, 22, 8), gfx.CubicTo(22, 13, 14, 19, 12, 21), gfx.ClosePath(),
+}}
+var folderTabIcon = gfx.Icon{ViewBox: 24, Stroke: 1.7, Join: gfx.JoinRound, Commands: []gfx.PathCommand{
+	gfx.MoveTo(2, 5), gfx.LineTo(9, 5), gfx.LineTo(12, 8), gfx.LineTo(22, 8), gfx.LineTo(22, 20), gfx.LineTo(2, 20), gfx.ClosePath(),
+}}
+var layoutIcon = gfx.Icon{ViewBox: 24, Stroke: 1.7, Join: gfx.JoinRound, Commands: []gfx.PathCommand{
+	gfx.MoveTo(3, 3), gfx.LineTo(21, 3), gfx.LineTo(21, 21), gfx.LineTo(3, 21), gfx.ClosePath(),
+	gfx.MoveTo(12, 3), gfx.LineTo(12, 21), gfx.MoveTo(3, 12), gfx.LineTo(21, 12),
+}}
+
 var brandIcon = gfx.Icon{ViewBox: 24, Stroke: 1.9, Cap: gfx.CapRound, Join: gfx.JoinRound, Commands: []gfx.PathCommand{
 	gfx.MoveTo(3, 12), gfx.LineTo(3, 3), gfx.LineTo(9, 7), gfx.CubicTo(11, 6, 13, 6, 15, 7), gfx.LineTo(21, 3), gfx.LineTo(21, 12),
 	gfx.CubicTo(24, 24, 0, 24, 3, 12), gfx.ClosePath(),
@@ -32,12 +51,12 @@ func (g *gallery) workspacePage(c ui.C) {
 	}
 	leading, trailing := c.TitlebarInsets()
 	width := c.Bounds().Width - leading - trailing
-	inlineNav, inlineSearch := width >= 600, width >= 820
+	inlineNav, inlineSearch := width >= 630, width >= 850
 	ui.Column(c).Fill().Children(func() {
 		bar := ui.Row(c).FillWidth().Height(windowTitlebarHeight).Shrink(0).PadSides(0, trailing+8, 0, leading+20).Gap(10).Items(ui.Center)
 		applyAuroraGradient(bar, c.Theme()).Children(func() {
 			ui.Row(c).Height(windowTitlebarHeight).Items(ui.Center).Gap(6).MovesWindow().Children(func() {
-				ui.Icon(c, brandIcon).Size(23, 23).Color(c.Theme().Primary)
+				ui.Icon(c, brandIcon).Size(23, 23).Color(workspaceAccent(c.Theme()))
 				ui.Text(c, "Deskitty").FontSize(16).Bold()
 			})
 			if inlineNav {
@@ -78,7 +97,10 @@ func (g *gallery) workspaceTabs(c ui.C) {
 		tab   int
 	}{{tr("动态壁纸"), 1}, {tr("静态壁纸"), 2}, {tr("本地目录"), 0}} {
 		button := ui.Button(c, entry.label).Ghost().FontSize(14).PadX(10).Radius(10)
+		button.Color(c.Theme().Foreground.Mix(c.Theme().Background, .20))
 		switch entry.tab {
+		case 0:
+			button.Icon(folderTabIcon)
 		case 1:
 			button.Icon(videoTabIcon)
 		case 2:
@@ -86,7 +108,8 @@ func (g *gallery) workspaceTabs(c ui.C) {
 		}
 		if g.tab == entry.tab && g.searchPage == nil {
 			p := c.Theme()
-			button.Color(p.Primary).Background(p.Background.Mix(p.Primary, .12)).Bold()
+			accent := workspaceAccent(p)
+			button.Color(accent).Background(p.Background.Mix(accent, .14)).Bold()
 		}
 		if button.Clicked() {
 			g.switchTab(entry.tab)
@@ -116,9 +139,9 @@ func (g *gallery) workspaceContent(c ui.C) {
 		if len(g.pictures) > 0 {
 			g.localCards(c)
 		} else if g.scanning {
-			ui.Text(c, tr("正在扫描目录…"))
+			feedStatus(c, tr("正在扫描目录…"), true)
 		} else {
-			ui.Text(c, tr("选择包含图片或视频的目录。"))
+			workspaceEmpty(c, folderTabIcon, tr("选择包含图片或视频的目录。"))
 		}
 	} else {
 		g.onlineCards(c)

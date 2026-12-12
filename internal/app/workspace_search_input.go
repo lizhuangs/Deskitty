@@ -100,7 +100,7 @@ func (g *gallery) updateSuggestions(query string) {
 func (g *gallery) searchInputBar(c ui.C) {
 	border := c.Theme().Muted
 	if g.searchBox.field.ID != (gfx.ID{}) && c.Canvas().Focused() == g.searchBox.field.ID {
-		border = c.Theme().Primary
+		border = workspaceAccent(c.Theme())
 	}
 	ui.Row(c).Width(min(float32(210), c.Bounds().Width/2)).Radius(18).PadX(3).Items(ui.Center).
 		Background(c.Theme().Muted).Border(1, border).Children(func() {

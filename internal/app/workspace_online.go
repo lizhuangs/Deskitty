@@ -165,32 +165,31 @@ func (g *gallery) onlineCards(c ui.C) {
 				g.onlineCard(c, item, w)
 			}
 		})
-	} else {
-		text := tr("暂无素材")
-		if feed.loading {
-			text = tr("正在加载…")
-		}
-		if feed.favoritesOnly {
-			text = tr("还没有收藏，右键壁纸即可加入收藏。")
-		}
-		ui.Text(c, text).Muted()
+	} else if feed.favoritesOnly {
+		workspaceEmpty(c, favoriteIcon, tr("还没有收藏。将鼠标移到壁纸上，点击爱心或右键添加。"))
+	} else if feed.loading {
+		g.loadingRow(c)
+	} else if feed.err == "" && feed.loaded {
+		workspaceEmpty(c, imageTabIcon, tr("暂无素材"))
 	}
 	if feed.favoritesOnly {
 		return
 	}
 	if feed.err != "" {
 		ui.Wrap(c, feed.err)
-		if ui.Button(c, tr("重试")).Clicked() {
+		if ui.Button(c, tr("重试")).Outline().Radius(10).Clicked() {
 			g.loadOnline(tab, feed.retryRefresh)
 		}
 		return
 	}
 	if feed.loading {
-		ui.Text(c, tr("加载中…")).Muted()
+		feedStatus(c, tr("加载中…"), true)
 		return
 	}
 	if feed.loaded && !feed.hasMore {
-		ui.Text(c, tr("已全部加载")).Muted()
+		if count > 0 {
+			feedStatus(c, tr("已全部加载"), false)
+		}
 		return
 	}
 	_, last := state.Visible()
@@ -205,7 +204,7 @@ func (g *gallery) onlineCards(c ui.C) {
 	}
 }
 
-func (g *gallery) toggleFavorite(item OnlineItem) {
+func (g *gallery) toggleFavorite(item OnlineItem, showStatus bool) {
 	if g.favorites == nil {
 		return
 	}
@@ -215,7 +214,7 @@ func (g *gallery) toggleFavorite(item OnlineItem) {
 		g.post(func() {
 			if err != nil {
 				g.status = tr("收藏保存失败：") + err.Error()
-			} else {
+			} else if showStatus {
 				g.status = fmt.Sprintf(tr("已更新收藏：%s"), item.Title)
 			}
 		})

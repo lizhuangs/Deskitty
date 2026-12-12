@@ -146,7 +146,7 @@ func (g *gallery) localToolbar(c ui.C) {
 }
 
 func (g *gallery) displayOptions(c ui.C) {
-	button := ui.Button(c, tr("显示 ▾")).Outline().MinWidth(66)
+	button := ui.Button(c, tr("显示 ▾")).Outline().Icon(layoutIcon).PadX(8).MinWidth(66)
 	if button.Clicked() {
 		g.displayOpen = !g.displayOpen
 	}

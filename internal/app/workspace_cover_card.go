@@ -25,15 +25,43 @@ func coverActive(c ui.C, ids ...gfx.ID) bool {
 	return false
 }
 
+var playBadgeIcon = gfx.Icon{ViewBox: 24, Commands: []gfx.PathCommand{
+	gfx.MoveTo(6, 3), gfx.LineTo(21, 12), gfx.LineTo(6, 21), gfx.ClosePath(),
+}}
+
+func (g *gallery) favoriteButton(c ui.C, id gfx.ID, item OnlineItem, opacity float32) {
+	icon, label, color := favoriteIcon, tr("加入收藏"), gfx.RGB24(0xffffff)
+	if g.favorites.Contains(item.ID) {
+		icon.Stroke = 0
+		label, color = tr("取消收藏"), gfx.RGB24(0xff7894)
+	}
+	button := ui.Button(c, label).Hit(id, label).Icon(icon).IconOnly().Tooltip(label).Size(24, 24).Pad(0).Radius(12).Opacity(opacity)
+	button.Color(color).Background(gfx.RGBA(18, 26, 29, .72)).Hover(ui.Look{}.Color(gfx.RGB24(0xff91ab)).Background(gfx.RGBA(18, 26, 29, .91)))
+	if button.Clicked() {
+		g.toggleFavorite(item, false)
+	}
+}
+
 // 标题、类型和操作共用封面的边界，窗口缩放时仍然贴在图内。
-func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, width float32, bitmap gfx.Bitmap, dynamic bool, feedback downloadStatus, apply, preview func(), tags ...wallpaperTag) ui.Box {
+func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, width float32, bitmap gfx.Bitmap, dynamic bool, feedback downloadStatus, apply, preview func(), item *OnlineItem, thumbKey string) ui.Box {
 	height := width * 9 / 16
-	card := wallpaperPanel(c.Key(key), width, height, 16, c.Theme().Background).Background(ui.RGB(39, 46, 50)).Hit(cardID, tr("预览 ")+title)
+
 	applyID := gfx.Item(g.cardIndex("apply:"+key) + 1)
 	hero := strings.HasPrefix(key, "home-hero:")
-	active := coverActive(c, cardID, applyID, gfx.Item(g.cardIndex("preview:"+key)+1))
+	radius := float32(12)
+	var tags []wallpaperTag
+	if hero {
+		radius = 16
+		if item != nil {
+			tags = item.Tags
+		}
+	}
+	card := wallpaperPanel(c.Key(key), width, height, radius, c.Theme().Background).Background(c.Theme().Muted).Hit(cardID, tr("预览 ")+title)
+	favoriteID := gfx.Item(g.cardIndex("favorite:"+key) + 1)
+	active := coverActive(c, cardID, applyID, favoriteID, gfx.Item(g.cardIndex("preview:"+key)+1))
 	var target float32
 	if active {
+		card.Shadow(gfx.ShadowSM)
 		target = 1
 	}
 	progress := c.Canvas().Animate(cardID, 1, target, gfx.DefaultMotion())
@@ -44,15 +72,32 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 	white := ui.RGB(255, 255, 255)
 	glass := gfx.RGBA(18, 26, 29, 0.72)
 	card.Children(func() {
-		if bitmap.Pix != nil {
-			wallpaperCoverZoom(c, bitmap, width, height, 1+.03*progress)
-		}
+		thumbnailCover(c, cardID, bitmap, width, height, 1+.03*progress)
 		coverShade(c, min(height, shade))
-		if dynamic {
-			ui.Text(c, tr("动态")).Absolute().Left(9).Top(8).Color(white).FontSize(12).PadX(7).PadY(2).Radius(12).Background(glass)
+		if bitmap.Pix == nil && feedback.message == "" {
+			g.thumbnailRetry(c, key, thumbKey, width, height)
 		}
-		if preview != nil && g.coverPreviewButton(c, key, width-64, 24).Absolute().Right(9).Top(8).Opacity(progress).Clicked() {
-			preview()
+		if dynamic {
+			ui.Row(c).Absolute().Left(8).Top(8).Items(ui.Center).Gap(2).PadX(6).Height(22).Radius(11).Background(glass).Children(func() {
+				ui.Icon(c, playBadgeIcon).Size(12, 12).Color(white)
+				if width >= 175 {
+					ui.Text(c, tr("动态")).Color(white).FontSize(12)
+				}
+			})
+		}
+		if preview != nil {
+			ui.Row(c).Absolute().Right(9).Top(8).Gap(5).Items(ui.Center).Children(func() {
+				available := width - 90
+				if item != nil && g.favorites != nil {
+					available -= 29
+					if active || progress > 0 {
+						g.favoriteButton(c, favoriteID, *item, progress)
+					}
+				}
+				if g.coverPreviewButton(c, key, available, 24).Opacity(progress).Clicked() {
+					preview()
+				}
+			})
 		}
 		titleWidth := width - 2*inset
 		slideCount := 0
@@ -78,23 +123,23 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 				wallpaperProgress(c, feedback)
 			})
 		}
-		if apply != nil && active && !(feedback.busy && feedback.token != 0) {
+		if apply != nil && (active || progress > 0) && !(feedback.busy && feedback.token != 0) {
 			buttonHeight, bottom := float32(29), float32(8)
-			if compactFeedback {
+			if compactFeedback || height < 100 {
 				buttonHeight, bottom = 24, 3
 			}
 			if slideCount > 1 || hero && len(tags) > 0 {
 				bottom = 48
 			}
 			button, buttonWidth := coverApplyButton(c, applyID, width-40, buttonHeight)
-			button.Absolute().Right(inset).Bottom(bottom).Background(glass)
+			button.Absolute().Opacity(progress).Right(inset).Bottom(bottom).Background(glass)
 			titleWidth -= buttonWidth + 6
 			button.Hover(ui.Look{}.Color(white).Background(gfx.RGBA(18, 26, 29, 0.84)))
 			if button.Clicked() {
 				apply()
 			}
 		}
-		bottom, font := float32(10), float32(14)
+		bottom, font := float32(10), float32(15)
 		if hero {
 			font = 26
 			bottom = 18
@@ -106,12 +151,12 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 						if tag.ID <= 0 || tag.Name == "" {
 							continue
 						}
-						w := min(float32(120), float32(len([]rune(tag.Name))*14+18))
+						w := min(float32(120), c.Canvas().TextWidthWeight(tag.Name, 12, 500)+18)
 						if remaining < w {
 							break
 						}
 						remaining -= w + 6
-						if ui.Button(c, tag.Name).Width(w).Height(24).Pad(0).Radius(12).FontSize(12).Background(gfx.RGBA(255, 255, 255, .20)).Color(white).Clicked() {
+						if ui.Button(c, tag.Name).Width(w).Height(24).Pad(0).Radius(12).FontSize(12).Ellipsis().Background(gfx.RGBA(8, 14, 20, .32)).Border(1, gfx.RGBA(255, 255, 255, .28)).Gradient(ui.ToBottom, gfx.RGBA(255, 255, 255, .24), gfx.RGBA(255, 255, 255, .12)).Color(white).Clicked() {
 							g.openResults(&searchResults{tagID: tag.ID, query: tag.Name, kind: g.tab})
 						}
 					}
