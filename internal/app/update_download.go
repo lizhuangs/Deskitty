@@ -68,9 +68,14 @@ type downloadProgress struct {
 	message      string
 }
 
-func downloadInstaller(client *http.Client, asset releaseAsset, report func(downloadProgress)) (path string, err error) {
+func (asset releaseAsset) installerDigest() ([]byte, bool) {
 	digest, decodeErr := hex.DecodeString(strings.TrimPrefix(asset.Digest, "sha256:"))
-	if decodeErr != nil || len(digest) != sha256.Size || asset.Size <= 0 || asset.Size > 512<<20 {
+	return digest, decodeErr == nil && len(digest) == sha256.Size && asset.Size > 0 && asset.Size <= 512<<20
+}
+
+func downloadInstaller(client *http.Client, asset releaseAsset, report func(downloadProgress)) (path string, err error) {
+	digest, valid := asset.installerDigest()
+	if !valid {
 		return "", errors.New(tr("安装包大小或 SHA-256 元数据无效"))
 	}
 	dir, err := os.MkdirTemp("", "deskitty-update-")

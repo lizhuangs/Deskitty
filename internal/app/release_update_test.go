@@ -57,8 +57,21 @@ func TestReleasePageFallback(t *testing.T) {
 			return resp, nil
 		})}
 		got := latestRelease(client, tc.current)
-		if !strings.Contains(got.message, tc.message) || got.downloadPage != tc.downloadPage {
+		if !strings.Contains(got.message, tc.message) || got.downloadPage != tc.downloadPage || got.notes != "" {
 			t.Errorf("%+v: got %+v", tc, got)
+		}
+	}
+}
+
+func TestReleaseInvalidInstallerMetadata(t *testing.T) {
+	for _, metadata := range []string{`"size":10`, `"size":10,"digest":"sha256:bad"`, `"size":0,"digest":"` + strings.Repeat("a", 64) + `"`, `"size":536870913,"digest":"` + strings.Repeat("a", 64) + `"`} {
+		client := &http.Client{Transport: onlineRoundTripFunc(func(*http.Request) (*http.Response, error) {
+			body := fmt.Sprintf(`{"tag_name":"v1.2.3","assets":[{"name":"%s","browser_download_url":"%s/download/v1.2.3/%s",%s}]}`, installerName, releasesURL, installerName, metadata)
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})}
+		got := latestRelease(client, "1.0.0")
+		if got.asset.URL != "" || got.downloadPage != releasesURL+"/tag/v1.2.3" {
+			t.Errorf("invalid metadata %s: %+v", metadata, got)
 		}
 	}
 }
@@ -72,7 +85,7 @@ func TestReleaseInstallerNames(t *testing.T) {
 		"Deskitty-Setup-v1.2.2-x64.exe":    false,
 	} {
 		client := &http.Client{Transport: onlineRoundTripFunc(func(*http.Request) (*http.Response, error) {
-			body := fmt.Sprintf(`{"tag_name":"v1.2.3","assets":[{"name":%q,"browser_download_url":"https://github.com/lizhuangs/Deskitty/releases/download/v1.2.3/%s"}]}`, name, name)
+			body := fmt.Sprintf(`{"tag_name":"v1.2.3","assets":[{"name":%q,"browser_download_url":"https://github.com/lizhuangs/Deskitty/releases/download/v1.2.3/%s","size":10,"digest":"sha256:%x"}]}`, name, name, sha256.Sum256(nil))
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 		})}
 		selected := latestRelease(client, "1.0.0").asset.Name == name

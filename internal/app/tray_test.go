@@ -136,6 +136,37 @@ func TestAboutProjectLinks(t *testing.T) {
 	}
 }
 
+func TestAboutFallbackActions(t *testing.T) {
+	old := activeLanguage.Load()
+	t.Cleanup(func() { activeLanguage.Store(old) })
+	for _, language := range []string{"zh-Hans", "en", "zh-Hant", "ja", "ko"} {
+		t.Run(language, func(t *testing.T) {
+			setLanguage(language)
+			const target = releasesURL + "/tag/v0.0.18"
+			tray := &desktopTray{settingsTab: "关于", version: "0.0.17", update: releaseUpdate{
+				tag: "v0.0.18", downloadPage: target, message: strings.Replace(tr("发现新版本 %s，可前往 GitHub Releases 下载。"), "%s", "v0.0.18", 1),
+			}}
+			driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 580, Height: 480}), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(driver.Close)
+			for _, label := range []string{"更新说明", "点击下载"} {
+				clickGalleryControl(t, driver, tr(label), gfx.PointerButtonPrimary)
+				if got, ok := driver.LastOpenedURL(); !ok || got != target {
+					t.Fatalf("%s opened %q", label, got)
+				}
+			}
+			for _, item := range driver.Snapshot().Texts {
+				if item.Value == tr("检查更新") {
+					return
+				}
+			}
+			t.Fatal("missing update check")
+		})
+	}
+}
+
 func TestAboutReleaseNotesTitleAndLink(t *testing.T) {
 	const target = "https://github.com/lizhuangs/Deskitty/compare/v0.0.4...v0.0.5"
 	tray := &desktopTray{update: releaseUpdate{message: "发现新版本", tag: "v0.0.5", notes: "## 功能更新\r\n\r\n[完整代码变更](" + target + ")"}}

@@ -67,28 +67,38 @@ func (t *desktopTray) about(c ui.C) {
 		})
 	})
 	ui.Spacer(c).Grow(1)
-	var install bool
+	var install, check bool
 	ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Pad(12).Radius(12).Background(c.Theme().Muted).Children(func() {
 		ui.Column(c).Grow(1).Gap(4).Children(func() {
 			ui.Text(c, tr("版本 ")+t.version)
 			if t.update.message != "" {
 				ui.Wrap(c, t.update.message).Muted()
 			}
-		})
-		if t.update.tag != "" && ui.Button(c, tr("更新说明")).Ghost().Clicked() {
-			t.showReleaseNotes = true
-		}
-		switch {
-		case t.update.asset.URL != "":
-			install = ui.Button(c, tr("下载并安装更新")).Disabled(t.update.busy).Clicked()
-		case t.update.downloadPage != "":
-			t.aboutLink(c, tr("点击下载"), t.update.downloadPage)
-		default:
-			if ui.Button(c, tr("检查更新")).Secondary().Disabled(t.update.busy).Clicked() {
-				t.checkRelease()
+			if t.update.downloadPage != "" {
+				check = ui.Button(c, tr("检查更新")).Ghost().Disabled(t.update.busy).Clicked()
 			}
-		}
+		})
+		ui.Column(c).Items(ui.Center).Gap(4).Children(func() {
+			if t.update.tag != "" {
+				if t.update.notes == "" {
+					t.aboutLink(c, tr("更新说明"), releasesURL+"/tag/"+t.update.tag)
+				} else if ui.Button(c, tr("更新说明")).Ghost().Clicked() {
+					t.showReleaseNotes = true
+				}
+			}
+			switch {
+			case t.update.asset.URL != "":
+				install = ui.Button(c, tr("下载并安装更新")).Disabled(t.update.busy).Clicked()
+			case t.update.downloadPage != "":
+				t.aboutLink(c, tr("点击下载"), t.update.downloadPage)
+			default:
+				check = ui.Button(c, tr("检查更新")).Secondary().Disabled(t.update.busy).Clicked()
+			}
+		})
 	})
+	if check {
+		t.checkRelease()
+	}
 	if p := t.update.progress; p.total > 0 {
 		ui.Progress(c, float32(p.bytes)/float32(p.total)).FillWidth()
 		ui.Text(c, fmt.Sprintf("%.1f%%　%.2f / %.2f MiB　%.1f KiB/s", 100*float64(p.bytes)/float64(p.total), float64(p.bytes)/(1<<20), float64(p.total)/(1<<20), p.speed/1024))
@@ -233,7 +243,7 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 		return failed
 	}
 	result := releaseUpdate{tag: info.Tag, notes: strings.TrimSpace(info.Body)}
-	if result.notes == "" {
+	if result.notes == "" && resp.StatusCode == http.StatusOK {
 		result.notes = tr("此版本暂未提供更新说明。")
 	}
 	if !releaseNumber.MatchString(current) {
@@ -250,6 +260,9 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 	previousInstaller := "Deskitty-Setup-v" + latest + "-x64.exe"
 	for _, asset := range info.Assets {
 		if runtime.GOOS == "windows" && (asset.Name == versionedInstaller || asset.Name == previousInstaller || asset.Name == installerName) && asset.URL == "https://github.com/lizhuangs/Deskitty/releases/download/"+info.Tag+"/"+asset.Name {
+			if _, valid := asset.installerDigest(); !valid {
+				continue
+			}
 			result.asset = asset
 			result.message = fmt.Sprintf(tr("发现新版本 %s。确认安装后将关闭 Deskitty 并覆盖当前版本。"), info.Tag)
 			break
