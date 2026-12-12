@@ -111,6 +111,16 @@ func TestGridKeepsLowerCardInShortWindow(t *testing.T) {
 	}
 }
 
+func TestGridSmallestCardsLimitColumns(t *testing.T) {
+	for _, tc := range []struct{ width, want int }{
+		{460, 2}, {1920, 12}, {3072, 15}, {3840, 15}, {7680, 15},
+	} {
+		if got := gridColumns(float32(tc.width-51), minCardSize); got != tc.want {
+			t.Errorf("window %d: got %d columns, want %d", tc.width, got, tc.want)
+		}
+	}
+}
+
 func TestGridCardSizeRoundTrip(t *testing.T) {
 	for _, available := range []float32{1, 269, 814, 1485.5, 1869, 3021, 3789, 7629} {
 		least, most := gridColumns(available, maxCardSize), gridColumns(available, minCardSize)
@@ -154,14 +164,14 @@ func TestGridSliderLocalizedDrag(t *testing.T) {
 			}
 			// 模拟拖动开始时可见、放大后移出视口的封面。
 			g.thumbVisible = map[string]bool{"edge": true}
-			for _, step := range []int{1, 12, 23, 3, 22, 0} {
-				if err := driver.Move(x+float32(step)*(track.Width-16)/23, y); err != nil {
+			for _, step := range []int{1, 7, 13, 3, 12, 0} {
+				if err := driver.Move(x+float32(step)*(track.Width-16)/13, y); err != nil {
 					t.Fatal(err)
 				}
 				if err := driver.Paint(); err != nil {
 					t.Fatal(err)
 				}
-				want := 25 - step
+				want := 15 - step
 				if got := gridColumns(3789, g.cardSize.Value); got != want {
 					t.Fatalf("step %d: got %d columns, want %d", step, got, want)
 				}

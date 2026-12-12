@@ -19,6 +19,7 @@ var backToTopIcon = gfx.Icon{
 const (
 	minCardSize             = 30
 	maxCardSize             = 240
+	maxOnlineGridColumns    = 15
 	workspaceScrollbarWidth = 7
 )
 
@@ -27,7 +28,7 @@ func cardWidth(size float32) float32 {
 }
 
 func gridColumns(available, size float32) int {
-	return max(1, int((available+10)/(cardWidth(size)+10)))
+	return min(maxOnlineGridColumns, max(1, int((available+10)/(cardWidth(size)+10))))
 }
 
 func gridCardSize(available float32, columns int) float32 {
