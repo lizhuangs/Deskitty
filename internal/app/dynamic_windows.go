@@ -230,7 +230,7 @@ func (session *desktopVideo) outputHealthy() bool {
 
 func (g *gallery) updatePlaybackVisibility(session *desktopVideo) {
 	pauseWhenCovered := g.library == nil || !g.library.Settings().Wallpaper.KeepPlayingWhenCovered
-	locked := desktopInactive()
+	locked := g.desktopInactive()
 	session.updateVisibility(locked, pauseWhenCovered)
 	for _, output := range session.secondary {
 		output.updateVisibility(locked, pauseWhenCovered)

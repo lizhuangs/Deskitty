@@ -32,6 +32,8 @@ type x11API struct {
 	attributesReply        func(uintptr, uint32, *unsafe.Pointer) unsafe.Pointer
 	inputFocus             func(uintptr) uint32
 	inputFocusReply        func(uintptr, uint32, *unsafe.Pointer) unsafe.Pointer
+	translate              func(uintptr, uint32, uint32, int16, int16) uint32
+	translateReply         func(uintptr, uint32, *unsafe.Pointer) unsafe.Pointer
 	configure              func(uintptr, uint32, uint16, *uint32) uint32
 	changeProperty         func(uintptr, uint8, uint32, uint32, uint32, uint8, uint32, *uint32) uint32
 	deleteProperty         func(uintptr, uint32, uint32) uint32
@@ -58,6 +60,7 @@ var loadX11API = sync.OnceValues(func() (*x11API, error) {
 		"query_tree": &api.queryTree, "query_tree_reply": &api.treeReply,
 		"get_window_attributes": &api.attributes, "get_window_attributes_reply": &api.attributesReply,
 		"get_input_focus": &api.inputFocus, "get_input_focus_reply": &api.inputFocusReply,
+		"translate_coordinates": &api.translate, "translate_coordinates_reply": &api.translateReply,
 		"configure_window_checked": &api.configure, "request_check": &api.check,
 		"change_property_checked": &api.changeProperty, "change_window_attributes_checked": &api.changeAttributes,
 		"delete_property_checked": &api.deleteProperty,

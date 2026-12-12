@@ -7,6 +7,8 @@ package app
 char *deskitty_set_wallpaper(const char *path);
 void *deskitty_video_open(const char *path);
 int deskitty_video_state(void *session, int show);
+int deskitty_desktop_inactive(void);
+void deskitty_video_visibility(void *session, int pauseWhenCovered);
 void deskitty_video_close(void *session);
 char *deskitty_set_login_startup(int enabled);
 char *deskitty_trash_file(const char *path);
@@ -122,6 +124,16 @@ func windowFrameOffset(_ string, _ gfx.Rect) (gfx.Point, float32, bool) {
 func windowWorkArea(_ windowGeometry) gfx.Rect { return gfx.Rect{} }
 
 type desktopVideo struct{ handle unsafe.Pointer }
+
+func (*gallery) desktopInactive() bool { return C.deskitty_desktop_inactive() != 0 }
+
+func (g *gallery) updatePlaybackVisibility(s *desktopVideo) {
+	var enabled C.int
+	if g.library == nil || !g.library.Settings().Wallpaper.KeepPlayingWhenCovered {
+		enabled = 1
+	}
+	C.deskitty_video_visibility(s.handle, enabled)
+}
 
 func (s *desktopVideo) close() {
 	if s != nil && s.handle != nil {

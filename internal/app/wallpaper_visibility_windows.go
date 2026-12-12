@@ -28,7 +28,7 @@ func coversWorkArea(frame, work monitorRect) bool {
 		frame.right >= work.right && frame.bottom >= work.bottom
 }
 
-func desktopInactive() bool {
+func (*gallery) desktopInactive() bool {
 	desktop, _, _ := threadDesktop.Call(uintptr(windows.GetCurrentThreadId()))
 	var input, needed uint32
 	// UOI_IO：锁屏或进入安全桌面后，应用所在桌面不再接收输入。

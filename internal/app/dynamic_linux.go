@@ -30,6 +30,8 @@ type desktopVideo struct {
 	stopBackgroundPoll  func()
 	backgroundChanged   atomic.Bool
 	closed              bool
+	pausedHidden        bool
+	locked              atomic.Bool
 }
 
 func (s *desktopVideo) close() {

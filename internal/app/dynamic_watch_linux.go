@@ -10,6 +10,7 @@ func (s *desktopVideo) watchBackground() {
 	s.stopBackgroundPoll = cancel
 	monitor, workspace, uri := s.monitor, s.workspace, s.background.URI
 	go func() {
+		s.pollSessionLock(ctx)
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
 		for {
@@ -17,6 +18,7 @@ func (s *desktopVideo) watchBackground() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
+				s.pollSessionLock(ctx)
 				current, err := readWorkspaceBackground(monitor, workspace)
 				if ctx.Err() != nil {
 					return

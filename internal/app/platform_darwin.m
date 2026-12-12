@@ -26,6 +26,7 @@ static char *copy_error(NSError *error, const char *fallback) {
     AVQueuePlayer *player;
     AVPlayerLooper *looper;
     AVPlayerLayer *layer;
+    BOOL pausedHidden;
 }
 @end
 
@@ -110,6 +111,54 @@ int deskitty_video_state(void *session, int show) {
         }
     });
     return state;
+}
+
+int deskitty_desktop_inactive(void) {
+    CFDictionaryRef session = CGSessionCopyCurrentDictionary();
+    if (!session) return 0;
+    NSDictionary *info = (NSDictionary *)session;
+    NSNumber *console = info[(NSString *)kCGSessionOnConsoleKey];
+    BOOL inactive = [info[@"CGSSessionScreenIsLocked"] boolValue] || (console && !console.boolValue);
+    CFRelease(session);
+    return inactive;
+}
+
+static BOOL covered_screen(NSScreen *screen, NSArray *windows) {
+    // Cocoa 以主屏左下角为原点，窗口列表以主屏左上角为原点。
+    CGRect work = screen.visibleFrame;
+    work.origin.y = NSMaxY(NSScreen.screens.firstObject.frame) - NSMaxY(work);
+    for (NSDictionary *item in windows) {
+        if ([item[(NSString *)kCGWindowLayer] intValue] != 0 ||
+            [item[(NSString *)kCGWindowAlpha] doubleValue] < 1) continue;
+        CGRect frame;
+        if (CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)item[(NSString *)kCGWindowBounds], &frame) &&
+            CGRectContainsRect(frame, work)) return YES;
+    }
+    return NO;
+}
+
+void deskitty_video_visibility(void *session, int pauseWhenCovered) {
+    on_main(^{
+        @autoreleasepool {
+            BOOL locked = deskitty_desktop_inactive();
+            CFArrayRef windows = NULL;
+            if (!locked && pauseWhenCovered) {
+                windows = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly |
+                    kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+            }
+            NSDictionary *outputs = (NSDictionary *)session;
+            for (NSScreen *screen in NSScreen.screens) {
+                DeskittyVideoScreen *output = outputs[screen.deviceDescription[@"NSScreenNumber"]];
+                if (!output) continue;
+                BOOL hidden = locked || (windows && covered_screen(screen, (NSArray *)windows));
+                if (hidden == output->pausedHidden) continue;
+                output->pausedHidden = hidden;
+                if (hidden) [output->player pause];
+                else [output->player play];
+            }
+            if (windows) CFRelease(windows);
+        }
+    });
 }
 
 void deskitty_video_close(void *session) {
