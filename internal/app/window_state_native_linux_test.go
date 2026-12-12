@@ -67,3 +67,15 @@ func TestNativeWindowGeometryRestore(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkspaceWorkArea(t *testing.T) {
+	areas := []uint32{0, 40, 1920, 1040, 0, 0, 1920, 1020}
+	for i, want := range []gfx.Rect{
+		{Y: 40, Width: 1920, Height: 1040},
+		{Width: 1920, Height: 1020},
+	} {
+		if got := workspaceWorkArea(areas, i+1); got != want {
+			t.Errorf("workspace %d: got %+v, want %+v", i+1, got, want)
+		}
+	}
+}

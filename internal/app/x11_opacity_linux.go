@@ -24,7 +24,13 @@ func (x *wallpaperX11) desktopOpacityState(window uint32) (desktopOpacityState, 
 	current := x.windowList(window, x.atom(desktopOpacityProperty))
 	if len(current) == 1 {
 		state.Original = &current[0]
-		if current[0] <= blendingOpacity {
+		if current[0] == blendingOpacity {
+			// KWin 重启等情况下，已有的 99% 属性可能尚未参与合成。
+			// 写入不同值触发合成刷新，退出时由租约恢复原值。
+			state.Applied = 4230542786 // 98.5%
+			return state, nil
+		}
+		if current[0] < blendingOpacity {
 			return state, nil
 		}
 	}

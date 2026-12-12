@@ -42,7 +42,7 @@ deskitty
 
 关闭预览不影响动态壁纸。最小化主窗口时继续播放，退出应用时停止。
 动态播放会临时设置当前工作区的透明背景，将独立视频层放在图标下方；图标和任务栏继续由 DDE 管理。
-Deepin 25 的 KWin 需要将桌面图标层临时设为 99% 不透明度才能合成下方视频，图标颜色会有极轻微变化；停止后恢复原值。
+Deepin 25 下，应用通常将桌面图标层的不透明度临时设为 99%。如果原值正好是 99%，则改用 98.5% 触发 KWin 重新合成，避免桌面变黑。低于 99% 的原值保持不变，停止播放时恢复应用修改过的值。
 跨工作区或切换主显示器后，先停止现有动态壁纸，再在目标工作区重新设置。
 同一用户只允许一个 Deskitty 实例，后台恢复完成前重复启动会退出并在终端提示。
 检测到用户从系统设置更换背景后，应用停止动态播放并保留新背景。
@@ -80,7 +80,7 @@ bash scripts/build-deb.sh
 ## 验证与排查
 
 常规 `scripts/go-linux.sh test ./...` 不改系统背景。原生桌面测试需显式设置环境开关并在可交互的 DDE/X11 会话运行。
-`DESKITTY_TEST_DESKTOP=1 scripts/go-linux.sh test -run '^TestNative' -v .` 会短暂更改并恢复背景。
+`DESKITTY_TEST_DESKTOP=1 DESKITTY_TEST_X11=1 bash scripts/go-linux.sh test -count=1 -run '^TestNative' -v ./internal/app` 会短暂更改并恢复背景。
 追加 `DESKITTY_TEST_DESKTOP_VISUAL=1` 可截图验证视频、图标和任务栏层级，需系统 `import`（ImageMagick）命令；测试会临时切换到显示桌面并恢复原状态。
 启动失败时从终端运行 `deskitty` 查看日志；先检查 Vulkan 驱动、桌面合成以及会话 D-Bus。
 视频失败时检查文件是否可由 `ffprobe` 读取和 `ffmpeg` 解码。

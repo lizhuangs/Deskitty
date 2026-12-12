@@ -42,12 +42,7 @@ func windowWorkArea(saved windowGeometry) gfx.Rect {
 	var work gfx.Rect
 	if x, err := openWallpaperX11(); err == nil {
 		defer x.disconnect(x.conn)
-		_, data := x.property(x.root, x.atom("_NET_WORKAREA"))
-		offset := x.currentWorkspace() * 16
-		if offset >= 0 && len(data) >= offset+16 {
-			values := data[offset:]
-			work = gfx.Rect{X: float32(int32(binary.LittleEndian.Uint32(values))), Y: float32(int32(binary.LittleEndian.Uint32(values[4:]))), Width: float32(binary.LittleEndian.Uint32(values[8:])), Height: float32(binary.LittleEndian.Uint32(values[12:]))}
-		}
+		work = workspaceWorkArea(x.windowList(x.root, x.atom("_NET_WORKAREA")), x.currentWorkspace())
 	}
 	// RandR 给出逐屏矩形，拔掉副屏后将旧窗口放回最近的可用屏幕。
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -88,4 +83,17 @@ func windowWorkArea(saved windowGeometry) gfx.Rect {
 	best.Width = max(1, best.Width-16)
 	best.Height = max(1, best.Height-48)
 	return windowLogicalRect(best, scale)
+}
+
+func workspaceWorkArea(areas []uint32, workspace int) gfx.Rect {
+	// Deepin 工作区编号从 1 开始，X11 每个工作区依次存储四个值。
+	offset := (workspace - 1) * 4
+	if offset < 0 || offset+4 > len(areas) {
+		return gfx.Rect{}
+	}
+	values := areas[offset:]
+	return gfx.Rect{
+		X: float32(int32(values[0])), Y: float32(int32(values[1])),
+		Width: float32(values[2]), Height: float32(values[3]),
+	}
 }
