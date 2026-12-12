@@ -12,6 +12,32 @@ import (
 	"github.com/vivaui/viva/app"
 )
 
+func TestDesktopBackgroundClosedDuringAcquire(t *testing.T) {
+	s := &desktopVideo{}
+	queue := make(chan func(), 1)
+	started, resume := make(chan struct{}), make(chan struct{})
+	lease := &desktopBackgroundLease{refs: 2}
+	var result error
+	s.acquireBackground(func(fn func()) { queue <- fn }, func() (*desktopBackgroundLease, error) {
+		close(started)
+		<-resume
+		return lease, nil
+	}, func(err error) { result = err })
+	<-started
+	s.closed = true
+	close(s.stopLease)
+	close(resume)
+	select {
+	case <-s.leaseDone:
+	case <-time.After(time.Second):
+		t.Fatal("lease was not released without a UI event loop")
+	}
+	(<-queue)()
+	if result == nil || s.background != nil || lease.refs != 1 {
+		t.Fatalf("stale lease: result=%v refs=%d", result, lease.refs)
+	}
+}
+
 func TestNativeDesktopVideo(t *testing.T) {
 	if os.Getenv("DESKITTY_TEST_DESKTOP") != "1" {
 		t.Skip("requires an interactive Deepin X11 desktop")

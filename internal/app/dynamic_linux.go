@@ -107,30 +107,37 @@ func openPreparedDesktop(application *app.Application, monitor string, rect desk
 
 // 独立连接由后台任务持有，关闭窗口不会在 D-Bus 请求中途断开它。
 func (s *desktopVideo) attachBackground(application *app.Application, done func(error)) {
+	monitor, workspace, rect, host := s.monitor, s.workspace, s.rect, s.host
+	s.acquireBackground(application.Post, func() (*desktopBackgroundLease, error) {
+		x, err := openWallpaperX11()
+		if err != nil {
+			return nil, err
+		}
+		defer x.disconnect(x.conn)
+		if x.currentWorkspace() != workspace {
+			return nil, errors.New("X11 workspace changed while loading wallpaper")
+		}
+		return acquireDesktopBackground(monitor, workspace, rect, x, host)
+	}, done)
+}
+
+func (s *desktopVideo) acquireBackground(post func(func()), acquire func() (*desktopBackgroundLease, error), done func(error)) {
 	stop := make(chan struct{})
 	s.stopLease = stop
 	s.leaseDone = make(chan struct{})
-	monitor, workspace, rect, host := s.monitor, s.workspace, s.rect, s.host
 	desktopWorkers.Go(func() {
 		defer close(s.leaseDone)
+		closed := errors.New("wallpaper window closed while loading")
 		select {
 		case <-stop:
+			post(func() { done(closed) })
 			return
 		default:
 		}
-		x, err := openWallpaperX11()
-		var lease *desktopBackgroundLease
-		if err == nil {
-			if x.currentWorkspace() != workspace {
-				err = errors.New("X11 workspace changed while loading wallpaper")
-			} else {
-				lease, err = acquireDesktopBackground(monitor, workspace, rect, x, host)
-			}
-			x.disconnect(x.conn)
-		}
-		application.Post(func() {
+		lease, err := acquire()
+		post(func() {
 			if s.closed {
-				done(errors.New("wallpaper window closed while loading"))
+				done(closed)
 				return
 			}
 			if err == nil {
