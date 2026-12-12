@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/ui"
 )
 
 func TestWorkspaceRecommendationBatches(t *testing.T) {
@@ -33,7 +34,12 @@ func TestWorkspaceRecommendationBatches(t *testing.T) {
 	clickGalleryControl(t, driver, "静态壁纸", gfx.PointerButtonPrimary)
 	waitWorkspace(t, driver, func() bool { return g.feeds[2].loaded && !g.feeds[2].loading })
 	for _, count := range []int{48, 72} {
-		g.feeds[2].lists[0].ScrollToEnd()
+		// 固定本批末行。ScrollToEnd 在多帧布局期间会继续追踪新增的末行。
+		if err := driver.Paint(); err != nil {
+			t.Fatal(err)
+		}
+		list := &g.feeds[2].lists[0]
+		list.ScrollTo(g.gridPositions[list].layout.rows-1, ui.ListEnd)
 		waitWorkspace(t, driver, func() bool {
 			if err := driver.Paint(); err != nil {
 				t.Fatal(err)

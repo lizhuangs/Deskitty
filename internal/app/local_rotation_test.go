@@ -49,7 +49,8 @@ func TestLocalRotationFailureAdvancesRound(t *testing.T) {
 		return nil
 	}
 	rotate := func() {
-		s.rotate(g, false)
+		// 显式触发轮换，避免锁屏或无交互桌面跳过失败处理路径。
+		s.rotate(g, true)
 		waitWorkspace(t, driver, func() bool { return !s.busy && !g.applying })
 	}
 	rotate()

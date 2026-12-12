@@ -194,7 +194,8 @@ func (g *gallery) onlineCards(c ui.C) {
 		return
 	}
 	_, last := state.Visible()
-	if !feed.loaded || state.AtEnd() || last >= rows-2 {
+	// 追加数据时 AtEnd 仍可能指向上一批末尾，按当前行数判断可见范围。
+	if !feed.loaded || last >= rows-2 {
 		generation := feed.generation
 		g.post(func() {
 			if g.tab == tab && feed.generation == generation {
