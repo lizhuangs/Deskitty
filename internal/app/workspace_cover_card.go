@@ -7,26 +7,54 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+// 底部保留一段纯色遮罩，让文字和圆角边缘有稳定的对比度。
+func coverShade(c ui.C, height float32) {
+	dark := gfx.RGBA(7, 14, 26, .72)
+	ui.Column(c).Absolute().Bottom(0).Left(0).FillWidth().Height(height).Children(func() {
+		ui.Column(c).FillWidth().Grow(1).Gradient(ui.ToBottom, gfx.RGBA(7, 14, 26, 0), dark)
+		ui.Column(c).FillWidth().Height(8).Background(dark)
+	})
+}
+
+func coverActive(c ui.C, ids ...gfx.ID) bool {
+	for _, id := range ids {
+		if id == c.Canvas().Hovered() || id == c.Canvas().Focused() {
+			return true
+		}
+	}
+	return false
+}
+
 // 标题、类型和操作共用封面的边界，窗口缩放时仍然贴在图内。
 func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, width float32, bitmap gfx.Bitmap, dynamic bool, feedback downloadStatus, apply, preview func(), tags ...wallpaperTag) ui.Box {
 	height := width * 9 / 16
 	card := wallpaperPanel(c.Key(key), width, height, 16, c.Theme().Background).Background(ui.RGB(39, 46, 50)).Hit(cardID, tr("预览 ")+title)
 	applyID := gfx.Item(g.cardIndex("apply:"+key) + 1)
-	hover := c.Canvas().Hovered()
+	hero := strings.HasPrefix(key, "home-hero:")
+	active := coverActive(c, cardID, applyID, gfx.Item(g.cardIndex("preview:"+key)+1))
+	var target float32
+	if active {
+		target = 1
+	}
+	progress := c.Canvas().Animate(cardID, 1, target, gfx.DefaultMotion())
+	inset, shade := float32(12), float32(76)
+	if hero {
+		inset, shade = 20, 148
+	}
 	white := ui.RGB(255, 255, 255)
 	glass := gfx.RGBA(18, 26, 29, 0.72)
 	card.Children(func() {
 		if bitmap.Pix != nil {
-			wallpaperCover(c, bitmap, width, height)
+			wallpaperCoverZoom(c, bitmap, width, height, 1+.03*progress)
 		}
+		coverShade(c, min(height, shade))
 		if dynamic {
-			ui.Text(c, tr("动态")).Absolute().Left(6).Top(5).Color(white).FontSize(12).PadX(7).PadY(2).Radius(12).Background(glass)
+			ui.Text(c, tr("动态")).Absolute().Left(9).Top(8).Color(white).FontSize(12).PadX(7).PadY(2).Radius(12).Background(glass)
 		}
-		if preview != nil && g.coverPreviewButton(c, key, width-64, 24).Absolute().Right(6).Top(5).Clicked() {
+		if preview != nil && g.coverPreviewButton(c, key, width-64, 24).Absolute().Right(9).Top(8).Opacity(progress).Clicked() {
 			preview()
 		}
-		titleWidth := width - 20
-		hero := strings.HasPrefix(key, "home-hero:")
+		titleWidth := width - 2*inset
 		slideCount := 0
 		if hero {
 			slideCount = len(g.feeds[g.tab].carouselItems())
@@ -50,29 +78,29 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 				wallpaperProgress(c, feedback)
 			})
 		}
-		pointerOnCard := hover == cardID || hover == applyID || (preview != nil && hover == gfx.Item(g.cardIndex("preview:"+key)+1))
-		if apply != nil && pointerOnCard && !(feedback.busy && feedback.token != 0) {
+		if apply != nil && active && !(feedback.busy && feedback.token != 0) {
 			buttonHeight, bottom := float32(29), float32(8)
 			if compactFeedback {
 				buttonHeight, bottom = 24, 3
 			}
 			if slideCount > 1 || hero && len(tags) > 0 {
-				bottom = 32
+				bottom = 48
 			}
 			button, buttonWidth := coverApplyButton(c, applyID, width-40, buttonHeight)
-			button.Absolute().Right(8).Bottom(bottom).Background(glass)
+			button.Absolute().Right(inset).Bottom(bottom).Background(glass)
 			titleWidth -= buttonWidth + 6
 			button.Hover(ui.Look{}.Color(white).Background(gfx.RGBA(18, 26, 29, 0.84)))
 			if button.Clicked() {
 				apply()
 			}
 		}
-		bottom, font := float32(9), float32(14)
+		bottom, font := float32(10), float32(14)
 		if hero {
-			font = 24
+			font = 26
+			bottom = 18
 			if len(tags) > 0 {
-				bottom = 38
-				ui.Row(c).Absolute().Left(10).Bottom(6).Gap(4).Children(func() {
+				bottom = 48
+				ui.Row(c).Absolute().Left(inset).Bottom(16).Gap(6).Children(func() {
 					remaining := tagWidth
 					for _, tag := range tags[:min(len(tags), 5)] {
 						if tag.ID <= 0 || tag.Name == "" {
@@ -82,15 +110,15 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 						if remaining < w {
 							break
 						}
-						remaining -= w + 4
-						if ui.Button(c, tag.Name).Width(w).Height(24).Pad(0).Radius(12).FontSize(13).Background(glass).Color(white).Clicked() {
+						remaining -= w + 6
+						if ui.Button(c, tag.Name).Width(w).Height(24).Pad(0).Radius(12).FontSize(12).Background(gfx.RGBA(255, 255, 255, .20)).Color(white).Clicked() {
 							g.openResults(&searchResults{tagID: tag.ID, query: tag.Name, kind: g.tab})
 						}
 					}
 				})
 			}
 		}
-		ui.Text(c, title).Absolute().Left(10).Bottom(bottom).FontSize(font).MaxWidth(max(1, titleWidth)).Bold().Color(white).Ellipsis()
+		ui.Text(c, title).Absolute().Left(inset).Bottom(bottom).FontSize(font).MaxWidth(max(1, titleWidth)).Bold().Color(white).Ellipsis()
 	})
 	return card
 }

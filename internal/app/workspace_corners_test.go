@@ -6,12 +6,50 @@ import (
 	"fmt"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
 )
+
+func TestWallpaperCoverShadeAndPreview(t *testing.T) {
+	g := workspaceTestGallery(t)
+	item := OnlineItem{ID: "bright"}
+	g.thumbnails = map[string]gfx.Bitmap{"online:bright": {Width: 1, Height: 1, Stride: 4, Pix: []byte{255, 255, 255, 255}, ID: bitmapID.Add(1)}}
+	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) {
+		ui.Column(c).Fill().Children(func() { g.onlineCard(c, item, 320) })
+	}})
+	s, err := headless.Open(ui.Configure(page, app.Config{Width: 360, Height: 220}), nil, headless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	frame, err := s.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if frame.RGBAAt(160, 80).R != 255 || frame.RGBAAt(160, 160).R >= 150 || frame.RGBAAt(302, 20).R != 255 {
+		t.Fatal("expected a shaded title area and no idle preview button")
+	}
+	if err := s.Move(150, 90); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Image(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Advance(time.Second); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = s.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if frame.RGBAAt(302, 20).R >= 200 {
+		t.Fatal("preview button missing on hover")
+	}
+}
 
 func TestWallpaperCoverRoundedPixels(t *testing.T) {
 	g := workspaceTestGallery(t)
@@ -45,8 +83,8 @@ func TestWallpaperCoverRoundedPixels(t *testing.T) {
 			t.Errorf("cover corner %v = %v, want %v", p, pixel, background)
 		}
 	}
-	if frame.RGBAAt(351, 11) != frame.RGBAAt(508, 38) || frame.RGBAAt(351, 11) == frame.RGBAAt(430, 26) {
-		t.Fatal("rank strip corners did not mask the image overlay")
+	if frame.RGBAAt(383, 12) != frame.RGBAAt(351, 11) || frame.RGBAAt(406, 25) != frame.RGBAAt(90, 20) {
+		t.Fatal("rank thumbnail is missing or its corner is not rounded")
 	}
 }
 

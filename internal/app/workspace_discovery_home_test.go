@@ -74,41 +74,19 @@ func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
 	if err := driver.Move(strip.X+10, strip.Y+strip.Height/2); err != nil {
 		t.Fatal(err)
 	}
-	advance := func(d time.Duration) map[string]gfx.Rect {
-		t.Helper()
-		if err := driver.Advance(d); err != nil {
-			t.Fatal(err)
-		}
-		return paint()
+	if err := driver.Advance(time.Second); err != nil {
+		t.Fatal(err)
 	}
-	mid := advance(60 * time.Millisecond)["素材 12"]
-	if mid.Height <= strip.Height || mid.Height >= top.Height {
-		t.Fatalf("expected intermediate height between %v and %v, got %v", strip, top, mid)
-	}
-	hovered := advance(time.Second)
-	if hovered["素材 12"].Height != top.Height || hovered["素材 11"].Height != strip.Height {
-		t.Fatal("hover did not transfer the expanded card")
-	}
-	move := func(x, y float32) {
-		t.Helper()
-		if err := driver.Move(x, y); err != nil {
-			t.Fatal(err)
+	hovered := paint()
+	for i := 11; i <= 15; i++ {
+		label := fmt.Sprintf("素材 %d", i)
+		if hovered[label] != bounds[label] {
+			t.Fatalf("rank moved on hover: %v -> %v", bounds[label], hovered[label])
 		}
 	}
-	last := hovered["素材 15"]
-	move(last.X+10, last.Y+last.Height/2)
-	last = advance(time.Second)["素材 15"]
-	move(last.X+10, last.Y-2)
-	if advance(time.Second)["素材 15"].Height != top.Height {
-		t.Fatal("crossing the gap collapsed the last card")
-	}
-	fourth := paint()["素材 14"]
-	move(fourth.X+10, fourth.Y+fourth.Height/2)
-	if got := advance(60 * time.Millisecond)["素材 14"]; got.Y != fourth.Y || got.Height <= fourth.Height || got.Height >= top.Height {
-		t.Fatalf("expected fourth card to expand downwards, got %v", got)
-	}
-	if advance(time.Second)["素材 14"].Height != top.Height {
-		t.Fatal("fourth card did not finish expanding")
+	third := bounds["预览 素材 4"]
+	if top.X != third.X || top.Width != third.Width || hero.X+hero.Width+gridGap != top.X {
+		t.Fatalf("misaligned grid: hero=%v leader=%v third=%v", hero, top, third)
 	}
 	feed.category = 5
 	checkRow(paint())

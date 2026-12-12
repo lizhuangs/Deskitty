@@ -17,6 +17,7 @@ var backToTopIcon = gfx.Icon{
 }
 
 const (
+	gridGap                 = 14
 	minCardSize             = 30
 	maxCardSize             = 240
 	maxOnlineGridColumns    = 15
@@ -58,8 +59,8 @@ func recommendedColumns(width float32) int {
 
 func (g *gallery) onlineColumns(width float32) (columns, least, most int) {
 	available := onlineGridWidth(width)
-	most = min(maxOnlineGridColumns, max(1, int((available+10)/(cardWidth(minCardSize)+10))))
-	least = min(most, max(1, int((available+10)/(cardWidth(maxCardSize)+10))))
+	most = min(maxOnlineGridColumns, max(1, int((available+gridGap)/(cardWidth(minCardSize)+gridGap))))
+	least = min(most, max(1, int((available+gridGap)/(cardWidth(maxCardSize)+gridGap))))
 	columns = *g.columnPreference()
 	if columns <= 0 {
 		columns = recommendedColumns(width)
@@ -116,10 +117,10 @@ func (g *gallery) gridDimensions(c ui.C) (int, float32) {
 	available := onlineGridWidth(c.Bounds().Width)
 	if g.tab != 0 || g.searchPage != nil {
 		columns, _, _ := g.onlineColumns(c.Bounds().Width)
-		return columns, (available - float32(columns-1)*10) / float32(columns)
+		return columns, (available - float32(columns-1)*gridGap) / float32(columns)
 	}
 	width := min(cardWidth(g.cardSize.Value), available)
-	return max(1, int((c.Bounds().Width-40)/(width+10))), width
+	return max(1, int((c.Bounds().Width-40)/(width+gridGap))), width
 }
 
 type gridLayout struct {
@@ -201,7 +202,7 @@ func (p *gridPosition) reflow(state *ui.ListState, next gridLayout, count int) b
 	// 连续缩放时复用最初的素材序号，避免每次向行首取整而逐渐漂移。
 	item := min(p.anchor, count-1)
 	row := next.itemRow(item)
-	p.alignEnd = next.lowerCard(row, item) && (2*next.width+10)*9/16+10 > p.viewport
+	p.alignEnd = next.lowerCard(row, item) && (2*next.width+gridGap)*9/16+gridGap > p.viewport
 	if p.alignEnd {
 		state.ScrollTo(row, ui.ListEnd)
 	} else {
@@ -225,12 +226,12 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 			index := row.Index
 			if header != nil {
 				if index == 0 {
-					row.Element.PadBottom(10).Children(func() { header(row.C) })
+					row.Element.PadBottom(gridGap).Children(func() { header(row.C) })
 					return
 				}
 				index--
 			}
-			row.Element.Gap(10).PadBottom(10).Children(func() {
+			row.Element.Gap(gridGap).PadBottom(gridGap).Children(func() {
 				start := layout.firstItem(row.Index)
 				if index < 2*layout.groups && index%2 == 1 {
 					renderDiscoveryGroup(row.C, start, columns, width, index/2%2 == 1, render)
@@ -275,14 +276,14 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 }
 
 func renderDiscoveryGroup(c ui.C, start, columns int, width float32, largeFirst bool, render func(ui.C, int, float32)) {
-	largeWidth := width*2 + 10
+	largeWidth := width*2 + gridGap
 	if largeFirst {
 		render(c, start, largeWidth)
 		start++
 	}
 	for range columns - 2 {
 		// 封面固定为 16:9，两张小图加间距后与大图等高。
-		ui.Column(c).Width(width).Gap(10 * 9.0 / 16).Children(func() {
+		ui.Column(c).Width(width).Gap(gridGap * 9.0 / 16).Children(func() {
 			render(c, start, width)
 			render(c, start+1, width)
 		})

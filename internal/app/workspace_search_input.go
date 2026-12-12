@@ -98,8 +98,12 @@ func (g *gallery) updateSuggestions(query string) {
 }
 
 func (g *gallery) searchInputBar(c ui.C) {
+	border := c.Theme().Muted
+	if g.searchBox.field.ID != (gfx.ID{}) && c.Canvas().Focused() == g.searchBox.field.ID {
+		border = c.Theme().Primary
+	}
 	ui.Row(c).Width(min(float32(210), c.Bounds().Width/2)).Radius(18).PadX(3).Items(ui.Center).
-		Background(c.Theme().Background).Border(1, c.Theme().Border).Children(func() {
+		Background(c.Theme().Muted).Border(1, border).Children(func() {
 		g.searchControls(c)
 	})
 }
@@ -111,7 +115,7 @@ func (g *gallery) searchControls(c ui.C) {
 		s.field.Bind(s.editor)
 	}
 	field := ui.TextField(c.Key("wallpaper-search"), &s.field, tr("壁纸搜索"), tr("搜索想要的壁纸")).
-		Width(0).Grow(1).Radius(16).Border(0, c.Theme().Background)
+		Width(0).Grow(1).Radius(16).Background(c.Theme().Muted).Border(0, c.Theme().Muted).Shadow(gfx.ShadowNone)
 	value := s.field.Text()
 	_, composing := s.editor.Composition()
 	if value != "" {

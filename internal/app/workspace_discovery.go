@@ -12,7 +12,6 @@ type discoveryHome struct {
 	started, fullRank   bool
 	useFeedHeroes       bool
 	pending, rank, hero int
-	expandedRankCard    int
 	nextHero            time.Duration
 	categories          []browseCategory
 	heroes              []OnlineItem
@@ -26,11 +25,15 @@ func (h *discoveryHome) currentRank() []OnlineItem { return h.ranks[h.rank] }
 
 // wallpaperCover 在目标尺寸内居中裁切封面，并保持原图比例。
 func wallpaperCover(c ui.C, bitmap gfx.Bitmap, width, height float32) {
+	wallpaperCoverZoom(c, bitmap, width, height, 1)
+}
+
+func wallpaperCoverZoom(c ui.C, bitmap gfx.Bitmap, width, height, zoom float32) {
 	if bitmap.Width <= 0 || bitmap.Height <= 0 || width <= 0 || height <= 0 {
 		return
 	}
 	sourceWidth, sourceHeight := float32(bitmap.Width), float32(bitmap.Height)
-	scale := max(width/sourceWidth, height/sourceHeight)
+	scale := max(width/sourceWidth, height/sourceHeight) * zoom
 	w, h := sourceWidth*scale, sourceHeight*scale
 	ui.Column(c).Size(width, height).Clip().Children(func() {
 		ui.Image(c, bitmap).Absolute().Size(w, h).Left((width - w) / 2).Top((height - h) / 2)
@@ -130,12 +133,16 @@ func (g *gallery) discoveryCategories(c ui.C, f *onlineFeed) {
 	menus = append(menus, categories[:at]...)
 	menus = append(menus, browseCategory{ID: favoritesCategory, Name: tr("收藏")})
 	categories = append(menus, categories[at:]...)
+	gap, padding := float32(6), float32(10)
+	if c.Bounds().Width < 1000 {
+		gap, padding = 3, 6
+	}
 	ui.Row(c).FillWidth().Gap(6).Items(ui.Start).Children(func() {
-		ui.Flow(c).Grow(1).Gap(3).LineGap(4).Children(func() {
+		ui.Flow(c).Grow(1).Gap(gap).LineGap(4).Children(func() {
 			for _, category := range categories {
 				selected := (category.ID == -2 && f.discovery.fullRank) ||
 					(!f.discovery.fullRank && max(0, category.ID) == f.category && category.ID != -2)
-				button := ui.Button(c, categoryLabel(category.Name)).PadX(7).Radius(14)
+				button := ui.Button(c, categoryLabel(category.Name)).PadX(padding).FontSize(14).Radius(16)
 				selected = selected && !f.favoritesOnly && category.ID != favoritesCategory
 				if category.ID == favoritesCategory {
 					selected = f.favoritesOnly
@@ -181,19 +188,19 @@ func selectedHero(feed *onlineFeed) OnlineItem {
 func (g *gallery) rankTabs(c ui.C, h *discoveryHome) {
 	ui.Row(c).Gap(4).Children(func() {
 		for i, label := range []string{tr("近期热门"), tr("新品飙升")} {
-			button := ui.Button(c, label).PadX(7).Radius(14)
-			if i == 0 {
-				button.Icon(rankFlameIcon)
-			}
-			if h.rank != i {
-				button.Ghost()
-			}
-			if button.Clicked() {
-				if h.rank != i {
-					h.expandedRankCard = 0
+			ui.Column(c).Children(func() {
+				button := ui.Button(c, label).Ghost().Height(30).PadX(5).FontSize(13)
+				if i == 0 {
+					button.Icon(rankFlameIcon)
 				}
-				h.rank = i
-			}
+				if h.rank == i {
+					button.Color(c.Theme().Primary).Bold()
+					ui.Column(c).Absolute().Bottom(0).Left(8).Right(8).Height(2).Radius(1).Background(c.Theme().Primary)
+				}
+				if button.Clicked() {
+					h.rank = i
+				}
+			})
 		}
 	})
 }
@@ -202,16 +209,17 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 	h := &feed.discovery
 	width := onlineGridWidth(c.Bounds().Width)
 	var row ui.Box
-	heroWidth := max(1, (width-12)*2/3)
+	rankWidth := (width - 2*gridGap) / 3
+	heroWidth := width - gridGap - rankWidth
 	stacked := width < 720
 	if stacked {
 		// 窄窗口中让图和榜单共用纵向滚动区域。
 		row = ui.Column(c)
-		heroWidth = width
+		heroWidth, rankWidth = width, width
 	} else {
 		row = ui.Row(c)
 	}
-	row.FillWidth().Gap(12).Children(func() {
+	row.FillWidth().Gap(gridGap).Children(func() {
 		if hero.ID != "" {
 			heroHeight := heroWidth * 9 / 16
 			ui.Column(c).Size(heroWidth, heroHeight).Children(func() {
@@ -221,56 +229,39 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 				feed.viewed[hero.ID] = true
 				g.onlineCardIn(c, hero, heroWidth, "home-hero")
 				if count := len(feed.carouselItems()); count > 1 {
-					h.carouselControls(c, count, heroHeight)
+					id := gfx.Item(g.cardIndex("home-hero:online:"+hero.ID) + 1)
+					h.carouselControls(c, count, heroHeight, id)
 				}
 			})
 		} else if !stacked {
 			wallpaperPanel(c.Key("empty-hero"), heroWidth, heroWidth*9/16, 16, c.Theme().Card)
 		}
-		rankWidth := width
-		if !stacked {
-			rankWidth = width - 12 - heroWidth
-		}
-		panelID := gfx.Item(g.cardIndex("discovery-rank-panel") + 1)
-		ui.Column(c).Width(rankWidth).Pad(8).Gap(6).Radius(10).Background(c.Theme().Card).Hit(panelID, tr("发现榜单")).Children(func() {
-			ui.Row(c).Items(ui.Center).FillWidth().Children(func() {
+		ui.Column(c).Width(rankWidth).Gap(6).Background(c.Theme().Card).Children(func() {
+			ui.Row(c).Height(32).Items(ui.Center).FillWidth().Children(func() {
 				g.rankTabs(c, h)
-				ui.Column(c).Grow(1)
-				if ui.Button(c, tr("查看更多")).Ghost().PadX(4).Clicked() {
+				ui.Spacer(c).Grow(1)
+				more := ui.Button(c, tr("查看更多")).Ghost().FontSize(12).PadX(3)
+				if rankWidth < 300 {
+					more.Icon(nextSlideIcon).IconOnly().Width(26).Tooltip(tr("查看更多"))
+				}
+				if more.Clicked() {
 					h.fullRank = true
 				}
 			})
 			items := h.currentRank()
-			cardWidth := max(1, rankWidth-16)
-			firstHeight := cardWidth * 9 / 16
-			stripHeight := float32(36)
+			firstHeight, stripHeight := rankWidth*9/16, float32(48)
 			if !stacked && hero.ID != "" {
-				// 标题栏、内边距与行间距占据其余空间，让五项榜单与左侧封面等高。
-				stripHeight = max(25, (heroWidth*9/16-firstHeight-78)/4)
+				// 标题栏和五处间距固定，窄屏优先保证列表的点击高度。
+				available := heroWidth*9/16 - 32 - 5*6
+				stripHeight = max(30, (available-firstHeight)/4)
+				firstHeight = available - 4*stripHeight
 			}
-			items = items[:min(len(items), 5)]
-			expanded := 0
-			hover := c.Canvas().Hovered()
-			if hover == panelID && h.expandedRankCard < len(items) {
-				expanded = h.expandedRankCard
-			}
-			for i, item := range items {
-				key := "rank:" + item.ID
-				if hover == gfx.Item(g.cardIndex(key)+1) || hover == gfx.Item(g.cardIndex("preview:"+key)+1) || hover == gfx.Item(g.cardIndex("apply:"+key)+1) {
-					expanded = i
-					break
+			for i, item := range items[:min(len(items), 5)] {
+				height := stripHeight
+				if i == 0 {
+					height = firstHeight
 				}
-			}
-			h.expandedRankCard = expanded
-			for i, item := range items {
-				var target float32
-				if i == expanded {
-					target = 1
-				}
-				id := gfx.Item(g.cardIndex("rank:"+item.ID) + 1)
-				progress := c.Canvas().Animate(id, 0, target, gfx.DefaultMotion())
-				height := stripHeight + (firstHeight-stripHeight)*progress
-				g.rankCoverCard(c, item, i+1, cardWidth, height, i == expanded)
+				g.rankCoverCard(c, item, i+1, rankWidth, height, i == 0)
 			}
 			g.rankStatus(c, h)
 		})
@@ -286,7 +277,7 @@ var nextSlideIcon = gfx.Icon{
 	Commands: []gfx.PathCommand{gfx.MoveTo(9, 5), gfx.LineTo(16, 12), gfx.LineTo(9, 19)},
 }
 
-func (h *discoveryHome) carouselControls(c ui.C, count int, height float32) {
+func (h *discoveryHome) carouselControls(c ui.C, count int, height float32, heroID gfx.ID) {
 	const interval = 5 * time.Second
 	now := c.Canvas().Now()
 	if h.nextHero == 0 {
@@ -301,9 +292,14 @@ func (h *discoveryHome) carouselControls(c ui.C, count int, height float32) {
 		selectHero((h.hero + 1) % count)
 	}
 	const arrowSize = 32
+	var opacity float32
+	if coverActive(c, heroID) {
+		opacity = 1
+	}
+	visible := ui.Look{}.Opacity(1)
 	arrow := func(label string, icon gfx.Icon) ui.Box {
 		return ui.Button(c.Key(label), label).Icon(icon).IconOnly().Absolute().Top((height-arrowSize)/2).
-			Size(arrowSize, arrowSize).Pad(0).Radius(arrowSize / 2).
+			Size(arrowSize, arrowSize).Opacity(opacity).Hover(visible).Focus(visible).Pad(0).Radius(arrowSize / 2).
 			Color(ui.RGB(255, 255, 255)).Background(gfx.RGBA(18, 26, 29, .72))
 	}
 	if arrow(tr("上一张"), previousSlideIcon).Left(8).Clicked() {
@@ -312,11 +308,11 @@ func (h *discoveryHome) carouselControls(c ui.C, count int, height float32) {
 	if arrow(tr("下一张"), nextSlideIcon).Right(8).Clicked() {
 		selectHero((h.hero + 1) % count)
 	}
-	ui.Row(c).Absolute().Right(8).Bottom(6).Items(ui.Center).Radius(12).PadX(4).Background(gfx.RGBA(18, 26, 29, .55)).Children(func() {
+	ui.Row(c).Absolute().Right(18).Bottom(18).Items(ui.Center).Children(func() {
 		for i := range count {
 			width, color := float32(6), gfx.RGBA(255, 255, 255, .65)
 			if i == h.hero {
-				width, color = 18, ui.RGB(255, 203, 28)
+				width, color = 18, ui.RGB(255, 255, 255)
 			}
 			label := fmt.Sprintf(tr("切换到第 %d 张"), i+1)
 			button := ui.Button(c.Key(label), "").Ghost().Label(label).Pad(0).Size(width+8, 20).Center()
@@ -331,40 +327,57 @@ func (h *discoveryHome) carouselControls(c ui.C, count int, height float32) {
 
 func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, height float32, expanded bool) {
 	key := "online:" + item.ID
-	card := wallpaperPanel(c.Key("rank:"+item.ID), width, height, 8, c.Theme().Card).Background(ui.RGB(43, 48, 60))
-	card.Hit(gfx.Item(g.cardIndex("rank:"+item.ID)+1), item.Title).Tooltip(item.Title)
-	card.Children(func() {
-		if bitmap := g.thumbnails[key]; bitmap.Pix != nil {
-			wallpaperCover(c, bitmap, width, height)
+	id := gfx.Item(g.cardIndex("rank:"+item.ID) + 1)
+	bitmap := g.thumbnails[key]
+	bg := c.Theme().Card
+	var card ui.Box
+	if expanded {
+		card = wallpaperPanel(c.Key("rank:"+item.ID), width, height, 8, c.Theme().Card).Background(ui.RGB(43, 48, 60))
+	} else {
+		card = ui.Row(c.Key("rank:"+item.ID)).Size(width, height).Items(ui.Center).Gap(8).PadX(5).Radius(8)
+		if coverActive(c, id, gfx.Item(g.cardIndex("preview:rank:"+item.ID)+1)) {
+			bg = c.Theme().Muted
+			card.Background(bg)
 		}
-		if expanded {
-			ui.Text(c, fmt.Sprintf("TOP %d", position)).Absolute().Left(10).Top(0).Pad(5).Bold().Background(ui.RGB(255, 195, 61)).Color(ui.RGB(49, 36, 8))
-			ui.Row(c).Absolute().Left(0).Bottom(0).Width(width).Pad(6).Gap(6).Items(ui.Center).Background(ui.RGBA(0, 0, 0, .56)).Children(func() {
-				ui.Text(c, item.Title).Width(0).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().Grow(1)
-				if height >= 60 {
-					id := gfx.Item(g.cardIndex("apply:rank:"+item.ID) + 1)
-					button, _ := coverApplyButton(c, id, width-40, 26)
-					if button.Shrink(0).Disabled(g.wallpaperBusy(item.ID)).Clicked() {
-						g.startOnlineDownload(item, true)
-					}
+	}
+	card.Hit(id, item.Title).Tooltip(item.Title)
+	card.Children(func() {
+		if !expanded {
+			color := c.Theme().Foreground.Mix(c.Theme().Card, .38)
+			if position == 2 {
+				color = gfx.RGB24(0x8494aa)
+			} else if position == 3 {
+				color = gfx.RGB24(0xc27c4c)
+			}
+			ui.Text(c, fmt.Sprintf("%02d", position)).Width(20).FontSize(13).Bold().Color(color)
+			h := min(float32(60), height-4)
+			w := h * 16 / 9
+			wallpaperPanel(c, w, h, 6, bg).Background(c.Theme().Muted).Children(func() {
+				if bitmap.Pix != nil {
+					wallpaperCover(c, bitmap, w, h)
 				}
 			})
-		} else {
-			ui.Row(c).Absolute().Left(0).Top(0).Size(width, height).PadLeft(10).PadRight(44).Items(ui.Center).Gap(8).Background(ui.RGBA(0, 0, 0, .52)).Children(func() {
-				ui.Text(c, fmt.Sprint(position)).Width(16).Bold().Color(ui.RGB(255, 212, 111))
-				ui.Text(c, item.Title).Color(ui.RGB(255, 255, 255)).Ellipsis().Grow(1)
-			})
-		}
-		buttonHeight := min(float32(24), height-4)
-		ui.Row(c).Absolute().Right(6).Top(min(float32(6), (height-buttonHeight)/2)).Children(func() {
-			available := float32(30)
-			if expanded {
-				available = width - 72
-			}
-			if g.coverPreviewButton(c, "rank:"+item.ID, available, buttonHeight).Clicked() {
+			ui.Text(c, item.Title).Width(0).Grow(1).FontSize(13).Ellipsis()
+			if g.coverPreviewButton(c, "rank:"+item.ID, 30, min(26, height-4)).Ghost().Background(bg).Color(c.Theme().Foreground).Clicked() {
 				g.previewOnDesktop(item)
 			}
+			return
+		}
+		if bitmap.Pix != nil {
+			wallpaperCover(c, bitmap, width, height)
+		}
+		coverShade(c, min(height, 78))
+		ui.Text(c, fmt.Sprintf("TOP %d", position)).Absolute().Left(10).Top(8).PadX(7).PadY(3).Radius(6).FontSize(12).Bold().Background(ui.RGB(255, 211, 99)).Color(ui.RGB(49, 36, 8))
+		ui.Row(c).Absolute().Left(0).Bottom(0).Width(width).Pad(8).Gap(6).Items(ui.Center).Children(func() {
+			ui.Text(c, item.Title).Width(0).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().Grow(1)
+			button, _ := coverApplyButton(c, gfx.Item(g.cardIndex("apply:rank:"+item.ID)+1), width-40, 26)
+			if button.Shrink(0).Disabled(g.wallpaperBusy(item.ID)).Clicked() {
+				g.startOnlineDownload(item, true)
+			}
 		})
+		if g.coverPreviewButton(c, "rank:"+item.ID, width-72, 24).Absolute().Right(8).Top(8).Clicked() {
+			g.previewOnDesktop(item)
+		}
 	})
 	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item, limit: thumbnailLimit(width * c.Canvas().PixelScale())})
 	if card.Clicked() {
