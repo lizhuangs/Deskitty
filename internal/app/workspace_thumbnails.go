@@ -8,7 +8,10 @@ import (
 )
 
 // 只统计解码后的像素缓冲区。当前布局优先，避免超过预算时反复淘汰屏内图片。
-const thumbnailBudget = 128 << 20
+const (
+	thumbnailBudget  = 128 << 20
+	maxThumbnailEdge = 640
+)
 
 func thumbnailLimit(pixels float32) int {
 	for _, limit := range [...]int{192, 320, 480} {
@@ -16,7 +19,41 @@ func thumbnailLimit(pixels float32) int {
 			return limit
 		}
 	}
-	return 640
+	return maxThumbnailEdge
+}
+
+// 档位表示 16:9 卡片的宽度，解码器限制的是原图长边。
+// 向上取整以覆盖裁切区域，保留完整画幅供预览使用。
+func coverEdge(width, height, target int) int {
+	longest := int64(max(width, height))
+	required := func(pixels, source int) int64 {
+		return (int64(pixels)*longest + int64(source) - 1) / int64(source)
+	}
+	return int(min(maxThumbnailEdge, max(required(target, width), required(target*9/16, height))))
+}
+
+func loadCoverThumbnail(path string, target int) (gfx.Bitmap, error) {
+	source, err := decodeImage(path)
+	if err != nil {
+		return gfx.Bitmap{}, err
+	}
+	size := source.Bounds().Size()
+	return bitmapFromImage(source, coverEdge(size.X, size.Y, target)), nil
+}
+
+func loadVideoCover(ctx context.Context, path string, target int, decode func(string, int) (gfx.Bitmap, error)) (gfx.Bitmap, error) {
+	frame, err := decode(path, target)
+	if err != nil || ctx.Err() != nil || min(frame.Width, frame.Height) <= 0 || max(frame.Width, frame.Height) < target {
+		return frame, err
+	}
+	// 本地视频需先取得首帧才能判断比例，补取失败时继续使用首帧。
+	edge := coverEdge(frame.Width, frame.Height, target)
+	if edge > target {
+		if larger, err := decode(path, edge); err == nil {
+			return larger, nil
+		}
+	}
+	return frame, nil
 }
 
 func (g *gallery) resizingCards() bool {
@@ -49,9 +86,9 @@ func (g *gallery) loadThumbnail(ctx context.Context, job thumbnailJob) {
 	var bitmap gfx.Bitmap
 	if err == nil && ctx.Err() == nil {
 		if job.video {
-			bitmap, err = videoThumbnail(path, job.limit)
+			bitmap, err = loadVideoCover(ctx, path, job.limit, videoThumbnail)
 		} else {
-			bitmap, err = loadBitmap(path, job.limit)
+			bitmap, err = loadCoverThumbnail(path, job.limit)
 		}
 	}
 	g.post(func() {

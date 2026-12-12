@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"image"
 	"image/png"
@@ -15,6 +16,18 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
+
+func TestThumbnailRequestsMergeByPath(t *testing.T) {
+	g := workspaceTestGallery(t)
+	g.startThumbnails()
+	defer g.thumbCancel()
+	for _, limit := range []int{192, 640, 320} {
+		g.scheduleThumbnail(thumbnailJob{path: "shared", key: "shared", limit: limit})
+	}
+	if len(g.thumbJobs) != 1 || g.thumbJobs[0].limit != 640 {
+		t.Fatalf("expected one highest-resolution request, got %+v", g.thumbJobs)
+	}
+}
 
 func TestThumbnailCancelsOldPage(t *testing.T) {
 	cover := workspaceDownloadPNG(t, 40)
@@ -109,19 +122,72 @@ func TestThumbnailBudget(t *testing.T) {
 	}
 }
 
-func TestThumbnailResolutionUpgrade(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "wide.png")
+func writeThumbnailSource(t *testing.T, width, height int) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "cover.png")
 	file, err := os.Create(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = png.Encode(file, image.NewRGBA(image.Rect(0, 0, 1280, 720)))
+	err = png.Encode(file, image.NewRGBA(image.Rect(0, 0, width, height)))
 	if closeErr := file.Close(); closeErr != nil {
 		t.Fatal(closeErr)
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
+	return path
+}
+
+func TestThumbnailCoverAspectRatios(t *testing.T) {
+	for _, size := range []image.Point{{X: 720, Y: 1280}, {X: 2560, Y: 720}} {
+		g := workspaceTestGallery(t)
+		path := writeThumbnailSource(t, size.X, size.Y)
+		g.pictures = []picture{{path: path, name: "cover"}}
+		g.startThumbnails()
+		defer g.thumbCancel()
+		driver := workspaceTestDriver(t, g)
+		waitWorkspace(t, driver, func() bool { return g.thumbnails[path].Pix != nil })
+		bitmap := g.thumbnails[path]
+		width := g.thumbLimits[path]
+		if bitmap.Width < width || bitmap.Height < width*9/16 || max(bitmap.Width, bitmap.Height) > 640 {
+			t.Errorf("source %v, %dpx card got %dx%d", size, width, bitmap.Width, bitmap.Height)
+		}
+	}
+}
+
+func TestVideoCoverResolution(t *testing.T) {
+	for _, mode := range []string{"portrait", "failed", "canceled"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			calls := 0
+			frame, err := loadVideoCover(ctx, "sample", 192, func(_ string, edge int) (gfx.Bitmap, error) {
+				calls++
+				if mode == "canceled" {
+					cancel()
+				}
+				if mode == "failed" && calls == 2 {
+					return gfx.Bitmap{}, os.ErrNotExist
+				}
+				return gfx.Bitmap{Width: edge * 9 / 16, Height: edge}, nil
+			})
+			wantWidth, wantCalls := 192, 2
+			if mode != "portrait" {
+				wantWidth = 108
+			}
+			if mode == "canceled" {
+				wantCalls = 1
+			}
+			if err != nil || frame.Width != wantWidth || calls != wantCalls {
+				t.Fatalf("width=%d calls=%d err=%v", frame.Width, calls, err)
+			}
+		})
+	}
+}
+
+func TestThumbnailResolutionUpgrade(t *testing.T) {
+	path := writeThumbnailSource(t, 1280, 720)
 	g := workspaceTestGallery(t)
 	g.pictures = []picture{{path: path, name: "wide"}}
 	g.startThumbnails()

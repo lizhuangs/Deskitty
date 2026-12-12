@@ -78,7 +78,7 @@ func TestGridKeepsLowerCardInShortWindow(t *testing.T) {
 	feed := &g.feeds[1]
 	feed.loaded, feed.discovery.started, feed.discovery.useFeedHeroes = true, true, true
 	for i := range 200 {
-		feed.items = append(feed.items, OnlineItem{ID: fmt.Sprint(i+1), Title: fmt.Sprintf("card-%d", i), Type: 1})
+		feed.items = append(feed.items, OnlineItem{ID: fmt.Sprint(i + 1), Title: fmt.Sprintf("card-%d", i), Type: 1})
 	}
 	g.cardSize.Value = gridCardSize(1869, 4)
 	driver := workspaceTestDriver(t, g)
