@@ -36,7 +36,7 @@ func (g *gallery) openDiscoveryDetail(item OnlineItem) {
 func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
 	// 释放原生播放器可能同步触发重绘，先切换页面，避免重复处理同一次点击。
 	previous := g.detailPage
-	page := &discoveryDetail{item: item, resetScroll: true}
+	page := &discoveryDetail{item: item, resetScroll: true, loadingRelated: g.client != nil}
 	g.detailPage = page
 	g.cancelDesktopPreview()
 	previous.close()
@@ -45,7 +45,6 @@ func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
 	}
 	ctx, cancel := context.WithCancel(g.lifetime)
 	page.cancel = cancel
-	page.loadingRelated = true
 	g.startDetailVideo(ctx, page)
 	manager := g.downloads
 	go func() {
@@ -144,7 +143,8 @@ func (g *gallery) discoveryDetailPage(c ui.C) {
 	}
 	area.Children(func() {
 		ui.Column(c).FillWidth().Gap(12).Children(func() {
-			if width >= 620 && len(page.hot) > 0 {
+			// 首帧就为热门推荐留出右栏，避免数据返回后主图突然缩小。
+			if width >= 620 && (page.loadingRelated || len(page.hot) > 0) {
 				side := (width - 14) / 4
 				ui.Row(c).FillWidth().Gap(14).Children(func() {
 					g.discoveryMain(c, page, width-side-14)
