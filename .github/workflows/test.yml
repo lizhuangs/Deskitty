@@ -1,0 +1,50 @@
+name: Cross-platform tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            arch: amd64
+            cgo: '0'
+          - os: ubuntu-24.04
+            arch: amd64
+            cgo: '0'
+          - os: macos-15
+            arch: arm64
+            cgo: '1'
+    runs-on: ${{ matrix.os }}
+    env:
+      GOARCH: ${{ matrix.arch }}
+      CGO_ENABLED: ${{ matrix.cgo }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Prepare Linux video dependencies and Viva patch
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          bash scripts/go-linux.sh version
+          echo "GOFLAGS=-modfile=$PWD/.build/linux.mod" >> "$GITHUB_ENV"
+      - name: Run tests
+        if: runner.os != 'macOS'
+        run: go test -count=1 -cover ./...
+      - name: Run headless macOS tests
+        if: runner.os == 'macOS'
+        run: go test -tags vivahead -count=1 -cover ./...
+      - name: Build native application
+        run: go build ./...
