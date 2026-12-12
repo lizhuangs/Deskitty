@@ -85,6 +85,7 @@ func TestNativeGalleryInputDuringWallpaper(t *testing.T) {
 		})
 		return nil
 	})
+	desktopWorkers.Wait()
 	if err != nil || result != nil || !completed {
 		t.Fatalf("gallery interaction: %v / %v completed=%v", err, result, completed)
 	}

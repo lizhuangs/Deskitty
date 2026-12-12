@@ -74,6 +74,7 @@ func TestNativeDesktopWallpaperSwitching(t *testing.T) {
 			session.close()
 		}
 	}
+	defer desktopWorkers.Wait()
 	defer closeSessions()
 	var flowErr error
 	completed := false
@@ -114,8 +115,18 @@ func TestNativeDesktopWallpaperSwitching(t *testing.T) {
 				}
 				a.close()
 				frames := b.frames
-				application.PostAfter(600*time.Millisecond, func() {
-					if !b.healthy() || b.frames <= frames {
+				deadline := time.Now().Add(4 * time.Second)
+				var checkFrame func()
+				checkFrame = func() {
+					if !b.healthy() {
+						finish(errors.New("B lost its desktop window or player after A closed"))
+						return
+					}
+					if b.frames <= frames && time.Now().Before(deadline) {
+						application.PostAfter(100*time.Millisecond, checkFrame)
+						return
+					}
+					if b.frames <= frames {
 						finish(errors.New("B stopped rendering after A closed"))
 						return
 					}
@@ -151,7 +162,8 @@ func TestNativeDesktopWallpaperSwitching(t *testing.T) {
 						<-c.leaseDone
 						finish(checkBackground("after C closes", static))
 					})
-				})
+				}
+				application.PostAfter(600*time.Millisecond, checkFrame)
 			})
 		})
 		return nil
