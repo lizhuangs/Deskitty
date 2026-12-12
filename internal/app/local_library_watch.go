@@ -51,6 +51,7 @@ func (l *localLibrary) watch(ctx context.Context) {
 			_ = watcher.Close()
 		}
 	}()
+	l.pruneMissing("", nil)
 	l.Refresh("")
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()

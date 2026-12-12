@@ -22,7 +22,8 @@ func (g *gallery) syncLocal() {
 	}
 	settings := g.library.Settings()
 	g.directory = settings.LatestDirectory
-	g.pictures = g.library.Snapshot(g.localScope)
+	// 只读取内存索引。后台监听器会核验缺失文件并在事务完成后通知界面。
+	g.pictures = g.library.indexedPictures(g.localScope, nil, nil)
 	g.libraryStatus = g.library.Status()
 	g.scanning = false
 }

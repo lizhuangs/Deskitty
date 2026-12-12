@@ -279,6 +279,38 @@ func TestLocalLibrarySQLiteSharesMD5AcrossPaths(t *testing.T) {
 	}
 }
 
+func TestLocalLibraryUIIgnoresBusyIndexWriter(t *testing.T) {
+	library, err := openLocalLibrary(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(t.TempDir(), "missing.png")
+	library.entries[""] = []libraryEntry{{Path: missing}}
+	g := &gallery{workspaceState: workspaceState{library: library}}
+	library.persistMu.Lock()
+	done := make(chan error, 1)
+	go func() {
+		g.syncLocal()
+		done <- library.UpdatePreferences(func(s *appSettings) { s.Language = "en" })
+	}()
+	select {
+	case err := <-done:
+		library.persistMu.Unlock()
+		if err != nil || library.Settings().Language != "en" || len(g.pictures) != 1 {
+			t.Fatalf("unexpected settings or snapshot: %v, pictures=%d", err, len(g.pictures))
+		}
+	case <-time.After(2 * time.Second):
+		library.persistMu.Unlock()
+		<-done
+		t.Fatal("UI waited for the SQLite writer")
+	}
+	library.pruneMissing("", nil)
+	g.syncLocal()
+	if len(g.pictures) != 0 {
+		t.Fatal("background pruning did not update the snapshot")
+	}
+}
+
 func TestLocalLibrarySnapshotPrunesMissingSQLitePaths(t *testing.T) {
 	config, directory := t.TempDir(), t.TempDir()
 	missingDirectory := filepath.Join(directory, "removed")

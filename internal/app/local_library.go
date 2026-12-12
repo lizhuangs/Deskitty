@@ -24,6 +24,7 @@ type localLibrary struct {
 	mu              sync.Mutex
 	scanMu          sync.Mutex
 	persistMu       sync.Mutex
+	settingsMu      sync.Mutex
 	configDir       string
 	settings        appSettings
 	entries         map[string][]libraryEntry
@@ -113,10 +114,10 @@ func (l *localLibrary) saveIndex() error {
 	return err
 }
 
-// 所有写入者先持有 persistMu，再持有 mu；磁盘写入期间释放 mu，UI 只读不等待磁盘。
+// JSON 偏好和 SQLite 索引分别串行写入。切换语言等操作无需等待扫描或数据库事务。
 func (l *localLibrary) UpdatePreferences(update func(*appSettings)) error {
-	l.persistMu.Lock()
-	defer l.persistMu.Unlock()
+	l.settingsMu.Lock()
+	defer l.settingsMu.Unlock()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	previous := l.settings
@@ -130,8 +131,6 @@ func (l *localLibrary) UpdatePreferences(update func(*appSettings)) error {
 }
 
 func (l *localLibrary) SelectDirectory(path string) error {
-	l.persistMu.Lock()
-	defer l.persistMu.Unlock()
 	path, err := canonicalLibraryPath(path)
 	if err != nil {
 		return err
@@ -143,6 +142,7 @@ func (l *localLibrary) SelectDirectory(path string) error {
 	if !info.IsDir() {
 		return errors.New("selected path is not a directory")
 	}
+	l.settingsMu.Lock()
 	l.mu.Lock()
 	previous := l.settings
 	l.settings.Directories = append([]libraryDirectory(nil), previous.Directories...)
@@ -162,6 +162,7 @@ func (l *localLibrary) SelectDirectory(path string) error {
 		l.settings = previous
 	}
 	l.mu.Unlock()
+	l.settingsMu.Unlock()
 	if err == nil {
 		l.signal()
 		l.Refresh(path)
@@ -171,12 +172,13 @@ func (l *localLibrary) SelectDirectory(path string) error {
 }
 
 func (l *localLibrary) RemoveDirectory(path string) error {
-	l.persistMu.Lock()
-	defer l.persistMu.Unlock()
 	path, err := canonicalLibraryPath(path)
 	if err != nil {
 		return err
 	}
+	// 同时修改两种存储时先等索引写入，避免持有设置锁等待 SQLite。
+	l.persistMu.Lock()
+	l.settingsMu.Lock()
 	l.mu.Lock()
 	previous := l.settings
 	dirs := make([]libraryDirectory, 0)
@@ -200,6 +202,7 @@ func (l *localLibrary) RemoveDirectory(path string) error {
 		l.settings.LocalScope = ""
 	}
 	err = l.saveSettings()
+	l.settingsMu.Unlock()
 	if err != nil {
 		l.settings = previous
 	} else {
@@ -208,6 +211,7 @@ func (l *localLibrary) RemoveDirectory(path string) error {
 		err = l.saveIndex()
 	}
 	l.mu.Unlock()
+	l.persistMu.Unlock()
 	l.signal()
 	l.notify()
 	return err
