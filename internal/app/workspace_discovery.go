@@ -12,6 +12,7 @@ type discoveryHome struct {
 	started, fullRank   bool
 	useFeedHeroes       bool
 	pending, rank, hero int
+	expandedRankCard    int
 	nextHero            time.Duration
 	categories          []browseCategory
 	heroes              []OnlineItem
@@ -197,12 +198,27 @@ func (g *gallery) rankTabs(c ui.C, h *discoveryHome) {
 					button.Color(c.Theme().Primary).Bold()
 					ui.Column(c).Absolute().Bottom(0).Left(8).Right(8).Height(2).Radius(1).Background(c.Theme().Primary)
 				}
-				if button.Clicked() {
+				if button.Clicked() && h.rank != i {
+					h.expandedRankCard = 0
 					h.rank = i
 				}
 			})
 		}
 	})
+}
+
+func (g *gallery) hoveredRank(hover, panel gfx.ID, items []OnlineItem, current int) int {
+	// 跨过卡片间隙时保留当前项，离开榜单后恢复首项。
+	if hover == panel && current < len(items) {
+		return current
+	}
+	for i, item := range items {
+		key := "rank:" + item.ID
+		if hover == gfx.Item(g.cardIndex(key)+1) || hover == gfx.Item(g.cardIndex("preview:"+key)+1) || hover == gfx.Item(g.cardIndex("apply:"+key)+1) {
+			return i
+		}
+	}
+	return 0
 }
 
 func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
@@ -236,7 +252,8 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 		} else if !stacked {
 			wallpaperPanel(c.Key("empty-hero"), heroWidth, heroWidth*9/16, 16, c.Theme().Card)
 		}
-		ui.Column(c).Width(rankWidth).Gap(6).Background(c.Theme().Card).Children(func() {
+		panelID := gfx.Item(g.cardIndex("discovery-rank-panel") + 1)
+		ui.Column(c).Width(rankWidth).Gap(6).Background(c.Theme().Card).Hit(panelID, tr("发现榜单")).Children(func() {
 			ui.Row(c).Height(32).Items(ui.Center).FillWidth().Children(func() {
 				g.rankTabs(c, h)
 				ui.Spacer(c).Grow(1)
@@ -249,19 +266,26 @@ func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 				}
 			})
 			items := h.currentRank()
-			firstHeight, stripHeight := rankWidth*9/16, float32(48)
+			expandedHeight, stripHeight := rankWidth*9/16, float32(48)
 			if !stacked && hero.ID != "" {
 				// 标题栏和五处间距固定，窄屏优先保证列表的点击高度。
 				available := heroWidth*9/16 - 32 - 5*6
-				stripHeight = max(30, (available-firstHeight)/4)
-				firstHeight = available - 4*stripHeight
+				stripHeight = max(30, (available-expandedHeight)/4)
+				expandedHeight = available - 4*stripHeight
 			}
-			for i, item := range items[:min(len(items), 5)] {
-				height := stripHeight
-				if i == 0 {
-					height = firstHeight
+			items = items[:min(len(items), 5)]
+			h.expandedRankCard = g.hoveredRank(c.Canvas().Hovered(), panelID, items, h.expandedRankCard)
+			// 前一项收起时让出高度，后面的项向上展开，反向移动时则向下展开。
+			for i, item := range items {
+				var target float32
+				if i == h.expandedRankCard {
+					target = 1
 				}
-				g.rankCoverCard(c, item, i+1, rankWidth, height, i == 0)
+				id := gfx.Item(g.cardIndex("rank:"+item.ID) + 1)
+				progress := c.Canvas().Animate(id, 0, target, gfx.DefaultMotion())
+				height := stripHeight + (expandedHeight-stripHeight)*progress
+				// 动画中留足两排操作的空间再切换到大图，避免按钮重叠。
+				g.rankCoverCard(c, item, i+1, rankWidth, height, height >= 78 && progress > 0)
 			}
 			g.rankStatus(c, h)
 		})

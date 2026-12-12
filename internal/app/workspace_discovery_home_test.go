@@ -74,15 +74,46 @@ func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
 	if err := driver.Move(strip.X+10, strip.Y+strip.Height/2); err != nil {
 		t.Fatal(err)
 	}
-	if err := driver.Advance(time.Second); err != nil {
-		t.Fatal(err)
-	}
-	hovered := paint()
-	for i := 11; i <= 15; i++ {
-		label := fmt.Sprintf("素材 %d", i)
-		if hovered[label] != bounds[label] {
-			t.Fatalf("rank moved on hover: %v -> %v", bounds[label], hovered[label])
+	advance := func(d time.Duration) map[string]gfx.Rect {
+		t.Helper()
+		if err := driver.Advance(d); err != nil {
+			t.Fatal(err)
 		}
+		return paint()
+	}
+	mid := advance(60 * time.Millisecond)["素材 12"]
+	if mid.Y >= strip.Y || mid.Height <= strip.Height || mid.Height >= top.Height {
+		t.Fatalf("expected intermediate height between %v and %v, got %v", strip, top, mid)
+	}
+	hovered := advance(time.Second)
+	if hovered["素材 12"].Height != top.Height || hovered["素材 11"].Height != strip.Height {
+		t.Fatal("hover did not transfer the expanded card")
+	}
+	move := func(x, y float32) {
+		t.Helper()
+		if err := driver.Move(x, y); err != nil {
+			t.Fatal(err)
+		}
+	}
+	last := hovered["素材 15"]
+	move(last.X+10, last.Y+last.Height/2)
+	last = advance(time.Second)["素材 15"]
+	move(last.X+10, last.Y-2)
+	if advance(time.Second)["素材 15"].Height != top.Height {
+		t.Fatal("crossing the gap collapsed the last card")
+	}
+	fourth := paint()["素材 14"]
+	move(fourth.X+10, fourth.Y+fourth.Height/2)
+	// 缩略行使用分数坐标，大图的 wallpaperPanel 会将边缘对齐到像素。
+	if got := advance(60 * time.Millisecond)["素材 14"]; got.Y != pixelEdge(fourth.Y) || got.Height <= fourth.Height || got.Height >= top.Height {
+		t.Fatalf("expected fourth card to expand downwards, got %v", got)
+	}
+	if advance(time.Second)["素材 14"].Height != top.Height {
+		t.Fatal("fourth card did not finish expanding")
+	}
+	move(hero.X+20, hero.Y+20)
+	if got := advance(time.Second)["素材 11"]; got != top {
+		t.Fatalf("leaving the ranking did not restore the first item: %v", got)
 	}
 	third := bounds["预览 素材 4"]
 	if top.X != third.X || top.Width != third.Width || hero.X+hero.Width+gridGap != top.X {
@@ -92,6 +123,58 @@ func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
 	checkRow(paint())
 	feed.discovery.fullRank = true
 	checkRow(paint())
+}
+
+func TestLocalizedRankHoverActions(t *testing.T) {
+	previous := activeLanguage.Load()
+	t.Cleanup(func() { activeLanguage.Store(previous) })
+	for _, locale := range []string{"zh-Hans", "en", "zh-Hant", "ja", "ko"} {
+		t.Run(locale, func(t *testing.T) {
+			setLanguage(locale)
+			g := workspaceTestGallery(t)
+			g.tab = 1
+			f := &g.feeds[1]
+			f.loaded, f.discovery.started = true, true
+			f.discovery.heroes = []OnlineItem{{ID: "hero", Title: "Hero"}}
+			f.discovery.ranks[0] = []OnlineItem{{ID: "one", Title: "First"}, {ID: "two", Title: "Second"}}
+			driver := workspaceTestDriver(t, g)
+			hover := func(label string, within gfx.Rect) gfx.Rect {
+				t.Helper()
+				for _, hit := range driver.Snapshot().Hits {
+					b := hit.Bounds
+					if hit.IsLabel || hit.Label != label || b.X < within.X || b.Y < within.Y {
+						continue
+					}
+					if within.Width > 0 && (b.X+b.Width > within.X+within.Width || b.Y+b.Height > within.Y+within.Height) {
+						continue
+					}
+					if err := driver.Move(b.X+b.Width/2, b.Y+b.Height/2); err != nil {
+						t.Fatal(err)
+					}
+					if err := driver.Advance(time.Second); err != nil {
+						t.Fatal(err)
+					}
+					if f.discovery.expandedRankCard != 1 {
+						t.Fatalf("lost expansion over %q", label)
+					}
+					return b
+				}
+				t.Fatalf("missing %q within %v", label, within)
+				return gfx.Rect{}
+			}
+			row := hover("Second", gfx.Rect{})
+			card := hover("Second", gfx.Rect{})
+			if card.Height <= row.Height {
+				t.Fatal("second item did not expand")
+			}
+			hover(tr(desktopPreviewLabel), card)
+			hover(tr("设为壁纸"), card)
+			clickGalleryControl(t, driver, tr("新品飙升"), gfx.PointerButtonPrimary)
+			if f.discovery.rank != 1 || f.discovery.expandedRankCard != 0 {
+				t.Fatal("switching ranks did not reset expansion")
+			}
+		})
+	}
 }
 
 func TestDiscoveryCarouselAndMixedRows(t *testing.T) {
