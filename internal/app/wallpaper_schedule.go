@@ -43,13 +43,7 @@ func (p wallpaperPreferences) libraryCandidates(l *localLibrary) []scheduledWall
 	for _, path := range p.Selection.Paths {
 		selected[path] = true
 	}
-	var pictures []picture
-	for _, pic := range l.Snapshot("") {
-		if selected[pic.path] {
-			pictures = append(pictures, pic)
-		}
-	}
-	return p.localCandidates(pictures)
+	return p.localCandidates(l.snapshotSelection("", selected))
 }
 
 type wallpaperSource string
@@ -396,7 +390,7 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 					g.status = tr("本地目录没有符合所选类型的壁纸，已保留当前壁纸。")
 				}
 			} else {
-				g.syncLocal()
+				// 索引变更由本地库通知界面，避免在 UI 线程再次扫描图库。
 				g.applyWallpaperRequest(wallpaperRequest{path: item.path, video: item.dynamic, token: intent, onDone: finish})
 			}
 			g.wake.Invalidate()

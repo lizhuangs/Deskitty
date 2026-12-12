@@ -47,7 +47,7 @@ func newRotationEditor(l *localLibrary, p wallpaperPreferences, folders, grid bo
 			e.paths = append(e.paths, dir.Path)
 		}
 	} else {
-		pictures := l.indexedPictures("", nil)
+		pictures := l.indexedPictures("", nil, nil)
 		e.paths = make([]string, 0, len(pictures))
 		for _, pic := range pictures {
 			e.paths = append(e.paths, pic.path)
@@ -138,9 +138,7 @@ func (e *rotationEditor) view(c ui.C, grid bool, apply func(*rotationSelection))
 	})
 }
 
-func (g *gallery) rotateSelection(sel *rotationSelection) {
-	t := g.tray
-	p := t.schedule.preferences
+func (p *wallpaperPreferences) selectLocalRotation(sel *rotationSelection) {
 	p.Source, p.Selection = sourceLocal, sel
 	if sel.Folders {
 		if !p.Static && !p.Dynamic {
@@ -155,6 +153,12 @@ func (g *gallery) rotateSelection(sel *rotationSelection) {
 			}
 		}
 	}
+}
+
+func (g *gallery) rotateSelection(sel *rotationSelection) {
+	t := g.tray
+	p := t.schedule.preferences
+	p.selectLocalRotation(sel)
 	if p.Interval == "" || p.Interval == "startup" {
 		p.Interval = "30m"
 	}

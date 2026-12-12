@@ -145,16 +145,9 @@ func waitRotationRow(t *testing.T, driver *app.Driver, path string) {
 	})
 }
 
-func TestRotationPickerDoesNotBlockOnIndex(t *testing.T) {
-	g := rotationTestGallery(t)
-	tray := g.tray
+func rotationSettingsDriver(t *testing.T, tray *desktopTray) *app.Driver {
+	t.Helper()
 	tray.palette = windowTheme("light").palette()
-	tray.schedule.preferences = wallpaperPreferences{Source: sourceLocal, Static: true}
-	entries := make([]libraryEntry, 20000)
-	for i := range entries {
-		entries[i].Path = fmt.Sprintf("%05d.png", i)
-	}
-	g.library.entries["folder"] = entries
 	driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{
 		Width: 820, Height: 720, Invalidator: &tray.settingsWake,
 	}), nil)
@@ -162,6 +155,72 @@ func TestRotationPickerDoesNotBlockOnIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(driver.Close)
+	return driver
+}
+
+func TestSettingsManualRotationTypes(t *testing.T) {
+	g := rotationTestGallery(t)
+	g.tray.schedule.preferences = wallpaperPreferences{Source: sourceLocal, Static: true}
+	g.library.entries["folder"] = []libraryEntry{{Path: "movie.MP4", Video: true}}
+	driver := rotationSettingsDriver(t, g.tray)
+	click := func(label string) { clickGalleryControl(t, driver, label, gfx.PointerButtonPrimary) }
+	click(tr("选择壁纸"))
+	waitRotationRow(t, driver, "movie.MP4")
+	click("movie.MP4")
+	click(fmt.Sprintf(tr("使用所选项（%d）"), 1))
+	p := g.library.Settings().Wallpaper
+	if p.Interval != "" || !p.Dynamic || !p.Static || p.Selection == nil {
+		t.Fatalf("settings excluded the selected video or changed the schedule: %+v", p)
+	}
+	click(tr("静态壁纸"))
+	p = g.library.Settings().Wallpaper
+	if p.Static || !p.Dynamic || p.Interval != "" {
+		t.Fatalf("cannot change manual rotation types: %+v", p)
+	}
+	click(tr("在线"))
+	click(tr("包含在线收藏"))
+	if p := g.library.Settings().Wallpaper; !p.Favorites || p.Source != sourceOnline || p.Interval != "" {
+		t.Fatalf("cannot change manual rotation favorites: %+v", p)
+	}
+}
+
+func TestLocalRotationDoesNotRescanUnrelatedFolders(t *testing.T) {
+	g := rotationTestGallery(t)
+	driver := workspaceTestDriver(t, g)
+	g.apply = func(string) error { return nil }
+	root := t.TempDir()
+	path := filepath.Join(root, "selected.png")
+	writeLibraryTestPNG(t, path)
+	g.library.entries[root] = []libraryEntry{{Path: path}}
+	g.library.entries["other"] = []libraryEntry{{Path: filepath.Join(root, "unrelated.png")}}
+	g.rotateSelection(&rotationSelection{Folders: true, Paths: []string{root}})
+	waitWorkspace(t, driver, func() bool { return !g.tray.schedule.busy && !g.applying })
+	if g.active != path || len(g.library.indexedPictures("other", nil, nil)) != 1 {
+		t.Fatalf("rotation failed or scanned unrelated files, active %q", g.active)
+	}
+	g.rotateSelection(&rotationSelection{Paths: []string{path}})
+	waitWorkspace(t, driver, func() bool { return !g.tray.schedule.busy && !g.applying })
+	if len(g.library.indexedPictures("other", nil, nil)) != 1 {
+		t.Fatal("individual wallpaper selection scanned unrelated files")
+	}
+	if got := g.library.snapshotSelection("", map[string]bool{}); len(got) != 0 {
+		t.Fatalf("empty selection returned %v", got)
+	}
+	if got := g.library.snapshotSelection("", map[string]bool{filepath.Join(root, "unrelated.png"): true}); len(got) != 0 || len(g.library.indexedPictures("other", nil, nil)) != 0 {
+		t.Fatal("missing selected file was not pruned")
+	}
+}
+
+func TestRotationPickerDoesNotBlockOnIndex(t *testing.T) {
+	g := rotationTestGallery(t)
+	tray := g.tray
+	tray.schedule.preferences = wallpaperPreferences{Source: sourceLocal, Static: true}
+	entries := make([]libraryEntry, 20000)
+	for i := range entries {
+		entries[i].Path = fmt.Sprintf("%05d.png", i)
+	}
+	g.library.entries["folder"] = entries
+	driver := rotationSettingsDriver(t, tray)
 	click := func(label string) { clickGalleryControl(t, driver, tr(label), gfx.PointerButtonPrimary) }
 	// 模拟正在写入索引。超时仅用于防止同步读取导致测试死锁。
 	g.library.mu.Lock()
@@ -226,14 +285,10 @@ func TestLocalRotationWindows(t *testing.T) {
 			g := workspaceTestGallery(t)
 			g.library = l
 			g.syncLocal()
-			tray := &desktopTray{gallery: g, palette: windowTheme("light").palette()}
+			tray := &desktopTray{gallery: g}
 			g.tray = tray
 			main := workspaceTestDriver(t, g)
-			settings, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 820, Height: 720, Invalidator: &tray.settingsWake}), nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(settings.Close)
+			settings := rotationSettingsDriver(t, tray)
 			click := func(driver *app.Driver, label string) {
 				t.Helper()
 				clickGalleryControl(t, driver, label, gfx.PointerButtonPrimary)

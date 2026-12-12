@@ -287,16 +287,14 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 										}
 										editor.buttons(c, t, draft, false)
 									})
-									editor.view(c, false, func(sel *rotationSelection) {
-										draft.Selection = sel
-									})
+									editor.view(c, false, draft.selectLocalRotation)
 								}
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
 									ui.Text(c, tr("壁纸类型")).Width(96)
-									ui.Checkbox(c, &draft.Dynamic, tr("动态壁纸")).Disabled(!enabled)
-									ui.Checkbox(c, &draft.Static, tr("静态壁纸")).Disabled(!enabled)
+									ui.Checkbox(c, &draft.Dynamic, tr("动态壁纸"))
+									ui.Checkbox(c, &draft.Static, tr("静态壁纸"))
 								})
-								ui.Checkbox(c, &draft.Favorites, tr("包含在线收藏")).Disabled(!enabled || !draft.includesOnline())
+								ui.Checkbox(c, &draft.Favorites, tr("包含在线收藏")).Disabled(!draft.includesOnline())
 							})
 							ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
 								ui.Text(c, tr("启动"))

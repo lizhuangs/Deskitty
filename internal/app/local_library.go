@@ -214,10 +214,16 @@ func (l *localLibrary) RemoveDirectory(path string) error {
 }
 
 func (l *localLibrary) Snapshot(scope string) []picture {
-	return l.indexedPictures(scope, l.pruneMissing(scope))
+	return l.snapshotSelection(scope, nil)
 }
 
-func (l *localLibrary) indexedPictures(scope string, missing map[string]bool) []picture {
+// selected 为 nil 时包含整个范围，空集合则不包含任何文件。
+func (l *localLibrary) snapshotSelection(scope string, selected map[string]bool) []picture {
+	missing := l.pruneMissing(scope, selected)
+	return l.indexedPictures(scope, selected, missing)
+}
+
+func (l *localLibrary) indexedPictures(scope string, selected, missing map[string]bool) []picture {
 	l.mu.Lock()
 	seen := make(map[string]bool)
 	result := make([]picture, 0)
@@ -229,7 +235,7 @@ func (l *localLibrary) indexedPictures(scope string, missing map[string]bool) []
 			continue
 		}
 		for _, entry := range entries {
-			if missing[entry.Path] || seen[entry.Path] {
+			if (selected != nil && !selected[entry.Path]) || missing[entry.Path] || seen[entry.Path] {
 				continue
 			}
 			seen[entry.Path] = true
