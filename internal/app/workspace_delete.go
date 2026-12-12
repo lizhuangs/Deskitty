@@ -40,7 +40,8 @@ func (g *gallery) deleteDialog(c ui.C) {
 }
 
 func (g *gallery) performDelete() {
-	if g.applying || (g.deletingWindow != nil && (!g.deletingWindow.Closed() || !previewWorkDone(g.deletingWindow))) || g.thumbBusy[g.deletionTarget.path] > 0 {
+	_, loading := g.thumbPending[g.deletionTarget.path]
+	if g.applying || (g.deletingWindow != nil && (!g.deletingWindow.Closed() || !previewWorkDone(g.deletingWindow))) || loading {
 		if g.application != nil {
 			g.application.PostAfter(100*time.Millisecond, g.performDelete)
 		}

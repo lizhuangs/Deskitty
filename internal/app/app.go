@@ -98,14 +98,13 @@ func (g *gallery) scan(path string) {
 	g.directory = path
 	g.scanning = true
 	g.pictures = nil
-	g.thumbnails = make(map[string]gfx.Bitmap)
 	g.status = ""
 	go func() {
 		pictures, err := scanMedia(ctx, path)
 		if ctx.Err() != nil {
 			return
 		}
-		if !g.wake.Post(func() {
+		g.wake.Post(func() {
 			if ctx.Err() != nil {
 				return
 			}
@@ -114,28 +113,7 @@ func (g *gallery) scan(path string) {
 			if err != nil {
 				g.status = tr("目录读取不完整，请检查文件夹权限。")
 			}
-		}) {
-			return
-		}
-		for _, picture := range pictures {
-			if ctx.Err() != nil {
-				return
-			}
-			var bitmap gfx.Bitmap
-			var err error
-			if picture.isVideo {
-				bitmap, err = videoThumbnail(picture.path, 640)
-			} else {
-				bitmap, err = loadBitmap(picture.path, 640)
-			}
-			if err == nil {
-				g.wake.Post(func() {
-					if ctx.Err() == nil {
-						g.thumbnails[picture.path] = bitmap
-					}
-				})
-			}
-		}
+		})
 	}()
 }
 

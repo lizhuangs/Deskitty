@@ -50,8 +50,8 @@ func (g *gallery) selectLocalDirectory(path string) {
 }
 
 func (g *gallery) refreshLocal() {
+	g.thumbFailed = make(map[string]bool)
 	if g.library != nil {
-		g.thumbFailed = make(map[string]bool)
 		g.library.Refresh(g.localScope)
 	} else if g.directory != "" {
 		g.scan(g.directory)

@@ -52,7 +52,6 @@ type workspaceState struct {
 	libraryStatus                         string
 	prefsGeneration                       atomic.Uint64
 	deletingWindow                        *app.Window
-	thumbBusy                             map[string]int
 	thumbFailed                           map[string]bool
 	library                               *localLibrary
 	client                                *OnlineClient
@@ -71,8 +70,10 @@ type workspaceState struct {
 	deleteOpen, permanentDelete, deleting bool
 	deleteTarget                          picture
 	deleteError                           string
-	thumbJobs                             chan thumbnailJob
-	thumbPending                          map[string]bool
+	thumbJobs                             []thumbnailJob
+	thumbRequests                         map[string]int
+	thumbPending                          map[string]thumbnailTask
+	thumbContext                          context.Context
 	thumbKeys                             map[string]string
 	thumbLimits                           map[string]int
 	thumbBytes                            int64

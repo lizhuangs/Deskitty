@@ -58,6 +58,7 @@ func (g *gallery) workspacePage(c ui.C) {
 	})
 	g.deleteDialog(c)
 	g.drawWallpaperInfo(c)
+	g.dispatchThumbnails()
 	if g.thumbBytes > thumbnailBudget {
 		g.trimThumbnails(thumbnailBudget)
 	}

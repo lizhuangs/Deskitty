@@ -215,7 +215,7 @@ func TestGridThumbnailCacheProtectsVisibleCards(t *testing.T) {
 	}
 	clear(g.thumbVisible)
 	g.thumbVisible["0"] = true
-	g.thumbPending["1"] = true
+	g.thumbPending["1"] = thumbnailTask{key: "1"}
 	g.cacheThumbnail("0", bitmap)
 	if len(g.thumbnails) != 96 || len(g.thumbOrder) != 96 || g.thumbKeys["1"] != "1" || g.thumbnails["0"].Pix == nil {
 		t.Fatal("cache did not shrink safely after resize")

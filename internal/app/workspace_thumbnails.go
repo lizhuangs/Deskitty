@@ -23,61 +23,53 @@ func (g *gallery) resizingCards() bool {
 	return g.displayOpen && (g.gridSlider.Dragging() || g.cardSize.Dragging())
 }
 
+type thumbnailTask struct {
+	key    string
+	cancel context.CancelFunc
+}
+
 func (g *gallery) startThumbnails() {
 	g.thumbnails = make(map[string]gfx.Bitmap)
 	g.thumbBytes, g.thumbOrder = 0, nil
 	g.thumbLimits = make(map[string]int)
-	g.thumbPending = make(map[string]bool)
-	g.thumbBusy = make(map[string]int)
+	g.thumbPending = make(map[string]thumbnailTask)
 	g.thumbFailed = make(map[string]bool)
 	g.thumbKeys = make(map[string]string)
 	g.thumbVisible = make(map[string]bool)
-	g.thumbJobs = make(chan thumbnailJob, 128)
-	ctx, cancel := context.WithCancel(g.lifetime)
-	g.thumbCancel = cancel
-	for range 4 {
-		go func() {
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case job := <-g.thumbJobs:
-					path := job.path
-					var err error
-					if job.item != nil {
-						path, err = job.manager.Fetch(ctx, *job.item, "cover", nil)
-					}
-					var bitmap gfx.Bitmap
-					if err == nil {
-						if job.video {
-							bitmap, err = videoThumbnail(path, job.limit)
-						} else {
-							bitmap, err = loadBitmap(path, job.limit)
-						}
-					}
-					g.post(func() {
-						g.thumbBusy[job.path]--
-						if g.thumbBusy[job.path] == 0 {
-							delete(g.thumbBusy, job.path)
-						}
-						delete(g.thumbPending, job.key)
-						if g.thumbKeys[job.path] != job.key {
-							return
-						}
-						if err != nil {
-							g.thumbFailed[job.key] = true
-							if g.thumbnails[job.path].Pix == nil {
-								delete(g.thumbKeys, job.path)
-							}
-							return
-						}
-						g.thumbLimits[job.path] = job.limit
-						g.cacheThumbnail(job.path, bitmap)
-					})
-				}
-			}
-		}()
+	g.thumbRequests = make(map[string]int)
+	g.thumbContext, g.thumbCancel = context.WithCancel(g.lifetime)
+}
+
+func (g *gallery) loadThumbnail(ctx context.Context, job thumbnailJob) {
+	path := job.path
+	var err error
+	if job.item != nil {
+		path, err = job.manager.Fetch(ctx, *job.item, "cover", nil)
 	}
+	var bitmap gfx.Bitmap
+	if err == nil && ctx.Err() == nil {
+		if job.video {
+			bitmap, err = videoThumbnail(path, job.limit)
+		} else {
+			bitmap, err = loadBitmap(path, job.limit)
+		}
+	}
+	g.post(func() {
+		task := g.thumbPending[job.path]
+		delete(g.thumbPending, job.path)
+		defer task.cancel()
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			g.thumbFailed[job.key] = true
+			return
+		}
+		// 仅在成功后同时更新版本、清晰度和像素。
+		g.thumbKeys[job.path] = job.key
+		g.thumbLimits[job.path] = job.limit
+		g.cacheThumbnail(job.path, bitmap)
+	})
 }
 
 func (g *gallery) cacheThumbnail(path string, bitmap gfx.Bitmap) {
@@ -115,7 +107,7 @@ func (g *gallery) trimThumbnails(budget int64) {
 		return
 	}
 	g.thumbOrder = slices.DeleteFunc(g.thumbOrder, func(old string) bool {
-		if (excess <= 0 && g.thumbBytes <= budget) || g.thumbVisible[old] || g.thumbPending[g.thumbKeys[old]] {
+		if _, busy := g.thumbPending[old]; (excess <= 0 && g.thumbBytes <= budget) || g.thumbVisible[old] || busy {
 			return false
 		}
 		g.dropThumbnail(old)
@@ -124,41 +116,54 @@ func (g *gallery) trimThumbnails(budget int64) {
 	})
 }
 
-func (g *gallery) needsThumbnail(job thumbnailJob) bool {
-	if g.thumbPending[job.key] {
-		return false
-	}
-	if g.thumbKeys[job.path] != job.key || g.thumbnails[job.path].Pix == nil {
-		return true
-	}
-	// 放大时继续显示已有封面，松手后仅补一次所需的清晰度。
-	return g.thumbLimits[job.path] < job.limit && !g.resizingCards()
-}
-
-func (g *gallery) enqueueThumbnail(job thumbnailJob) {
-	if g.thumbJobs == nil || g.stopped || (g.deleting && job.path == g.deleteTarget.path) || g.thumbFailed[job.key] {
-		return
-	}
-	if !g.thumbVisible[job.path] || !g.needsThumbnail(job) {
-		return
-	}
-	job.manager = g.downloads
-	select {
-	case g.thumbJobs <- job:
-		g.thumbBusy[job.path]++
-		g.thumbPending[job.key] = true
-		g.thumbKeys[job.path] = job.key
-	default:
-	}
-}
-
 func (g *gallery) scheduleThumbnail(job thumbnailJob) {
-	if g.thumbJobs == nil || g.stopped || (g.deleting && job.path == g.deletionTarget.path) {
+	if g.thumbContext == nil || g.stopped || (g.deleting && job.path == g.deletionTarget.path) {
 		return
 	}
 	g.thumbVisible[job.path] = true
-	if g.thumbFailed[job.key] || !g.needsThumbnail(job) || len(g.thumbJobs) == cap(g.thumbJobs) {
+	if key := g.thumbKeys[job.path]; key != "" && key != job.key {
+		g.removeThumbnail(job.path)
+	}
+	if g.thumbFailed[job.key] || (g.thumbnails[job.path].Pix != nil && (g.thumbLimits[job.path] >= job.limit || g.resizingCards())) {
 		return
 	}
-	g.post(func() { g.enqueueThumbnail(job) })
+	// 同一素材可能同时出现在轮播、榜单和网格，取本帧需要的最高档位。
+	if i, ok := g.thumbRequests[job.path]; ok {
+		if job.limit > g.thumbJobs[i].limit {
+			g.thumbJobs[i] = job
+		}
+		return
+	}
+	g.thumbRequests[job.path] = len(g.thumbJobs)
+	g.thumbJobs = append(g.thumbJobs, job)
+}
+
+func (g *gallery) dispatchThumbnails() {
+	if g.thumbContext == nil || g.thumbContext.Err() != nil {
+		return
+	}
+	// 只使用本帧的需求；拖动期间保留的旧缓存不占用下载名额。
+	for path, task := range g.thumbPending {
+		if i, ok := g.thumbRequests[path]; !ok || g.thumbJobs[i].key != task.key {
+			task.cancel()
+		}
+	}
+	// 最多同时执行四个任务，空白卡片优先于清晰度升级。
+	for _, upgrade := range []bool{false, true} {
+		for _, job := range g.thumbJobs {
+			if len(g.thumbPending) >= 4 {
+				break
+			}
+			if _, busy := g.thumbPending[job.path]; busy || (g.thumbnails[job.path].Pix != nil) != upgrade {
+				continue
+			}
+			ctx, cancel := context.WithCancel(g.thumbContext)
+			g.thumbPending[job.path] = thumbnailTask{key: job.key, cancel: cancel}
+			job.manager = g.downloads
+			go g.loadThumbnail(ctx, job)
+		}
+	}
+	clear(g.thumbRequests)
+	clear(g.thumbJobs)
+	g.thumbJobs = g.thumbJobs[:0]
 }
