@@ -144,7 +144,24 @@ func (g *gallery) setDynamicWallpaper(path string) {
 }
 
 func (g *gallery) startDesktopVideo(path string, done func(error)) {
-	g.prepareDesktopVideoSwitch(func() { g.loadDesktopVideo(path, done) })
+	var previous string
+	if g.dynamic != nil {
+		previous = g.active
+	}
+	g.prepareDesktopVideoSwitch(func() {
+		g.loadDesktopVideo(path, func(err error) {
+			// Windows 切换前会释放旧播放器。其他平台失败后仍保留原会话。
+			if err == nil || previous == "" || g.dynamic != nil || g.stopped || g.waitingApply != nil {
+				done(err)
+				return
+			}
+			g.prepareDesktopVideoSwitch(func() {
+				g.loadDesktopVideo(previous, func(restoreErr error) {
+					done(errors.Join(err, restoreErr))
+				})
+			})
+		})
+	})
 }
 
 func (g *gallery) loadDesktopVideo(path string, done func(error)) {

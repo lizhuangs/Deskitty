@@ -41,7 +41,17 @@ func TestNativeDesktopVideoSwitchReleasesPreviousPlayer(t *testing.T) {
 				if err == nil && previous != nil && (!previous.closed || !previous.window.Closed()) {
 					err = fmt.Errorf("new video ready before previous window and player were released")
 				}
-				if err != nil || remaining == 1 {
+				if err == nil && remaining == 1 {
+					g.startDesktopVideo(path+".missing", func(switchErr error) {
+						if switchErr == nil || g.active != path || g.dynamic == nil || !g.dynamic.healthy() {
+							playbackErr = fmt.Errorf("failed switch did not restore previous video: %v", switchErr)
+						}
+						cancelTimeout()
+						stop()
+					})
+					return
+				}
+				if err != nil {
 					playbackErr = err
 					cancelTimeout()
 					stop()
