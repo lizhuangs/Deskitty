@@ -86,7 +86,7 @@ func (l *localLibrary) watch(ctx context.Context) {
 			l.notify()
 			pending = time.Now()
 		case <-cleanup.C:
-			l.pruneMissing("")
+			l.pruneMissing("", nil)
 		case now := <-ticker.C:
 			if watchedRoot == "" {
 				continue

@@ -51,6 +51,28 @@ func TestWallpaperScheduleSources(t *testing.T) {
 	}
 }
 
+func TestLocalRotationRounds(t *testing.T) {
+	items := []scheduledWallpaper{{key: "a"}, {key: "b"}, {key: "a"}, {key: "c"}}
+	var remaining map[string]bool
+	var previous string
+	for range 3 {
+		seen := map[string]bool{}
+		for range 3 {
+			var next scheduledWallpaper
+			next, remaining = localRoundCandidate(items, remaining, previous)
+			if next.key == "" || seen[next.key] || next.key == previous {
+				t.Fatalf("unexpected choice %q after %q, already played %v", next.key, previous, seen)
+			}
+			seen[next.key] = true
+			previous = next.key
+		}
+	}
+	next, rest := localRoundCandidate(items, map[string]bool{"b": true, "removed": true}, "a")
+	if next.key != "b" || len(rest) != 0 {
+		t.Fatalf("changed library yielded %q, remaining %v", next.key, rest)
+	}
+}
+
 func TestTrayRotationUsesConfiguredSources(t *testing.T) {
 	for _, interval := range []string{"5m", "startup"} {
 		prefs := wallpaperPreferences{Interval: interval, Source: sourceOnline, Favorites: true}
@@ -60,11 +82,23 @@ func TestTrayRotationUsesConfiguredSources(t *testing.T) {
 	}
 }
 
-func TestTrayRotationUsesAllSourcesWhenScheduleIsOff(t *testing.T) {
-	prefs := wallpaperPreferences{Source: sourceLocal, Static: true, Favorites: true}
-	got := prefs.rotationSources(true)
-	if got != (wallpaperPreferences{Source: sourceAll, Dynamic: true, Static: true}) {
-		t.Fatalf("unexpected one-time rotation sources: %+v", got)
+func TestTrayRotationWhenScheduleIsOff(t *testing.T) {
+	for _, prefs := range []wallpaperPreferences{
+		{Source: sourceLocal, Static: true},
+		{Source: sourceLocal, Dynamic: true, Selection: &rotationSelection{Folders: true, Paths: []string{"folder"}}},
+		{Source: sourceLocal, Static: true, Selection: &rotationSelection{Paths: []string{"photo.png"}}},
+		{Source: sourceOnline, Favorites: true},
+		{Source: sourceAll, Dynamic: true, Favorites: true},
+	} {
+		if got := prefs.rotationSources(true); got != prefs {
+			t.Errorf("manual rotation changed %+v to %+v", prefs, got)
+		}
+	}
+	for _, source := range []wallpaperSource{sourceLocal, sourceOnline, sourceAll} {
+		prefs := wallpaperPreferences{Source: source}
+		if got := prefs.rotationSources(true); got.Source != source || !got.Static || !got.Dynamic || got.Interval != "" {
+			t.Errorf("unexpected defaults for %q: %+v", source, got)
+		}
 	}
 }
 
@@ -82,6 +116,14 @@ func TestWallpaperHistorySkipsMissing(t *testing.T) {
 		if h.entries[h.index].path != "current" || h.entries[h.index+step].path != valid {
 			t.Fatalf("wrong target for step %d: %+v", step, h)
 		}
+	}
+}
+
+func TestLocalRoundSkipsManuallyAppliedWallpaper(t *testing.T) {
+	items := []scheduledWallpaper{{key: "local:a"}, {key: "local:b"}}
+	next, _ := localRoundCandidate(items, map[string]bool{"local:b": true}, "local:b")
+	if next.key != "local:a" {
+		t.Fatalf("repeated the active wallpaper at the round boundary: %q", next.key)
 	}
 }
 

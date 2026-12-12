@@ -13,15 +13,42 @@ import (
 )
 
 type wallpaperPreferences struct {
-	KeepPlayingWhenCovered bool            `json:"keep_playing_when_covered,omitempty"`
-	Interval               string          `json:"interval"`
-	Source                 wallpaperSource `json:"source,omitempty"`
-	Dynamic                bool            `json:"dynamic"`
-	Static                 bool            `json:"static"`
-	Favorites              bool            `json:"favorites"`
-	Autostart              bool            `json:"autostart"`
-	Launch                 string          `json:"launch"`
-	DiagnosticsDisabled    bool            `json:"memory_diagnostics_disabled,omitempty"`
+	KeepPlayingWhenCovered bool               `json:"keep_playing_when_covered,omitempty"`
+	Selection              *rotationSelection `json:"local_selection,omitempty"`
+	Interval               string             `json:"interval"`
+	Source                 wallpaperSource    `json:"source,omitempty"`
+	Dynamic                bool               `json:"dynamic"`
+	Static                 bool               `json:"static"`
+	Favorites              bool               `json:"favorites"`
+	Autostart              bool               `json:"autostart"`
+	Launch                 string             `json:"launch"`
+	DiagnosticsDisabled    bool               `json:"memory_diagnostics_disabled,omitempty"`
+}
+
+// 保存后只读。改变选择时整体替换，以便后台轮换安全使用原来的快照。
+type rotationSelection struct {
+	Folders bool     `json:"folders,omitempty"`
+	Paths   []string `json:"paths"`
+}
+
+func (p wallpaperPreferences) libraryCandidates(l *localLibrary) []scheduledWallpaper {
+	if p.Source != sourceLocal || p.Selection == nil {
+		return p.localCandidates(l.Snapshot(""))
+	}
+	if p.Selection.Folders {
+		var candidates []scheduledWallpaper
+		for _, folder := range p.Selection.Paths {
+			if folder != "" {
+				candidates = append(candidates, p.localCandidates(l.Snapshot(folder))...)
+			}
+		}
+		return candidates
+	}
+	selected := make(map[string]bool, len(p.Selection.Paths))
+	for _, path := range p.Selection.Paths {
+		selected[path] = true
+	}
+	return p.localCandidates(l.snapshotSelection("", selected))
 }
 
 type wallpaperSource string
@@ -111,15 +138,39 @@ func scheduledCandidate(items []scheduledWallpaper, previous string) scheduledWa
 }
 
 type wallpaperSchedule struct {
-	preferences wallpaperPreferences
-	stopTimer   func()
-	cancel      context.CancelFunc
-	generation  uint64
-	busy        bool
+	remaining     map[string]bool
+	pendingIntent uint64
+	preferences   wallpaperPreferences
+	stopTimer     func()
+	cancel        context.CancelFunc
+	generation    uint64
+	busy          bool
+}
+
+func localRoundCandidate(items []scheduledWallpaper, remaining map[string]bool, previous string) (scheduledWallpaper, map[string]bool) {
+	var pending []scheduledWallpaper
+	for _, item := range items {
+		// 手动设置或历史导航可能已显示本轮尚未抽到的壁纸。
+		if remaining[item.key] && item.key != previous {
+			pending = append(pending, item)
+		}
+	}
+	if len(pending) == 0 {
+		pending = items
+	}
+	next := scheduledCandidate(pending, previous)
+	rest := make(map[string]bool, len(pending))
+	for _, item := range pending {
+		if item.key != "" && item.key != next.key {
+			rest[item.key] = true
+		}
+	}
+	return next, rest
 }
 
 func (s *wallpaperSchedule) stop() {
 	s.generation++
+	s.pendingIntent = 0
 	if s.stopTimer != nil {
 		s.stopTimer()
 		s.stopTimer = nil
@@ -156,11 +207,29 @@ func (s *wallpaperSchedule) arm(g *gallery) {
 }
 
 func (s *wallpaperSchedule) switchNow(g *gallery) {
-	if g.stopped || g.applying {
+	if g.stopped {
 		return
 	}
 	s.stop()
 	g.intent++
+	if g.applying {
+		s.pendingIntent = g.intent
+		return
+	}
+	s.rotate(g, true)
+}
+
+func (s *wallpaperSchedule) resumePending(g *gallery) {
+	intent := s.pendingIntent
+	s.pendingIntent = 0
+	if intent == 0 || g.stopped {
+		return
+	}
+	if intent != g.intent {
+		// 后续手动操作已取代本次切换，仍需恢复定时器。
+		s.arm(g)
+		return
+	}
 	s.rotate(g, true)
 }
 
@@ -266,8 +335,8 @@ func (s *wallpaperSchedule) applyHistory(g *gallery, step int) {
 }
 
 func (p wallpaperPreferences) rotationSources(manual bool) wallpaperPreferences {
-	if manual && p.Interval == "" {
-		return wallpaperPreferences{Source: sourceAll, Dynamic: true, Static: true}
+	if manual && p.Interval == "" && !p.Dynamic && !p.Static && !(p.includesOnline() && p.Favorites) {
+		p.Dynamic, p.Static = true, true
 	}
 	return p
 }
@@ -292,6 +361,7 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 	prefs, generation, intent := s.preferences.rotationSources(manual), s.generation, g.intent
 	active, client, downloads, library := g.active, g.client, g.downloads, g.library
 	previous := "local:" + active
+	remaining := s.remaining
 	var items []OnlineItem
 	if prefs.includesOnline() && prefs.Favorites && g.favorites != nil {
 		if prefs.Dynamic || !prefs.Static {
@@ -305,7 +375,7 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 		defer cancel()
 		var local []scheduledWallpaper
 		if prefs.Source != sourceOnline && library != nil {
-			local = prefs.localCandidates(library.Snapshot(""))
+			local = prefs.libraryCandidates(library)
 		}
 		candidates := append([]scheduledWallpaper(nil), local...)
 		var loadErr error
@@ -326,7 +396,12 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 				}
 			}
 		}
-		item := scheduledCandidate(candidates, previous)
+		var item scheduledWallpaper
+		if prefs.Source == sourceLocal {
+			item, remaining = localRoundCandidate(local, remaining, previous)
+		} else {
+			item = scheduledCandidate(candidates, previous)
+		}
 		var err error
 		if item.key == "" {
 			err = errors.Join(errors.New("no wallpaper candidates"), loadErr)
@@ -339,14 +414,18 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 				item, err = scheduledCandidate(local, previous), nil
 			}
 		}
-		g.application.Post(func() {
+		g.post(func() {
 			if generation != s.generation || g.stopped {
 				return
 			}
 			s.cancel, s.busy = nil, false
-			finish := func(error) {
+			finish := func(err error) {
 				if generation != s.generation || g.stopped {
 					return
+				}
+				// 本轮跳过应用失败的文件，下一轮再试。
+				if prefs.Source == sourceLocal && g.intent == intent && item.key != "" && !errors.Is(err, context.Canceled) {
+					s.remaining = remaining
 				}
 				if manual {
 					s.arm(g)
@@ -364,7 +443,7 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 					g.status = tr("本地目录没有符合所选类型的壁纸，已保留当前壁纸。")
 				}
 			} else {
-				g.syncLocal()
+				// 索引变更由本地库通知界面，避免在 UI 线程再次扫描图库。
 				g.applyWallpaperRequest(wallpaperRequest{path: item.path, video: item.dynamic, token: intent, onDone: finish})
 			}
 			g.wake.Invalidate()

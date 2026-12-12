@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"log"
+	"slices"
 	"time"
 
 	"github.com/vivaui/viva/app"
@@ -143,6 +144,8 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 	language := settings.Language
 	proxyEnabled := proxy != "" && !settings.UpdateProxyDisabled
 	draft := t.schedule.preferences
+	observed := draft
+	var editor rotationEditor
 	diagnosticsEnabled := !draft.DiagnosticsDisabled
 	pauseWhenCovered := !draft.KeepPlayingWhenCovered
 	enabled := draft.Interval != ""
@@ -172,6 +175,16 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 		t.settingsTab = "壁纸切换"
 	}
 	return ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
+		if current := t.schedule.preferences; current != observed {
+			draft, observed = current, current
+			enabled = current.Interval != ""
+			if !enabled {
+				draft.Interval = "30m"
+			}
+			diagnosticsEnabled = !current.DiagnosticsDisabled
+			pauseWhenCovered = !current.KeepPlayingWhenCovered
+			editor = rotationEditor{}
+		}
 		proxyFocused := false
 		ui.Column(c).Fill().Children(func() {
 			windowTitlebar(c, tr(title), nil)
@@ -261,18 +274,29 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 								})
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
 									ui.Text(c, tr("壁纸来源")).Width(96)
-									ui.Row(c).FocusGroup(ui.FocusBoth).Gap(8).Disabled(!enabled).Children(func() {
+									ui.Row(c).FocusGroup(ui.FocusBoth).Gap(8).Children(func() {
 										ui.Radio(c, &draft.Source, sourceOnline, tr("在线"))
 										ui.Radio(c, &draft.Source, sourceLocal, tr("本地目录"))
 										ui.Radio(c, &draft.Source, sourceAll, tr("全部"))
 									})
 								})
+								if draft.Source == sourceLocal && t.gallery != nil && t.gallery.library != nil {
+									ui.Wrap(c, rotationSummary(draft))
+									ui.Row(c).Gap(4).Children(func() {
+										if ui.Button(c, tr("全部目录")).Outline().Clicked() {
+											draft.Selection = nil
+											editor = rotationEditor{}
+										}
+										editor.buttons(c, t, draft, false)
+									})
+									editor.view(c, false, draft.selectLocalRotation)
+								}
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
 									ui.Text(c, tr("壁纸类型")).Width(96)
-									ui.Checkbox(c, &draft.Dynamic, tr("动态壁纸")).Disabled(!enabled)
-									ui.Checkbox(c, &draft.Static, tr("静态壁纸")).Disabled(!enabled)
+									ui.Checkbox(c, &draft.Dynamic, tr("动态壁纸"))
+									ui.Checkbox(c, &draft.Static, tr("静态壁纸"))
 								})
-								ui.Checkbox(c, &draft.Favorites, tr("包含在线收藏")).Disabled(!enabled || !draft.includesOnline())
+								ui.Checkbox(c, &draft.Favorites, tr("包含在线收藏")).Disabled(!draft.includesOnline())
 							})
 							ui.Checkbox(c, &pauseWhenCovered, tr("全屏或最大化窗口遮住桌面时暂停动态壁纸"))
 							ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
@@ -302,6 +326,9 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 			if enabled && t.schedule.preferences.Interval == "" && !draft.Dynamic && !draft.Static && !(draft.includesOnline() && draft.Favorites) {
 				draft.Static = true
 			}
+			if draft.Source == sourceLocal && observed.Source != sourceLocal && !draft.Static && !draft.Dynamic {
+				draft.Static = true
+			}
 			next := draft
 			next.DiagnosticsDisabled = !diagnosticsEnabled
 			next.KeepPlayingWhenCovered = !pauseWhenCovered
@@ -319,6 +346,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 					diagnosticsEnabled = !draft.DiagnosticsDisabled
 					pauseWhenCovered = !draft.KeepPlayingWhenCovered
 				} else {
+					draft.Selection = t.schedule.preferences.Selection
 					message = ""
 				}
 				t.settingsWake.Invalidate()
@@ -326,6 +354,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 			if message != "" {
 				ui.Wrap(c, message).FillWidth()
 			}
+			observed = t.schedule.preferences
 		})
 	}}
 }
@@ -384,6 +413,10 @@ func (t *desktopTray) saveWallpaper(prefs wallpaperPreferences) error {
 		return err
 	}
 	previous := t.schedule.preferences
+	if current, next := previous.Selection, prefs.Selection; current != nil && next != nil &&
+		current.Folders == next.Folders && slices.Equal(current.Paths, next.Paths) {
+		prefs.Selection = current
+	}
 	if prefs.Autostart != previous.Autostart {
 		if err := setLoginStartup(prefs.Autostart); err != nil {
 			return err
@@ -401,9 +434,16 @@ func (t *desktopTray) saveWallpaper(prefs wallpaperPreferences) error {
 	}
 	t.schedule.preferences = prefs
 	setMemoryDiagnosticsEnabled(!prefs.DiagnosticsDisabled)
-	if prefs.Interval != previous.Interval || prefs.Source != previous.Source || prefs.Static != previous.Static ||
-		prefs.Dynamic != previous.Dynamic || prefs.Favorites != previous.Favorites {
+	sourceChanged := prefs.Selection != previous.Selection || prefs.Source != previous.Source ||
+		prefs.Static != previous.Static || prefs.Dynamic != previous.Dynamic
+	if sourceChanged {
+		t.schedule.remaining = nil
+		t.gallery.rotationEditor = rotationEditor{}
+	}
+	if sourceChanged || prefs.Interval != previous.Interval || prefs.Favorites != previous.Favorites {
 		t.schedule.start(t.gallery, false)
 	}
+	t.gallery.wake.Invalidate()
+	t.settingsWake.Invalidate()
 	return nil
 }

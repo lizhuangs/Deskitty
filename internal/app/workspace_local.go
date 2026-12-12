@@ -127,6 +127,16 @@ func (g *gallery) localToolbar(c ui.C) {
 	if g.libraryStatus != "" {
 		ui.Wrap(c, g.libraryStatus).Muted()
 	}
+	if g.tray != nil && g.library != nil {
+		p := g.tray.schedule.preferences
+		ui.Row(c).Items(ui.Center).Gap(6).Children(func() {
+			g.rotationEditor.buttons(c, g.tray, p, true)
+			if p.Source == sourceLocal && p.Interval != "" {
+				ui.Text(c, fmt.Sprintf(tr("正在轮换：%s"), rotationSummary(p))).Ellipsis().Grow(1)
+			}
+		})
+		g.rotationEditor.view(c, true, g.rotateSelection)
+	}
 }
 
 func (g *gallery) displayOptions(c ui.C) {
@@ -152,7 +162,11 @@ func (g *gallery) displayOptions(c ui.C) {
 }
 
 func (g *gallery) directoryPicker(c ui.C) {
+	directories := g.library.Settings().Directories
 	label := tr("全部目录")
+	if len(directories) > 1 {
+		label = fmt.Sprintf("%s (%d)", label, len(directories))
+	}
 	switch g.localScope {
 	case "@downloads":
 		label = tr("在线下载")
@@ -163,6 +177,7 @@ func (g *gallery) directoryPicker(c ui.C) {
 	button := ui.Button(c.Key("library-scope"), label+" ▾").Outline().Width(106).Ellipsis()
 	if g.localScope != "" && g.localScope != "@downloads" {
 		button.Tooltip(g.localScope)
+		g.folderRotationMenu(c, button, g.localScope)
 	}
 	if button.Clicked() {
 		g.directoryPickerOpen = !g.directoryPickerOpen
@@ -176,13 +191,14 @@ func (g *gallery) directoryPicker(c ui.C) {
 				g.setLocalScope("@downloads")
 			}
 		})
-		directories := g.library.Settings().Directories
 		if len(directories) > 0 {
 			ui.Scroll(c).Height(float32(min(152, 38*len(directories)))).FillWidth().Children(func() {
 				for _, entry := range directories {
 					path := entry.Path
 					ui.Row(c.Key(path)).Gap(4).Children(func() {
-						if ui.Button(c, filepath.Base(path)).Ghost().Width(134).Ellipsis().Tooltip(path).Clicked() {
+						dirButton := ui.Button(c, filepath.Base(path)).Ghost().Width(134).Ellipsis().Tooltip(path)
+						g.folderRotationMenu(c, dirButton, path)
+						if dirButton.Clicked() {
 							g.setLocalScope(path)
 						}
 						if ui.Button(c, tr("移除目录")).Ghost().Clicked() {

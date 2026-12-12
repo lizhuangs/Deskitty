@@ -6,7 +6,7 @@ import (
 )
 
 // 仅清理已确认不存在的路径，临时读取错误时保留索引。
-func (l *localLibrary) pruneMissing(scope string) map[string]bool {
+func (l *localLibrary) pruneMissing(scope string, selected map[string]bool) map[string]bool {
 	all := scope == ""
 	if scope == "@downloads" {
 		scope = ""
@@ -17,7 +17,9 @@ func (l *localLibrary) pruneMissing(scope string) map[string]bool {
 	for directory, entries := range l.entries {
 		if all || directory == scope {
 			for _, entry := range entries {
-				paths[entry.Path] = true
+				if selected == nil || selected[entry.Path] {
+					paths[entry.Path] = true
+				}
 			}
 		}
 	}

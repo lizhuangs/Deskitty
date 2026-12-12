@@ -20,6 +20,8 @@ import (
 )
 
 type gallery struct {
+	tray           *desktopTray
+	rotationEditor rotationEditor
 	workspaceState
 	searchBox    searchInput
 	searchPage   *searchResults
@@ -264,6 +266,18 @@ func (g *gallery) card(c ui.C, index int, picture picture, width float32) {
 	}
 	set := func() { g.startLocalWallpaper(picture.path, picture.isVideo) }
 	desktop := func() { g.previewLocalOnDesktop(picture) }
+	if e := &g.rotationEditor; e.selected != nil && !e.folders {
+		title := picture.name
+		if e.selected[picture.path] {
+			title = "✓ " + title
+		}
+		card := g.coverCard(c, picture.path, gfx.Item(index+1), title, width, g.thumbnails[picture.path], picture.isVideo, downloadStatus{}, nil, nil)
+		card.Label(tr("选择壁纸") + " " + title)
+		if card.Clicked() {
+			e.toggle(picture.path)
+		}
+		return
+	}
 	card := g.coverCard(c, picture.path, gfx.Item(index+1), picture.name, width, g.thumbnails[picture.path], picture.isVideo, g.wallpaperState(picture.path), set, desktop)
 	if card.Clicked() {
 		preview(picture.path)
@@ -349,6 +363,7 @@ func Run(version string) {
 	defer stopDiagnostics()
 	g := &gallery{cardSize: ui.SliderState{Value: 60}, apply: applyStaticWallpaper}
 	tray := &desktopTray{gallery: g, version: version}
+	g.tray = tray
 	defer func() {
 		g.stopped = true
 		tray.schedule.stop()
