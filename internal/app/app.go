@@ -380,6 +380,8 @@ func Run(version string) {
 	config := app.Config{
 		Class: desktopWindowClass, Width: 920, Height: 640,
 		MinWidth: 460, MinHeight: 420, Invalidator: &g.wake,
+		OnMaximize:   g.setMaximized,
+		OnFullscreen: func(fullscreen bool) { g.fullscreen = fullscreen },
 	}
 	windowState, stateErr := openWindowState("")
 	if stateErr != nil {
@@ -445,6 +447,7 @@ func Run(version string) {
 		tray.mainConfig = &config
 		if windowState != nil {
 			windowState.Configure(&config)
+			g.maximized = config.Maximized
 		}
 		if g.library != nil {
 			tray.schedule.preferences = g.library.Settings().Wallpaper

@@ -27,19 +27,45 @@ func cardWidth(size float32) float32 {
 	return 140 + (size-minCardSize)*6
 }
 
-func gridColumns(available, size float32) int {
-	return min(maxOnlineGridColumns, max(1, int((available+10)/(cardWidth(size)+10))))
+func (g *gallery) setMaximized(maximized bool) {
+	g.maximized = maximized
+	g.wake.Invalidate()
 }
 
-func gridCardSize(available float32, columns int) float32 {
-	if columns >= gridColumns(available, minCardSize) {
-		return minCardSize
+func (g *gallery) columnPreference() *int {
+	if g.maximized || g.fullscreen {
+		return &g.gridPrefs.Maximized
 	}
-	if columns <= gridColumns(available, maxCardSize) {
-		return maxCardSize
+	return &g.gridPrefs.Normal
+}
+
+func recommendedColumns(width float32) int {
+	switch {
+	case width < 500:
+		return 1
+	case width < 900:
+		return 2
+	case width < 1200:
+		return 3
+	case width < 1600:
+		return 4
+	case width < 2200:
+		return 5
+	default:
+		return 6
 	}
-	// 取当前列数对应区间的中点，避免浮点舍入导致少排一列。
-	return minCardSize + ((available+10)/(float32(columns)+0.5)-150)/6
+}
+
+func (g *gallery) onlineColumns(width float32) (columns, least, most int) {
+	available := onlineGridWidth(width)
+	most = min(maxOnlineGridColumns, max(1, int((available+10)/(cardWidth(minCardSize)+10))))
+	least = min(most, max(1, int((available+10)/(cardWidth(maxCardSize)+10))))
+	columns = *g.columnPreference()
+	if columns <= 0 {
+		columns = recommendedColumns(width)
+	}
+	// 窗口临时变窄时只限制显示列数，不改写用户偏好。
+	return min(most, max(least, columns)), least, most
 }
 
 func (g *gallery) sizeSlider(c ui.C) {
@@ -51,9 +77,7 @@ func (g *gallery) sizeSlider(c ui.C) {
 	}
 
 	// 在线网格会铺满整行，按列数均分滑轨，避免大图端大片区间没有变化。
-	available := onlineGridWidth(c)
-	most, least := gridColumns(available, minCardSize), gridColumns(available, maxCardSize)
-	columns := gridColumns(available, g.cardSize.Value)
+	columns, least, most := g.onlineColumns(c.Bounds().Width)
 	ui.Row(c).FillWidth().Children(func() {
 		ui.Text(c, label)
 		ui.Spacer(c).Grow(1)
@@ -61,8 +85,7 @@ func (g *gallery) sizeSlider(c ui.C) {
 	})
 	slider := ui.Slider(c, &g.gridSlider).Range(0, float32(most-least)).Step(1).Label(label).FillWidth().Disabled(most == least)
 	if slider.Changed() {
-		// 仍按原有尺寸单位保存，换屏后可以按目标宽度重新排版。
-		g.cardSize.Value = gridCardSize(available, most-int(g.gridSlider.Value))
+		*g.columnPreference() = most - int(g.gridSlider.Value)
 	} else {
 		g.gridSlider.Value = float32(most - columns)
 	}
@@ -84,20 +107,19 @@ func (g *gallery) grid(c ui.C, state *ui.ListState, count int, render func(ui.C,
 	return g.gridWithHeader(c, state, count, nil, render)
 }
 
-func onlineGridWidth(c ui.C) float32 {
+func onlineGridWidth(width float32) float32 {
 	// 左右各留 20 像素页面边距，右侧滚动条与内容之间留 4 像素间隙。
-	return max(1, c.Bounds().Width-40-workspaceScrollbarWidth-4)
+	return max(1, width-40-workspaceScrollbarWidth-4)
 }
 
 func (g *gallery) gridDimensions(c ui.C) (int, float32) {
-	width := min(cardWidth(g.cardSize.Value), onlineGridWidth(c))
-	columns := max(1, int((c.Bounds().Width-40)/(width+10)))
+	available := onlineGridWidth(c.Bounds().Width)
 	if g.tab != 0 || g.searchPage != nil {
-		available := onlineGridWidth(c)
-		columns = gridColumns(available, g.cardSize.Value)
-		width = (available - float32(columns-1)*10) / float32(columns)
+		columns, _, _ := g.onlineColumns(c.Bounds().Width)
+		return columns, (available - float32(columns-1)*10) / float32(columns)
 	}
-	return columns, width
+	width := min(cardWidth(g.cardSize.Value), available)
+	return max(1, int((c.Bounds().Width-40)/(width+10))), width
 }
 
 type gridLayout struct {

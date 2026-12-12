@@ -63,6 +63,7 @@ func (g *gallery) persistPreferences() {
 		return
 	}
 	generation := g.prefsGeneration.Add(1)
+	columns := g.gridPrefs
 	tab, filter, size, ascending, scope := g.tab, g.filter, g.cardSize.Value, g.ascending, g.localScope
 	go func() {
 		err := g.library.UpdatePreferences(func(s *appSettings) {
@@ -72,6 +73,7 @@ func (g *gallery) persistPreferences() {
 			s.LastTab = tab
 			s.Filter = filter
 			s.CardSize = size
+			s.GridColumns = columns
 			s.Ascending = ascending
 			s.LocalScope = scope
 		})

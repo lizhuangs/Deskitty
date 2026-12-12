@@ -67,6 +67,8 @@ type workspaceState struct {
 	feeds                                 [3]onlineFeed
 	directoryPickerOpen, displayOpen      bool
 	gridSlider                            ui.SliderState
+	gridPrefs                             gridPreferences
+	maximized, fullscreen                 bool
 	deleteOpen, permanentDelete, deleting bool
 	deleteTarget                          picture
 	deleteError                           string

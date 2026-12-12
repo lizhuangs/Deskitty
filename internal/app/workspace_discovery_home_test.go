@@ -15,7 +15,7 @@ import (
 func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
 	g := workspaceTestGallery(t)
 	g.tab = 1
-	g.cardSize.Value = 80
+	g.gridPrefs.Normal = 3
 	feed := &g.feeds[g.tab]
 	feed.loaded, feed.discovery.started = true, true
 	for i := range 30 {
@@ -118,7 +118,7 @@ func TestWorkspaceWideDiscoveryLayout(t *testing.T) {
 
 func TestDiscoveryCarouselAndMixedRows(t *testing.T) {
 	g := workspaceTestGallery(t)
-	g.tab, g.cardSize.Value = 1, 55
+	g.tab, g.gridPrefs.Normal = 1, 3
 	f := &g.feeds[1]
 	f.loaded, f.discovery.started = true, true
 	f.discovery.heroes = []OnlineItem{{ID: "a", Title: "A"}, {ID: "b", Title: "B"}, {ID: "c", Title: "C"}}

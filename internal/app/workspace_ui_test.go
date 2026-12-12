@@ -132,7 +132,7 @@ func TestOnlineDisplayOptions(t *testing.T) {
 		}
 		clickGalleryControl(t, driver, "显示 ▾", gfx.PointerButtonPrimary)
 		clickGalleryControl(t, driver, "卡片大小", gfx.PointerButtonPrimary)
-		if g.cardSize.Value <= minCardSize {
+		if g.gridPrefs.Normal != 3 || g.cardSize.Value != minCardSize {
 			t.Fatal("display slider did not change the card size")
 		}
 		clickGalleryControl(t, driver, "显示 ▾", gfx.PointerButtonPrimary)

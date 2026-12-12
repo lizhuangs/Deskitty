@@ -14,6 +14,12 @@ type libraryDirectory struct {
 	SelectedAt time.Time `json:"selected_at"`
 }
 
+// 零值表示尚未手动选择，按窗口逻辑宽度推荐列数。
+type gridPreferences struct {
+	Normal    int `json:"normal,omitempty"`
+	Maximized int `json:"maximized,omitempty"`
+}
+
 type appSettings struct {
 	Language            string               `json:"language,omitempty"`
 	Logo                string               `json:"logo,omitempty"`
@@ -27,6 +33,7 @@ type appSettings struct {
 	Ascending           bool                 `json:"ascending"`
 	LocalScope          string               `json:"local_scope"`
 	CardSize            float32              `json:"card_size"`
+	GridColumns         gridPreferences      `json:"grid_columns"`
 	DownloadDirectory   string               `json:"download_directory"`
 	Wallpaper           wallpaperPreferences `json:"wallpaper"`
 }

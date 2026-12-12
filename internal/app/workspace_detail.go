@@ -132,7 +132,7 @@ func (g *gallery) discoveryDetailPage(c ui.C) {
 	if g.detailPage != page {
 		return
 	}
-	width := onlineGridWidth(c)
+	width := onlineGridWidth(c.Bounds().Width)
 	area := ui.Scroll(c.Key("detail-scroll:" + page.item.ID)).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(workspaceScrollbarWidth)
 	if page.resetScroll {
 		area.ScrollState().ScrollTo(0)

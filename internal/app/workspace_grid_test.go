@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
@@ -33,6 +34,7 @@ func TestGridKeepsItemWhileResizing(t *testing.T) {
 	for _, home := range []bool{false, true} {
 		g := workspaceTestGallery(t)
 		g.tab = 1
+		g.gridPrefs.Normal = 5
 		feed := &g.feeds[1]
 		feed.loaded, feed.discovery.started = true, home
 		for i := range 420 {
@@ -56,8 +58,8 @@ func TestGridKeepsItemWhileResizing(t *testing.T) {
 			list.ScrollTo(start, ui.ListStart)
 			paint()
 			item := g.gridPositions[list].layout.firstItem(start)
-			for _, step := range []struct{ width, size int }{{920, 60}, {1400, 60}, {1280, 30}, {920, 30}} {
-				g.cardSize.Value = float32(step.size)
+			for _, step := range []struct{ width, columns int }{{920, 2}, {1400, 4}, {1280, 8}, {920, 5}} {
+				g.gridPrefs.Normal = step.columns
 				if err := driver.Resize(step.width, 640); err != nil {
 					t.Fatal(err)
 				}
@@ -80,7 +82,7 @@ func TestGridKeepsLowerCardInShortWindow(t *testing.T) {
 	for i := range 200 {
 		feed.items = append(feed.items, OnlineItem{ID: fmt.Sprint(i + 1), Title: fmt.Sprintf("card-%d", i), Type: 1})
 	}
-	g.cardSize.Value = gridCardSize(1869, 4)
+	g.gridPrefs.Normal = 4
 	driver := workspaceTestDriver(t, g)
 	if err := driver.Resize(1920, 420); err != nil {
 		t.Fatal(err)
@@ -97,7 +99,7 @@ func TestGridKeepsLowerCardInShortWindow(t *testing.T) {
 	feed.lists[0].ScrollTo(10, ui.ListStart)
 	// 第 40 号素材由行首变成叠放的下图，最后再回到原来的行。
 	for _, columns := range []int{4, 3, 4} {
-		g.cardSize.Value = gridCardSize(1869, columns)
+		g.gridPrefs.Normal = columns
 		paint()
 		visible := false
 		for _, hit := range driver.Snapshot().Hits {
@@ -112,26 +114,106 @@ func TestGridKeepsLowerCardInShortWindow(t *testing.T) {
 }
 
 func TestGridSmallestCardsLimitColumns(t *testing.T) {
+	g := workspaceTestGallery(t)
 	for _, tc := range []struct{ width, want int }{
 		{460, 2}, {1920, 12}, {3072, 15}, {3840, 15}, {7680, 15},
 	} {
-		if got := gridColumns(float32(tc.width-51), minCardSize); got != tc.want {
+		if _, _, got := g.onlineColumns(float32(tc.width)); got != tc.want {
 			t.Errorf("window %d: got %d columns, want %d", tc.width, got, tc.want)
 		}
 	}
 }
 
-func TestGridCardSizeRoundTrip(t *testing.T) {
-	for _, available := range []float32{1, 269, 814, 1485.5, 1869, 3021, 3789, 7629} {
-		least, most := gridColumns(available, maxCardSize), gridColumns(available, minCardSize)
-		previous := float32(0)
-		for columns := most; columns >= least; columns-- {
-			size := gridCardSize(available, columns)
-			if size <= previous || size < minCardSize || size > maxCardSize || gridColumns(available, size) != columns {
-				t.Fatalf("width %v: %d columns mapped to size %v", available, columns, size)
-			}
-			previous = size
+func TestGridRecommendedColumns(t *testing.T) {
+	g := workspaceTestGallery(t)
+	g.cardSize.Value = maxCardSize
+	for _, tc := range []struct{ width, want int }{
+		{460, 1}, {500, 2}, {899, 2}, {900, 3}, {1060, 3}, {1200, 4},
+		{1600, 5}, {1920, 5}, {2200, 6}, {3072, 6}, {3840, 6},
+	} {
+		if got, _, _ := g.onlineColumns(float32(tc.width)); got != tc.want {
+			t.Errorf("window %d: got %d columns, want %d", tc.width, got, tc.want)
 		}
+	}
+	g.gridPrefs.Normal = 9
+	for _, width := range []float32{460, 920, 1920} {
+		got, _, most := g.onlineColumns(width)
+		if got != min(9, most) || g.gridPrefs.Normal != 9 {
+			t.Fatalf("width %v: columns=%d saved=%d", width, got, g.gridPrefs.Normal)
+		}
+	}
+}
+
+func TestGridWindowPreferences(t *testing.T) {
+	dir := t.TempDir()
+	g := workspaceTestGallery(t)
+	library, err := openLocalLibrary(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.library, g.tab = library, 1
+	feed := &g.feeds[1]
+	feed.loaded = true
+	for i := range 24 {
+		feed.items = append(feed.items, OnlineItem{ID: fmt.Sprint(i + 1), Title: fmt.Sprintf("item-%d", i), Type: 1})
+	}
+	config := app.Config{Width: 1060, Height: 840, Invalidator: &g.wake, OnMaximize: g.setMaximized}
+	state := &windowState{}
+	state.Configure(&config)
+	driver, err := app.NewDriver(ui.Configure(ui.NewPage(ui.PageConfig{View: g.page}), config), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer driver.Close()
+	clickGalleryControl(t, driver, tr("显示 ▾"), gfx.PointerButtonPrimary)
+	check := func(maximized bool, width, want int) {
+		t.Helper()
+		if err := driver.SetMaximized(maximized); err != nil {
+			t.Fatal(err)
+		}
+		if err := driver.Resize(width, 840); err != nil {
+			t.Fatal(err)
+		}
+		if err := driver.Paint(); err != nil {
+			t.Fatal(err)
+		}
+		if got := g.gridPositions[&feed.lists[0]].layout.columns; got != want || state.geometry.Maximized != maximized {
+			t.Fatalf("maximized=%t width=%d: got %d columns, want %d", maximized, width, got, want)
+		}
+	}
+	choose := func(width, columns int) {
+		t.Helper()
+		_, least, most := g.onlineColumns(float32(width))
+		for _, hit := range driver.Snapshot().Hits {
+			if hit.Label == tr("卡片大小") && !hit.IsLabel {
+				b := hit.Bounds
+				x := b.X + 8 + (b.Width-16)*float32(most-columns)/float32(most-least)
+				if err := driver.Click(x, b.Y+b.Height/2); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+		}
+		t.Fatal("missing slider")
+	}
+	check(false, 1060, 3)
+	check(true, 3072, 6)
+	choose(3072, 5)
+	check(true, 3072, 5)
+	check(false, 1060, 3)
+	choose(1060, 4)
+	check(true, 3072, 5)
+	check(false, 460, 2)
+	check(false, 1060, 4)
+	g.closeWorkspace()
+	reopened, err := openLocalLibrary(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	saved := reopened.Settings()
+	if saved.GridColumns != (gridPreferences{Normal: 4, Maximized: 5}) || saved.CardSize != minCardSize {
+		t.Fatalf("unexpected saved preferences: %+v, local size %v", saved.GridColumns, saved.CardSize)
 	}
 }
 
@@ -143,6 +225,7 @@ func TestGridSliderLocalizedDrag(t *testing.T) {
 			setLanguage(lang)
 			g := workspaceTestGallery(t)
 			g.tab = 1
+			g.gridPrefs.Normal = 15
 			g.feeds[1].loaded, g.feeds[1].discovery.started = true, true
 			driver := workspaceTestDriver(t, g)
 			if err := driver.Resize(3840, 2160); err != nil {
@@ -172,7 +255,7 @@ func TestGridSliderLocalizedDrag(t *testing.T) {
 					t.Fatal(err)
 				}
 				want := 15 - step
-				if got := gridColumns(3789, g.cardSize.Value); got != want {
+				if got, _, _ := g.onlineColumns(3840); got != want {
 					t.Fatalf("step %d: got %d columns, want %d", step, got, want)
 				}
 				found := false

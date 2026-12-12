@@ -61,7 +61,7 @@ func TestSearchResultsPagingFiltersAndDetailReturn(t *testing.T) {
 	}))
 	defer server.Close()
 	g := workspaceTestGallery(t)
-	g.cardSize.Value = 70
+	g.gridPrefs.Normal = 2
 	g.client = &OnlineClient{BaseURL: server.URL + "/", HTTP: server.Client()}
 	driver := workspaceTestDriver(t, g)
 	g.startSearch("  森林  ")

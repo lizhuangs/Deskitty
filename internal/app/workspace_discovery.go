@@ -200,7 +200,7 @@ func (g *gallery) rankTabs(c ui.C, h *discoveryHome) {
 
 func (g *gallery) discoveryHeader(c ui.C, feed *onlineFeed, hero OnlineItem) {
 	h := &feed.discovery
-	width := onlineGridWidth(c)
+	width := onlineGridWidth(c.Bounds().Width)
 	var row ui.Box
 	heroWidth := max(1, (width-12)*2/3)
 	stacked := width < 720

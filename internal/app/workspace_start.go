@@ -24,6 +24,7 @@ func (g *gallery) initializeWorkspace() {
 		g.tab = max(0, min(2, settings.LastTab))
 		g.filter = max(0, min(2, settings.Filter))
 		g.cardSize.Value = max(minCardSize, min(maxCardSize, settings.CardSize))
+		g.gridPrefs = settings.GridColumns
 		g.ascending = settings.Ascending
 		g.localScope = settings.LocalScope
 		g.syncLocal()
@@ -47,12 +48,12 @@ func (g *gallery) initializeWorkspace() {
 }
 
 func (g *gallery) watchPreferences() {
-	previous := g.cardSize.Value
+	previous, columns := g.cardSize.Value, g.gridPrefs
 	g.application.PostAfter(time.Second, func() {
 		if g.stopped {
 			return
 		}
-		if previous != g.cardSize.Value {
+		if previous != g.cardSize.Value || columns != g.gridPrefs {
 			g.persistPreferences()
 		}
 		g.watchPreferences()
@@ -76,6 +77,7 @@ func (g *gallery) closeWorkspace() {
 			s.LastTab = g.tab
 			s.Filter = g.filter
 			s.CardSize = g.cardSize.Value
+			s.GridColumns = g.gridPrefs
 			s.Ascending = g.ascending
 			s.LocalScope = g.localScope
 		})
