@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"slices"
+
 	"github.com/vivaui/viva/gfx"
 )
 
@@ -11,6 +13,7 @@ func (g *gallery) startThumbnails() {
 	g.thumbBusy = make(map[string]int)
 	g.thumbFailed = make(map[string]bool)
 	g.thumbKeys = make(map[string]string)
+	g.thumbVisible = make(map[string]bool)
 	g.thumbJobs = make(chan thumbnailJob, 128)
 	ctx, cancel := context.WithCancel(g.lifetime)
 	g.thumbCancel = cancel
@@ -42,23 +45,38 @@ func (g *gallery) startThumbnails() {
 						}
 						if err != nil {
 							g.thumbFailed[job.key] = true
-						} else {
-							g.thumbnails[job.path] = bitmap
+							return
 						}
-						g.thumbOrder = append(g.thumbOrder, job.path)
-						for len(g.thumbOrder) > 96 {
-							old := g.thumbOrder[0]
-							g.thumbOrder = g.thumbOrder[1:]
-							if old != job.path {
-								delete(g.thumbnails, old)
-								delete(g.thumbKeys, old)
-							}
-						}
+						g.cacheThumbnail(job.path, bitmap)
 					})
 				}
 			}
 		}()
 	}
+}
+
+func (g *gallery) cacheThumbnail(path string, bitmap gfx.Bitmap) {
+	g.thumbnails[path] = bitmap
+	// 同一路径更新或重新导入时只保留最新记录。
+	if i := slices.Index(g.thumbOrder, path); i >= 0 {
+		g.thumbOrder = slices.Delete(g.thumbOrder, i, i+1)
+	}
+	g.thumbOrder = append(g.thumbOrder, path)
+	// 小卡片在高分屏上可能一屏超过 96 张。只淘汰离开当前布局的图片，
+	// 留一部分余量供反向拖动复用，缩放本身不清空缓存。
+	excess := len(g.thumbOrder) - max(96, len(g.thumbVisible)+16)
+	if excess <= 0 {
+		return
+	}
+	g.thumbOrder = slices.DeleteFunc(g.thumbOrder, func(old string) bool {
+		if excess == 0 || g.thumbVisible[old] || g.thumbPending[g.thumbKeys[old]] {
+			return false
+		}
+		delete(g.thumbnails, old)
+		delete(g.thumbKeys, old)
+		excess--
+		return true
+	})
 }
 
 func (g *gallery) enqueueThumbnail(job thumbnailJob) {
@@ -82,6 +100,7 @@ func (g *gallery) scheduleThumbnail(job thumbnailJob) {
 	if g.thumbJobs == nil || g.stopped || g.thumbFailed[job.key] || (g.deleting && job.path == g.deletionTarget.path) {
 		return
 	}
+	g.thumbVisible[job.path] = true
 	if g.thumbKeys[job.path] == job.key && (g.thumbPending[job.key] || g.thumbnails[job.path].Pix != nil) {
 		return
 	}

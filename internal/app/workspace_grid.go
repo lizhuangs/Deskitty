@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
@@ -20,8 +21,49 @@ const (
 	workspaceScrollbarWidth = 7
 )
 
-func (g *gallery) sizeSlider(c ui.C) ui.Box {
-	return ui.Slider(c, &g.cardSize).Range(minCardSize, maxCardSize).Step(1).Label(tr("卡片大小"))
+func cardWidth(size float32) float32 {
+	return 140 + (size-minCardSize)*6
+}
+
+func gridColumns(available, size float32) int {
+	return max(1, int((available+10)/(cardWidth(size)+10)))
+}
+
+func gridCardSize(available float32, columns int) float32 {
+	if columns >= gridColumns(available, minCardSize) {
+		return minCardSize
+	}
+	if columns <= gridColumns(available, maxCardSize) {
+		return maxCardSize
+	}
+	// 取当前列数对应区间的中点，避免浮点舍入导致少排一列。
+	return minCardSize + ((available+10)/(float32(columns)+0.5)-150)/6
+}
+
+func (g *gallery) sizeSlider(c ui.C) {
+	label := tr("卡片大小")
+	if g.tab == 0 && g.searchPage == nil {
+		ui.Text(c, label)
+		ui.Slider(c, &g.cardSize).Range(minCardSize, maxCardSize).Label(label).FillWidth()
+		return
+	}
+
+	// 在线网格会铺满整行，按列数均分滑轨，避免大图端大片区间没有变化。
+	available := onlineGridWidth(c)
+	most, least := gridColumns(available, minCardSize), gridColumns(available, maxCardSize)
+	columns := gridColumns(available, g.cardSize.Value)
+	ui.Row(c).FillWidth().Children(func() {
+		ui.Text(c, label)
+		ui.Spacer(c).Grow(1)
+		ui.Text(c, fmt.Sprintf(tr("%d 列"), columns)).Muted()
+	})
+	slider := ui.Slider(c, &g.gridSlider).Range(0, float32(most-least)).Step(1).Label(label).FillWidth().Disabled(most == least)
+	if slider.Changed() {
+		// 仍按原有尺寸单位保存，换屏后可以按目标宽度重新排版。
+		g.cardSize.Value = gridCardSize(available, most-int(g.gridSlider.Value))
+	} else {
+		g.gridSlider.Value = float32(most - columns)
+	}
 }
 
 func (g *gallery) cardIndex(key string) int {
@@ -46,11 +88,11 @@ func onlineGridWidth(c ui.C) float32 {
 }
 
 func (g *gallery) gridDimensions(c ui.C) (int, float32) {
-	width := min(140+(g.cardSize.Value-30)*420/70, onlineGridWidth(c))
+	width := min(cardWidth(g.cardSize.Value), onlineGridWidth(c))
 	columns := max(1, int((c.Bounds().Width-40)/(width+10)))
 	if g.tab != 0 || g.searchPage != nil {
 		available := onlineGridWidth(c)
-		columns = max(1, int((available+10)/(width+10)))
+		columns = gridColumns(available, g.cardSize.Value)
 		width = (available - float32(columns-1)*10) / float32(columns)
 	}
 	return columns, width

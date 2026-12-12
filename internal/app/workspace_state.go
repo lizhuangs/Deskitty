@@ -66,6 +66,7 @@ type workspaceState struct {
 	localList                             ui.ListState
 	feeds                                 [3]onlineFeed
 	directoryPickerOpen, displayOpen      bool
+	gridSlider                            ui.SliderState
 	deleteOpen, permanentDelete, deleting bool
 	deleteTarget                          picture
 	deleteError                           string
@@ -73,6 +74,7 @@ type workspaceState struct {
 	thumbPending                          map[string]bool
 	thumbKeys                             map[string]string
 	thumbOrder                            []string
+	thumbVisible                          map[string]bool
 	thumbCancel                           context.CancelFunc
 	downloadsState                        map[string]downloadStatus
 	intent                                uint64

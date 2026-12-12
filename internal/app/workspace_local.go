@@ -134,7 +134,7 @@ func (g *gallery) displayOptions(c ui.C) {
 	if button.Clicked() {
 		g.displayOpen = !g.displayOpen
 	}
-	ui.Popover(c, button, &g.displayOpen, ui.PopoverSpec{Width: 220, Align: ui.End}, func() {
+	ui.Popover(c, button, &g.displayOpen, ui.PopoverSpec{Width: 280, Align: ui.End}, func() {
 		if g.tab == 0 {
 			ui.Text(c, fmt.Sprintf(tr("%d 个素材"), len(g.pictures))).Muted()
 			order := tr("大小：从大到小")
@@ -147,8 +147,7 @@ func (g *gallery) displayOptions(c ui.C) {
 				g.persistPreferences()
 			}
 		}
-		ui.Text(c, tr("卡片大小"))
-		g.sizeSlider(c).FillWidth()
+		g.sizeSlider(c)
 	})
 }
 

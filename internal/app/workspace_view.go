@@ -19,6 +19,10 @@ var imageTabIcon = gfx.Icon{ViewBox: 24, Stroke: 1.7, Commands: []gfx.PathComman
 }}
 
 func (g *gallery) workspacePage(c ui.C) {
+	// 拖动期间保留经过的布局，反向拖回时直接复用已解码的封面。
+	if !g.displayOpen || (!g.gridSlider.Dragging() && !g.cardSize.Dragging()) {
+		clear(g.thumbVisible)
+	}
 	leading, trailing := c.TitlebarInsets()
 	width := c.Bounds().Width - leading - trailing
 	inlineNav, inlineSearch := width >= 450, width >= 720
