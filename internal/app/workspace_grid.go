@@ -71,13 +71,7 @@ func (g *gallery) onlineColumns(width float32) (columns, least, most int) {
 
 func (g *gallery) sizeSlider(c ui.C) {
 	label := tr("卡片大小")
-	if g.tab == 0 && g.searchPage == nil {
-		ui.Text(c, label)
-		ui.Slider(c, &g.cardSize).Range(minCardSize, maxCardSize).Label(label).FillWidth()
-		return
-	}
-
-	// 在线网格会铺满整行，按列数均分滑轨，避免大图端大片区间没有变化。
+	// 网格铺满整行，按列数均分滑轨。
 	columns, least, most := g.onlineColumns(c.Bounds().Width)
 	ui.Row(c).FillWidth().Children(func() {
 		ui.Text(c, label)
@@ -115,12 +109,8 @@ func onlineGridWidth(width float32) float32 {
 
 func (g *gallery) gridDimensions(c ui.C) (int, float32) {
 	available := onlineGridWidth(c.Bounds().Width)
-	if g.tab != 0 || g.searchPage != nil {
-		columns, _, _ := g.onlineColumns(c.Bounds().Width)
-		return columns, (available - float32(columns-1)*gridGap) / float32(columns)
-	}
-	width := min(cardWidth(g.cardSize.Value), available)
-	return max(1, int((c.Bounds().Width-40)/(width+gridGap))), width
+	columns, _, _ := g.onlineColumns(c.Bounds().Width)
+	return columns, (available - float32(columns-1)*gridGap) / float32(columns)
 }
 
 type gridLayout struct {

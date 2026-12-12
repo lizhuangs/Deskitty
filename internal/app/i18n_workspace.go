@@ -2,6 +2,8 @@ package app
 
 func init() {
 	registerTranslations(map[string][4]string{
+		"全选":   {"Select all", "全選", "すべて選択", "전체 선택"},
+		"取消全选": {"Deselect all", "取消全選", "すべて選択解除", "전체 선택 해제"},
 		"清空选择": {"Clear selection", "清除選取", "選択を解除", "선택 해제"},
 		"已选 %d 张壁纸，可在首页的本地目录中更改。": {"%d wallpapers selected. Edit in Local folders in the main window.", "已選 %d 張桌布，可在首頁的本機資料夾中變更。", "壁紙を %d 枚選択中です。メイン画面のローカルフォルダーで変更できます。", "배경 화면 %d개를 선택했습니다. 메인 화면의 로컬 폴더에서 변경할 수 있습니다."},
 		"用此文件夹轮换":     {"Rotate this folder", "用此資料夾輪換", "このフォルダーで切り替え", "이 폴더로 배경 화면 전환"},

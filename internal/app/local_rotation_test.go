@@ -204,6 +204,27 @@ func TestRotationPickerRetainsMissingSelection(t *testing.T) {
 	}
 }
 
+func TestLocalRotationFilteredSelection(t *testing.T) {
+	g := rotationTestGallery(t)
+	g.filter = 1
+	g.pictures = []picture{{path: "video.mp4", isVideo: true}}
+	for i := range 100 {
+		g.pictures = append(g.pictures, picture{path: fmt.Sprintf("%d.png", i)})
+	}
+	g.rotationEditor = newRotationEditor(g.library, wallpaperPreferences{}, false)
+	selected := g.rotationEditor.selected
+	selected["elsewhere.png"], selected["video.mp4"] = true, true
+	driver := workspaceTestDriver(t, g)
+	clickGalleryControl(t, driver, tr("全选"), gfx.PointerButtonPrimary)
+	if len(selected) != 102 {
+		t.Fatalf("selection missed offscreen items: %d", len(selected))
+	}
+	clickGalleryControl(t, driver, tr("取消全选"), gfx.PointerButtonPrimary)
+	if len(selected) != 2 || !selected["elsewhere.png"] || !selected["video.mp4"] {
+		t.Fatalf("filtered selection changed unrelated choices: %v", selected)
+	}
+}
+
 func TestLocalRotationWindows(t *testing.T) {
 	old := activeLanguage.Load()
 	t.Cleanup(func() { activeLanguage.Store(old) })
@@ -240,6 +261,16 @@ func TestLocalRotationWindows(t *testing.T) {
 				t.Helper()
 				clickGalleryControl(t, driver, label, gfx.PointerButtonPrimary)
 			}
+			g.gridPrefs.Normal = 5
+			click(main, tr("显示 ▾"))
+			click(main, tr("卡片大小"))
+			if err := main.Paint(); err != nil {
+				t.Fatal(err)
+			}
+			if g.gridPrefs.Normal != 3 || g.gridPositions[&g.localList].layout.columns != 3 {
+				t.Fatalf("local slider did not update columns: %+v", g.gridPrefs)
+			}
+			click(main, tr("显示 ▾"))
 			click(main, tr("全部目录")+" (3) ▾")
 			clickGalleryControl(t, main, "nature", gfx.PointerButtonSecondary)
 			click(main, tr("用此文件夹轮换"))
@@ -258,6 +289,14 @@ func TestLocalRotationWindows(t *testing.T) {
 				t.Fatalf("folder choice = %+v", p.Selection)
 			}
 			click(main, tr("选择壁纸"))
+			click(main, tr("全选"))
+			if len(g.rotationEditor.selected) != len(files) {
+				t.Fatal("select all missed wallpapers")
+			}
+			click(main, tr("取消全选"))
+			if len(g.rotationEditor.selected) != 0 {
+				t.Fatal("deselect all retained wallpapers")
+			}
 			for _, name := range []string{"0.png", "2.png"} {
 				click(main, tr("选择壁纸")+" "+name)
 			}

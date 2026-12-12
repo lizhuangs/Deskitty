@@ -142,11 +142,21 @@ func writeThumbnailSource(t *testing.T, width, height int) string {
 func TestThumbnailCoverAspectRatios(t *testing.T) {
 	for _, size := range []image.Point{{X: 720, Y: 1280}, {X: 2560, Y: 720}} {
 		g := workspaceTestGallery(t)
+		g.gridPrefs.Normal = 5
 		path := writeThumbnailSource(t, size.X, size.Y)
 		g.pictures = []picture{{path: path, name: "cover"}}
 		g.startThumbnails()
 		defer g.thumbCancel()
-		driver := workspaceTestDriver(t, g)
+		// 固定像素比例，确保测试覆盖未触及长边上限的裁切尺寸。
+		page := ui.NewPage(ui.PageConfig{View: func(c ui.C) {
+			c.Canvas().SetPixelScale(1)
+			g.page(c)
+		}})
+		driver, err := app.NewDriver(ui.Configure(page, app.Config{Width: 920, Height: 640, Invalidator: &g.wake}), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(driver.Close)
 		waitWorkspace(t, driver, func() bool { return g.thumbnails[path].Pix != nil })
 		bitmap := g.thumbnails[path]
 		width := g.thumbLimits[path]
@@ -189,6 +199,7 @@ func TestVideoCoverResolution(t *testing.T) {
 func TestThumbnailResolutionUpgrade(t *testing.T) {
 	path := writeThumbnailSource(t, 1280, 720)
 	g := workspaceTestGallery(t)
+	g.gridPrefs.Normal = 5
 	g.pictures = []picture{{path: path, name: "wide"}}
 	g.startThumbnails()
 	defer g.thumbCancel()
@@ -197,7 +208,7 @@ func TestThumbnailResolutionUpgrade(t *testing.T) {
 		c.Canvas().SetPixelScale(scale)
 		g.page(c)
 	}})
-	driver, err := app.NewDriver(ui.Configure(page, app.Config{Width: 920, Height: 640, Invalidator: &g.wake}), nil)
+	driver, err := app.NewDriver(ui.Configure(page, app.Config{Width: 880, Height: 640, Invalidator: &g.wake}), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,12 +218,13 @@ func TestThumbnailResolutionUpgrade(t *testing.T) {
 		t.Fatalf("small cover uses %d bytes, width %d, limits %v, failed %v", g.thumbBytes, g.thumbnails[path].Width, g.thumbLimits, g.thumbFailed)
 	}
 	for _, step := range []struct {
-		size, scale float32
-		width       int
-	}{{30, 2, 320}, {80, 1, 480}, {120, 1, 640}, {30, 1, 640}} {
+		columns int
+		scale   float32
+		width   int
+	}{{5, 2, 320}, {2, 1, 480}, {1, 1, 640}, {5, 1, 640}} {
 		before := g.thumbnails[path]
 		scale = step.scale
-		g.cardSize.Value = step.size
+		g.gridPrefs.Normal = step.columns
 		if err := driver.Paint(); err != nil {
 			t.Fatal(err)
 		}
@@ -220,7 +232,7 @@ func TestThumbnailResolutionUpgrade(t *testing.T) {
 			t.Fatal("old cover disappeared during resize")
 		}
 		waitWorkspace(t, driver, func() bool { return g.thumbnails[path].Width == step.width })
-		if step.size == 30 && step.scale == 1 && before.ID != g.thumbnails[path].ID {
+		if step.columns == 5 && step.scale == 1 && before.ID != g.thumbnails[path].ID {
 			t.Fatal("shrinking reloaded the cover")
 		}
 		if g.thumbBytes != int64(step.width*step.width*9/16*4) || len(g.thumbPending) != 0 {
@@ -259,7 +271,7 @@ func TestThumbnailUpgradeFailureKeepsCover(t *testing.T) {
 	g := workspaceTestGallery(t)
 	path := filepath.Join(t.TempDir(), "missing.png")
 	g.pictures = []picture{{path: path, name: "missing"}}
-	g.cardSize.Value = 120
+	g.gridPrefs.Normal = 1
 	g.startThumbnails()
 	defer g.thumbCancel()
 	key := path + ":0:0"

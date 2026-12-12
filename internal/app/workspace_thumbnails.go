@@ -57,7 +57,7 @@ func loadVideoCover(ctx context.Context, path string, target int, decode func(st
 }
 
 func (g *gallery) resizingCards() bool {
-	return g.displayOpen && (g.gridSlider.Dragging() || g.cardSize.Dragging())
+	return g.displayOpen && g.gridSlider.Dragging()
 }
 
 type thumbnailTask struct {

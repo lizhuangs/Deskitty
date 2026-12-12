@@ -128,6 +128,7 @@ func TestThumbnailGrowsWithCardSize(t *testing.T) {
 		},
 		cardSize: ui.SliderState{Value: 30},
 	}
+	g.gridPrefs.Normal = 5
 	var canvas gfx.Canvas
 	driver, err := app.NewDriver(ui.Configure(ui.NewPage(ui.PageConfig{View: g.page}), app.Config{
 		Width: 920, Height: 640,
@@ -140,7 +141,7 @@ func TestThumbnailGrowsWithCardSize(t *testing.T) {
 		t.Fatalf("expected a thumbnail, got %d images", len(canvas.Images()))
 	}
 	small := canvas.Images()[0].Bounds
-	g.cardSize.Value = 100
+	g.gridPrefs.Normal = 1
 	if err := driver.Paint(); err != nil {
 		t.Fatal(err)
 	}

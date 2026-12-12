@@ -134,7 +134,9 @@ func (g *gallery) localToolbar(c ui.C) {
 		p := g.tray.schedule.preferences
 		ui.Row(c).Items(ui.Center).Gap(6).Children(func() {
 			g.rotationEditor.folderButton(c, g.library, p)
-			if ui.Button(c, tr("选择壁纸")).Outline().Clicked() {
+			if g.rotationEditor.selected != nil && !g.rotationEditor.folders {
+				g.selectAllWallpapersButton(c)
+			} else if ui.Button(c, tr("选择壁纸")).Outline().Clicked() {
 				g.rotationEditor = newRotationEditor(g.library, p, false)
 			}
 			if p.Source == sourceLocal && p.Interval != "" {
@@ -142,6 +144,36 @@ func (g *gallery) localToolbar(c ui.C) {
 			}
 		})
 		g.rotationEditor.view(c, g.rotateSelection)
+	}
+}
+
+func (g *gallery) selectAllWallpapersButton(c ui.C) {
+	selected := g.rotationEditor.selected
+	hasMatches, allSelected := false, true
+	for _, pic := range g.pictures {
+		if g.matches(pic) {
+			hasMatches = true
+			if !selected[pic.path] {
+				allSelected = false
+				break
+			}
+		}
+	}
+	label := tr("全选")
+	if hasMatches && allSelected {
+		label = tr("取消全选")
+	}
+	if ui.Button(c.Key("select-all-wallpapers"), label).Outline().Disabled(!hasMatches).Clicked() {
+		for _, pic := range g.pictures {
+			if !g.matches(pic) {
+				continue
+			}
+			if allSelected {
+				delete(selected, pic.path)
+			} else {
+				selected[pic.path] = true
+			}
+		}
 	}
 }
 
