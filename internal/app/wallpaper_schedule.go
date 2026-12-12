@@ -6,7 +6,9 @@ import (
 	"log"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -114,7 +116,6 @@ type wallpaperSchedule struct {
 	cancel      context.CancelFunc
 	generation  uint64
 	busy        bool
-	last        string
 }
 
 func (s *wallpaperSchedule) stop() {
@@ -271,6 +272,17 @@ func (p wallpaperPreferences) rotationSources(manual bool) wallpaperPreferences 
 	return p
 }
 
+func (m *DownloadManager) rotationCandidate(item OnlineItem, active string) scheduledWallpaper {
+	key := "online:" + item.ID
+	if active != "" && filepath.Dir(active) == m.folder(item, "full") {
+		stem := strings.TrimSuffix(filepath.Base(active), filepath.Ext(active))
+		if matchesDownloadStem(stem, item.ID, fullFileKey(item)) {
+			key = "local:" + active
+		}
+	}
+	return scheduledWallpaper{key: key, online: item, dynamic: item.Type == 1}
+}
+
 func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 	if s.busy || g.applying {
 		return
@@ -278,7 +290,8 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 	ctx, cancel := context.WithCancel(g.lifetime)
 	s.cancel, s.busy = cancel, true
 	prefs, generation, intent := s.preferences.rotationSources(manual), s.generation, g.intent
-	previous, client, downloads, library := s.last, g.client, g.downloads, g.library
+	active, client, downloads, library := g.active, g.client, g.downloads, g.library
+	previous := "local:" + active
 	var items []OnlineItem
 	if prefs.includesOnline() && prefs.Favorites && g.favorites != nil {
 		if prefs.Dynamic || !prefs.Static {
@@ -309,7 +322,7 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 		if downloads != nil {
 			for _, item := range items {
 				if item.ID != "" {
-					candidates = append(candidates, scheduledWallpaper{key: "online:" + item.ID, online: item, dynamic: item.Type == 1})
+					candidates = append(candidates, downloads.rotationCandidate(item, active))
 				}
 			}
 		}
@@ -331,12 +344,9 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 				return
 			}
 			s.cancel, s.busy = nil, false
-			finish := func(err error) {
+			finish := func(error) {
 				if generation != s.generation || g.stopped {
 					return
-				}
-				if err == nil && g.intent == intent {
-					s.last = item.key
 				}
 				if manual {
 					s.arm(g)

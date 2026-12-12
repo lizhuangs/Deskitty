@@ -109,3 +109,13 @@ func TestWallpaperHistoryNavigation(t *testing.T) {
 		t.Fatal("new wallpaper retained obsolete forward history")
 	}
 }
+func TestRotationSkipsActiveDownload(t *testing.T) {
+	m := &DownloadManager{DownloadDir: t.TempDir()}
+	item := OnlineItem{ID: "123", Type: 2}
+	active := filepath.Join(m.folder(item, "full"), "sunset_123.jpg")
+	key := "local:" + active
+	items := []scheduledWallpaper{{key: key, path: active}, m.rotationCandidate(item, active), {key: "local:other"}}
+	if items[1].key != key || scheduledCandidate(items, key).key != "local:other" {
+		t.Fatal("active wallpaper can recur through the online source")
+	}
+}

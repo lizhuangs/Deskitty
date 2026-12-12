@@ -90,6 +90,11 @@ func fullFileKey(item OnlineItem) string {
 	}
 	return key
 }
+
+func matchesDownloadStem(stem, id, key string) bool {
+	return id != "" && (stem == id || strings.HasSuffix(stem, "_"+id) || strings.HasSuffix(stem, "_"+key))
+}
+
 func (m *DownloadManager) existing(item OnlineItem, purpose string) string {
 	if purpose != "full" {
 		m.cacheMu.Lock()
@@ -102,8 +107,7 @@ func (m *DownloadManager) existing(item OnlineItem, purpose string) string {
 	for _, entry := range entries {
 		name := entry.Name()
 		stem := strings.TrimSuffix(name, filepath.Ext(name))
-		matches := stem == cacheName || (purpose == "full" && item.ID != "" &&
-			(stem == item.ID || strings.HasSuffix(stem, "_"+item.ID) || strings.HasSuffix(stem, "_"+key)))
+		matches := stem == cacheName || purpose == "full" && matchesDownloadStem(stem, item.ID, key)
 		if !entry.IsDir() && matches {
 			p := filepath.Join(folder, name)
 			if validateMediaFile(p, item.Type == 1 && purpose != "cover") == nil {

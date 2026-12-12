@@ -161,7 +161,7 @@ func TestNativeTrayWallpaperCycle(t *testing.T) {
 					released = true
 				}
 				if g.active == path {
-					completed = s.last == "local:"+path && (s.stopTimer != nil) == (interval != "")
+					completed = len(g.history.entries) == 1 && g.history.entries[0].path == path && (s.stopTimer != nil) == (interval != "")
 					s.stop()
 					application.Quit()
 				} else if time.Now().After(deadline) {
