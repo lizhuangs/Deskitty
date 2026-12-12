@@ -62,7 +62,7 @@ Linux 默认路径为 `~/.cache/Deskitty/diagnostics/memory.jsonl`（遵循 `XDG
 
 ## 切换详情时窗口无响应
 
-若日志出现 `ui_unresponsive`，请先查看 `go_stacks`。如果同一 UI 线程在播放器释放期间再次进入 `previewTask.close`，可按[播放器重复关闭死锁排查步骤](../.workflow/knowhow/RCP-20261212-1515.md)核对调用栈并执行回归测试。
+若日志出现 `ui_unresponsive`，请先查看 `go_stacks`。如果同一 UI 线程在播放器释放期间再次进入 `previewTask.close`，可按[播放器重复关闭死锁排查步骤](windows-video-deadlock.md)核对调用栈并执行回归测试。
 
 ## 本地构建
 

@@ -29,7 +29,7 @@ install -d "$root/usr/bin" "$root/usr/share/applications" \
 chmod 0755 "$root/usr/bin/deskitty"
 install -m644 packaging/deskitty.desktop "$root/usr/share/applications/"
 python3 scripts/deb-icon.py > "$root/usr/share/pixmaps/deskitty-wallpaper-manager.png"
-install -m644 docs/linux-usage.md "$root/usr/share/doc/deskitty/README.md"
+install -m644 docs/development/linux-usage.md "$root/usr/share/doc/deskitty/README.md"
 install -m644 packaging/copyright "$root/usr/share/doc/deskitty/copyright"
 mapfile -t modules < <("$go_bin" list -deps -f '{{if .Module}}{{.Module.Path}}{{end}}' . | sed '/^$/d' | sort -u)
 "$go_bin" list -m -json "${modules[@]}" > "$stage/modules.json"

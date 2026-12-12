@@ -18,7 +18,7 @@
 
 脚本用 Pillow 读取图片尺寸。如果提示缺少 `PIL`，在终端运行 `python -m pip install Pillow`。
 
-旧版导出的缓存图片和移出的低分辨率静图保存在 `E:\images\DeskGo\previous-static-export-ublwftrn`。远程列表翻页和原文件下载方法见归档的 [DeskGo 壁纸保存与下载](archive/deskgo-wallpaper-notes.md)。
+旧版导出的缓存图片和移出的低分辨率静图保存在 `E:\images\DeskGo\previous-static-export-ublwftrn`。远程列表翻页和原文件下载方法见归档的 [DeskGo 壁纸保存与下载](deskgo-wallpaper-notes.md)。
 
 ## 动态壁纸首页和详情页接口
 

@@ -1,12 +1,3 @@
----
-title: Windows 切换动态壁纸详情时播放器重复关闭死锁
-type: recipe
-category: debug
-created: 2026-12-12T15:15:26+08:00
-tags: [Windows, Deskitty, AppHangB1, ui_unresponsive, previewTask, sync.Once, 重入, 死锁]
-source: acef7d7
----
-
 # Windows 切换动态壁纸详情时播放器重复关闭死锁
 
 ## 适用场景
@@ -33,4 +24,4 @@ go test ./internal/app -run 'TestPreviewWorkReentrantClose|TestDiscoveryDetailSw
 
 在交互式 Windows 桌面上，将 `DESKITTY_TEST_DESKTOP` 设为 `1`，将 `DESKITTY_TEST_LIBRARY` 指向含有 `dynamic/*.mp4` 的媒体库根目录。运行 `go test ./internal/app -run '^TestNativeDiscoveryDetailVideoPlayback$' -count=1 -v`，确认测试实际执行，连续切换 4 次后播放进度仍能推进，退出后播放器计数恢复到初始值。
 
-修复和回归测试见提交 `acef7d7`。相关日志字段见 [Windows 视频内存诊断](../../docs/windows-memory-diagnostics.md)。
+修复和回归测试见提交 `acef7d7`。相关日志字段见 [Windows 视频内存诊断](windows-memory-diagnostics.md)。

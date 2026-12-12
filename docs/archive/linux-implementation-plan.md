@@ -1,6 +1,6 @@
 # Linux 支持实施计划
 
-依据：`docs/linux-support-design.md`；用户已授权开始实施。
+依据：`docs/architecture/linux-support-design.md`；用户已授权开始实施。
 执行方式：使用 writing-plans、subagent-driven-development 技能；按模块实施并独立审查。
 
 ## 全局约束
@@ -31,9 +31,9 @@
 
 - [x] `scripts/build-deb.sh`：固定依赖构建、包目录生成、运行时依赖和 SHA-256。
 - [x] `packaging/`：桌面启动项、图标、版权说明。
-- [x] `docs/linux-usage.md`：安装、使用、卸载、支持限制和构建方法。
+- [x] `docs/development/linux-usage.md`：安装、使用、卸载、支持限制和构建方法。
 - [x] 验证包结构、动态库依赖、安装和启动；完成独立代码审查并修复问题。
-- [x] 将实际验证结果和最终产物路径写入 `docs/linux-validation.md`。
+- [x] 将实际验证结果和最终产物路径写入 `docs/development/linux-validation.md`。
 
 ## 当前发现
 
@@ -43,5 +43,5 @@
 
 ## 完成记录
 
-实际实现与验证结果见 `docs/linux-validation.md`；安装包输出至 `dist/`。
+实际实现与验证结果见 `docs/development/linux-validation.md`；安装包输出至 `dist/`。
 视频使用 FFmpeg 自定义 Decoder；动态壁纸使用 KWin 管理的桌面窗口、透明背景租约和恢复守护进程。

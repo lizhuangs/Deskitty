@@ -1,6 +1,6 @@
 # GitHub 自动构建和发布
 
-工作流定义在 [release.yml](../.github/workflows/release.yml)。日常构建和正式发版使用同一套打包步骤，触发方式决定产物显示在哪里。
+工作流定义在 [release.yml](../../.github/workflows/release.yml)。日常构建和正式发版使用同一套打包步骤，触发方式决定产物显示在哪里。
 
 | 触发方式 | 产物位置 |
 | --- | --- |
@@ -41,7 +41,7 @@
 
 ### 安装包从哪里来
 
-三个平台各构建一次。GitHub Release 发布成功后，`gitee` 任务启动一台 Ubuntu runner，用 GitHub 提供的只读令牌下载该标签的发布说明、`SHA256SUMS.txt` 和三个安装包。runner 核对每个文件的 SHA-256，再用 `GITEE_TOKEN` 上传到 Gitee。整个过程在 GitHub Actions 内完成，无需本机在线或开通 Gitee 流水线。[同步工作流](../.github/workflows/gitee-release.yml)
+三个平台各构建一次。GitHub Release 发布成功后，`gitee` 任务启动一台 Ubuntu runner，用 GitHub 提供的只读令牌下载该标签的发布说明、`SHA256SUMS.txt` 和三个安装包。runner 核对每个文件的 SHA-256，再用 `GITEE_TOKEN` 上传到 Gitee。整个过程在 GitHub Actions 内完成，无需本机在线或开通 Gitee 流水线。[同步工作流](../../.github/workflows/gitee-release.yml)
 
 ### 历史流程：按版本号同步附件
 
@@ -60,7 +60,7 @@ GitHub 使用带版本号的安装包文件名。上传到 Gitee 时，同步脚
 1. 对比 GitHub 和 Gitee 的同名标签。Gitee 缺标签时，脚本推送本次发布的标签。两端标签指向不同对象时，任务报错。
 2. 在 Gitee API 路径 `/api/v5/repos/lizhuang/Deskitty/releases` 下，用 `GET /tags/{tag}` 查询发行版。已有发行版直接复用；缺失时向发行版集合发送 `POST`，标题为 `Deskitty {tag}`，正文取自 GitHub Release。
 3. 用 `GET /{release_id}/attach_files` 列出附件，对缺少的 EXE、DEB、DMG 逐个向同一路径发送 `POST`。文件放入 multipart 表单的 `file` 字段，API 认证使用 Bearer 令牌。
-4. 对每个目标文件检查同名附件数量和字节数，再从 Gitee 返回的下载地址取回文件，与已校验的 GitHub 安装包逐个比对 SHA-256。三个文件都输出 `Verified` 后，即可使用各自的地址制作二维码。[同步脚本](../scripts/sync-gitee.ps1) · [下载二维码制作](download-qr/README.md)
+4. 对每个目标文件检查同名附件数量和字节数，再从 Gitee 返回的下载地址取回文件，与已校验的 GitHub 安装包逐个比对 SHA-256。三个文件都输出 `Verified` 后，即可使用各自的地址制作二维码。[同步脚本](../../scripts/sync-gitee.ps1) · [下载二维码制作](../download-qr/README.md)
 
 ### 重试与核验
 

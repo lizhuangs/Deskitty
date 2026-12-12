@@ -2,7 +2,7 @@
 
 日期：2026-12-03
 
-状态：用户已确认，0.3.0 已实现；验证范围见 [验收记录](local-online-validation.md)。
+状态：用户已确认，0.3.0 已实现；验证范围见 [验收记录](../development/local-online-validation.md)。
 
 ## 1. 目标与推荐方案
 
@@ -153,7 +153,7 @@ Linux 使用桌面回收站接口，Windows 使用原生 Shell 回收站能力�
 
 ### 5.1 API 与来源
 
-沿用仓库 [DeskGo 接口说明](archive/deskgo-wallpaper-notes.md) 和 Python 脚本中已使用的协议：
+沿用仓库 [DeskGo 接口说明](../archive/deskgo-wallpaper-notes.md) 和 Python 脚本中已使用的协议：
 
 | 功能 | 请求 | 关键参数/响应 |
 | --- | --- | --- |

@@ -1,10 +1,10 @@
 # 制作带橘猫 Logo 的安装包下载二维码
 
-对外分享最新版二维码。扫码直接访问 Gitee 的 `releases/download/latest/Deskitty-<平台和架构>.<扩展名>`。每个发行版使用相同的附件名，后续发版可以复用这三张图片。新发行版上传附件期间，对应链接可能短暂返回 404。[Windows 二维码](latest/windows.png) · [Linux 二维码](latest/linux.png) · [macOS 二维码](latest/macos.png) · [发版和附件校验](../github-release.md#同步到-gitee)
+对外分享最新版二维码。扫码直接访问 Gitee 的 `releases/download/latest/Deskitty-<平台和架构>.<扩展名>`。每个发行版使用相同的附件名，后续发版可以复用这三张图片。新发行版上传附件期间，对应链接可能短暂返回 404。[Windows 二维码](latest/windows.png) · [Linux 二维码](latest/linux.png) · [macOS 二维码](latest/macos.png) · [发版和附件校验](../packaging/github-release.md#同步到-gitee)
 
 ## 运行脚本
 
-长期张贴或转发时用 `latest/` 目录里的图，底部标有平台名。已经发出的旧图仍指向原来的安装包，改为分发最新版时需换发一次新版图。[固定附件名的由来](../github-release.md#新版为什么使用固定附件名)
+长期张贴或转发时用 `latest/` 目录里的图，底部标有平台名。已经发出的旧图仍指向原来的安装包，改为分发最新版时需换发一次新版图。[固定附件名的由来](../packaging/github-release.md#新版为什么使用固定附件名)
 
 | 平台 | 最新版二维码实际编码的下载地址 |
 | --- | --- |

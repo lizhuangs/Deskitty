@@ -261,7 +261,7 @@ Windows 的目标屏幕 DPI 也需换算；自定义 110% 缩放不能强行舍�
 **验证与更正**：真实接口连续三批各 24 个不同素材，共 72 项；
 原生 UI 测试动态、静态分别增长到 76 项，后续回归为 75/74 项，数量随服务端推荐变化。
 已更正此前“24 项就是全部”的记录，补充无游标批次与真实滚动测试。
-协议来源链接见 [验证记录](local-online-validation.md)，属于核对时的客户端版本，不保证永远不变。
+协议来源链接见 [验证记录](../development/local-online-validation.md)，属于核对时的客户端版本，不保证永远不变。
 
 ## 13. 问题六：图片预览连续出现两次加载提示（0.3.2）
 
@@ -348,13 +348,13 @@ DESKITTY_TEST_PREVIEW=1 scripts/go-linux.sh test -run '^TestNativeProgressivePre
 
 ## 18. 相关文档
 
-- [Linux 支持设计](linux-support-design.md)
+- [Linux 支持设计](../architecture/linux-support-design.md)
 - [Linux 实施计划](linux-implementation-plan.md)
-- [Linux 使用与打包](linux-usage.md)
-- [0.2.0 验证记录](linux-validation.md)
-- [0.2.1 输入问题修复](linux-input-fix.md)
-- [0.2.2 静态壁纸性能](linux-static-performance.md)
-- [DeskGo 接口与下载脚本](archive/deskgo-wallpaper-notes.md)
-- [本地素材库与在线壁纸方案](local-online-wallpaper-design.md)
-- [本地与在线壁纸验证记录](local-online-validation.md)
-- [图片预览与长列表导航](preview-navigation-design.md)
+- [Linux 使用与打包](../development/linux-usage.md)
+- [0.2.0 验证记录](../development/linux-validation.md)
+- [0.2.1 输入问题修复](../troubleshooting/linux-input-fix.md)
+- [0.2.2 静态壁纸性能](../troubleshooting/linux-static-performance.md)
+- [DeskGo 接口与下载脚本](deskgo-wallpaper-notes.md)
+- [本地素材库与在线壁纸方案](../architecture/local-online-wallpaper-design.md)
+- [本地与在线壁纸验证记录](../development/local-online-validation.md)
+- [图片预览与长列表导航](../architecture/preview-navigation-design.md)

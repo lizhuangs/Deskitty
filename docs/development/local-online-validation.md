@@ -19,7 +19,7 @@
 
 ## 自动化验收
 
-若推荐列表滚动两次后请求超过 3 批，参见 [Viva 推荐分页回归排查](../.workflow/knowhow/RCP-20261212-1802.md)。
+若推荐列表滚动两次后请求超过 3 批，参见 [Viva 推荐分页回归排查](../troubleshooting/viva-pagination.md)。
 
 `go test`、`go test -race`、`go vet` 与 Windows amd64 测试交叉编译。
 

@@ -1,12 +1,3 @@
----
-title: Viva 推荐列表滚动两次却请求多批数据的排查方法
-type: recipe
-category: debug
-created: 2026-12-12T18:02:43+08:00
-tags: [Deskitty, Viva, ScrollToEnd, AtEnd, ListState, TestWorkspaceRecommendationBatches, 推荐分页, 回归测试]
-source: d92d8ed
----
-
 # Viva 推荐列表滚动两次却请求多批数据的排查方法
 
 ## 识别现象

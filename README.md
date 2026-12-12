@@ -20,7 +20,7 @@ Deskitty 是一款桌面壁纸管理器，可以集中浏览多个本地目录�
 
 打开「设置 → 语言」，可在 **简体中文、English、繁體中文、日本語、한국어** 之间切换。选择立即生效，下次启动时继续使用。默认选项为「跟随系统」；系统首选语言均未匹配时使用英语。
 
-菜单、托盘操作、预览按钮和已收录的在线壁纸分类会随界面语言切换。壁纸标题、作者标签和本地文件名保留原文。开发与维护细节见[界面国际化实现与问题记录](docs/internationalization.md)。
+菜单、托盘操作、预览按钮和已收录的在线壁纸分类会随界面语言切换。壁纸标题、作者标签和本地文件名保留原文。开发与维护细节见[界面国际化实现与问题记录](docs/development/internationalization.md)。
 
 ## 使用
 
@@ -33,6 +33,8 @@ Deskitty 是一款桌面壁纸管理器，可以集中浏览多个本地目录�
 
 ## 技术栈
 
+开发和维护可查阅[项目文档索引](docs/README.md)和[故障排查记录](docs/troubleshooting/README.md)。
+
 | 部分 | 实现 |
 | --- | --- |
 | 应用与界面 | Go 1.26 和 Viva 桌面 UI 框架。程序入口在 [main.go](main.go)，界面和壁纸管理逻辑在 [internal/app](internal/app)。Viva 依赖固定到项目使用的分支提交，见 [go.mod](go.mod)。 |
@@ -40,4 +42,4 @@ Deskitty 是一款桌面壁纸管理器，可以集中浏览多个本地目录�
 | 系统集成 | Windows 通过 Win32 将视频窗口挂到 Explorer 桌面层。Deepin 使用 X11、DDE 和 FFmpeg 实现动态壁纸。macOS 通过 CGO 调用 AppKit 设置桌面背景，并用 AVFoundation 生成视频缩略图。 |
 | 构建与发布 | GitHub Actions 按正式 Git 标签构建 Windows、Linux 和 macOS 安装包，同时发布 SHA-256 校验文件。 |
 
-Linux 环境与依赖见 [Deepin 使用说明](docs/linux-usage.md)。本地打包与发布步骤见 [Windows 安装包打包说明](docs/windows-packaging.md) 和 [GitHub 自动构建和发布](docs/github-release.md)。
+Linux 环境与依赖见 [Deepin 使用说明](docs/development/linux-usage.md)。本地打包与发布步骤见 [Windows 安装包打包说明](docs/packaging/windows-packaging.md) 和 [GitHub 自动构建和发布](docs/packaging/github-release.md)。
