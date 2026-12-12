@@ -1,7 +1,6 @@
 package app
 
 import (
-	"runtime"
 	"strings"
 	"testing"
 
@@ -270,9 +269,6 @@ func TestSettingsHasNoSaveButton(t *testing.T) {
 }
 
 func TestSettingsTogglePauseWhenCovered(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("Windows playback setting")
-	}
 	previous := activeLanguage.Load()
 	t.Cleanup(func() { activeLanguage.Store(previous) })
 	for _, tag := range languageChoices[1:] {
