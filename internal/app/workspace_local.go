@@ -130,7 +130,7 @@ func (g *gallery) localToolbar(c ui.C) {
 	if g.tray != nil && g.library != nil {
 		p := g.tray.schedule.preferences
 		ui.Row(c).Items(ui.Center).Gap(6).Children(func() {
-			g.rotationEditor.buttons(c, g.library, p, true)
+			g.rotationEditor.buttons(c, g.tray, p, true)
 			if p.Source == sourceLocal && p.Interval != "" {
 				ui.Text(c, fmt.Sprintf(tr("正在轮换：%s"), rotationSummary(p))).Ellipsis().Grow(1)
 			}

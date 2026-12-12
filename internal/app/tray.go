@@ -285,7 +285,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 											draft.Selection = nil
 											editor = rotationEditor{}
 										}
-										editor.buttons(c, t.gallery.library, draft, false)
+										editor.buttons(c, t, draft, false)
 									})
 									editor.view(c, false, func(sel *rotationSelection) {
 										draft.Selection = sel

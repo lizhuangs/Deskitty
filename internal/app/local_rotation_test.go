@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -132,6 +133,71 @@ func TestLocalRotationSupersededByManualApply(t *testing.T) {
 	}
 }
 
+func waitRotationRow(t *testing.T, driver *app.Driver, path string) {
+	t.Helper()
+	waitWorkspace(t, driver, func() bool {
+		for _, hit := range driver.Snapshot().Hits {
+			if hit.Label == path && !hit.IsLabel && !hit.ID.IsZero() {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func TestRotationPickerDoesNotBlockOnIndex(t *testing.T) {
+	g := rotationTestGallery(t)
+	tray := g.tray
+	tray.palette = windowTheme("light").palette()
+	tray.schedule.preferences = wallpaperPreferences{Source: sourceLocal, Static: true}
+	entries := make([]libraryEntry, 20000)
+	for i := range entries {
+		entries[i].Path = fmt.Sprintf("%05d.png", i)
+	}
+	g.library.entries["folder"] = entries
+	driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{
+		Width: 820, Height: 720, Invalidator: &tray.settingsWake,
+	}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(driver.Close)
+	click := func(label string) { clickGalleryControl(t, driver, tr(label), gfx.PointerButtonPrimary) }
+	// 模拟正在写入索引。超时仅用于防止同步读取导致测试死锁。
+	g.library.mu.Lock()
+	timeout := time.AfterFunc(2*time.Second, g.library.mu.Unlock)
+	click("选择壁纸")
+	click("取消")
+	click("选择壁纸")
+	if !timeout.Stop() {
+		t.Fatal("opening the picker blocked the UI on the index lock")
+	}
+	g.library.mu.Unlock()
+	waitRotationRow(t, driver, entries[0].Path)
+	click(entries[0].Path)
+	click(fmt.Sprintf(tr("使用所选项（%d）"), 1))
+	sel := tray.schedule.preferences.Selection
+	if sel == nil || !slices.Equal(sel.Paths, []string{entries[0].Path}) {
+		t.Fatalf("unexpected selection: %+v", sel)
+	}
+}
+
+func TestRotationPickerRetainsMissingSelection(t *testing.T) {
+	l := &localLibrary{entries: map[string][]libraryEntry{
+		"folder": {{Path: "one.png"}, {Path: "two.png", Size: 2}},
+		"nested": {{Path: "one.png"}},
+	}}
+	p := wallpaperPreferences{Selection: &rotationSelection{Paths: []string{"one.png", "missing.png"}}}
+	editor := newRotationEditor(l, p, false, false)
+	if !slices.Equal(editor.paths, []string{"two.png", "one.png", "missing.png"}) {
+		t.Fatalf("unexpected picker rows: %v", editor.paths)
+	}
+	editor.toggle("missing.png")
+	if len(editor.selected) != 1 || !editor.selected["one.png"] || len(p.Selection.Paths) != 2 {
+		t.Fatalf("removing stale selection changed other choices: %v", editor.selected)
+	}
+}
+
 func TestLocalRotationWindows(t *testing.T) {
 	old := activeLanguage.Load()
 	t.Cleanup(func() { activeLanguage.Store(old) })
@@ -163,7 +229,7 @@ func TestLocalRotationWindows(t *testing.T) {
 			tray := &desktopTray{gallery: g, palette: windowTheme("light").palette()}
 			g.tray = tray
 			main := workspaceTestDriver(t, g)
-			settings, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 820, Height: 720}), nil)
+			settings, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 820, Height: 720, Invalidator: &tray.settingsWake}), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -198,6 +264,7 @@ func TestLocalRotationWindows(t *testing.T) {
 				t.Fatal(err)
 			}
 			click(settings, tr("选择壁纸"))
+			waitRotationRow(t, settings, files[0])
 			click(settings, files[0])
 			click(settings, fmt.Sprintf(tr("使用所选项（%d）"), 1))
 			reopened, err := openLocalLibrary(config, nil)

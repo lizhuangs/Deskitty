@@ -219,7 +219,6 @@ func (l *localLibrary) Snapshot(scope string) []picture {
 
 func (l *localLibrary) indexedPictures(scope string, missing map[string]bool) []picture {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	seen := make(map[string]bool)
 	result := make([]picture, 0)
 	for owner, entries := range l.entries {
@@ -241,6 +240,7 @@ func (l *localLibrary) indexedPictures(scope string, missing map[string]bool) []
 			result = append(result, picture{path: entry.Path, name: name, size: entry.Size, modified: entry.Modified, isVideo: entry.Video})
 		}
 	}
+	l.mu.Unlock()
 	sort.Slice(result, func(i, j int) bool {
 		if result[i].size == result[j].size {
 			return result[i].path < result[j].path
