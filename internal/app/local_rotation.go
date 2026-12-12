@@ -14,7 +14,6 @@ type rotationEditor struct {
 	folders  bool
 	paths    []string
 	selected map[string]bool
-	loading  <-chan rotationEditor
 	list     ui.ListState
 }
 
@@ -32,26 +31,18 @@ func rotationSummary(p wallpaperPreferences) string {
 	return strings.Join(names, ", ")
 }
 
-func newRotationEditor(l *localLibrary, p wallpaperPreferences, folders, grid bool) rotationEditor {
+func newRotationEditor(l *localLibrary, p wallpaperPreferences, folders bool) rotationEditor {
 	e := rotationEditor{folders: folders, selected: make(map[string]bool)}
 	if p.Selection != nil && p.Selection.Folders == folders {
 		for _, path := range p.Selection.Paths {
 			e.selected[path] = true
 		}
 	}
-	if !folders && grid {
+	if !folders {
 		return e
 	}
-	if folders {
-		for _, dir := range l.Settings().Directories {
-			e.paths = append(e.paths, dir.Path)
-		}
-	} else {
-		pictures := l.indexedPictures("", nil, nil)
-		e.paths = make([]string, 0, len(pictures))
-		for _, pic := range pictures {
-			e.paths = append(e.paths, pic.path)
-		}
+	for _, dir := range l.Settings().Directories {
+		e.paths = append(e.paths, dir.Path)
 	}
 	// 保留已从索引消失的选项，允许用户取消勾选。
 	if len(e.selected) > 0 {
@@ -66,23 +57,9 @@ func newRotationEditor(l *localLibrary, p wallpaperPreferences, folders, grid bo
 	return e
 }
 
-func (e *rotationEditor) buttons(c ui.C, t *desktopTray, p wallpaperPreferences, grid bool) {
-	l := t.gallery.library
+func (e *rotationEditor) folderButton(c ui.C, l *localLibrary, p wallpaperPreferences) {
 	if ui.Button(c, tr("选择文件夹")).Outline().Clicked() {
-		*e = newRotationEditor(l, p, true, grid)
-	}
-	if ui.Button(c, tr("选择壁纸")).Outline().Disabled(e.loading != nil).Clicked() {
-		if grid {
-			*e = newRotationEditor(l, p, false, true)
-			return
-		}
-		// 每次打开使用独立通道，取消或切换模式后旧结果自动失效。
-		ready := make(chan rotationEditor, 1)
-		*e = rotationEditor{loading: ready}
-		go func() {
-			ready <- newRotationEditor(l, p, false, false)
-			t.settingsWake.Invalidate()
-		}()
+		*e = newRotationEditor(l, p, true)
 	}
 }
 
@@ -94,23 +71,11 @@ func (e *rotationEditor) toggle(path string) {
 	}
 }
 
-func (e *rotationEditor) view(c ui.C, grid bool, apply func(*rotationSelection)) {
-	if e.loading != nil {
-		select {
-		case loaded := <-e.loading:
-			*e = loaded
-		default:
-			ui.Text(c, tr("正在加载…"))
-			if ui.Button(c, tr("取消")).Ghost().Clicked() {
-				*e = rotationEditor{}
-			}
-			return
-		}
-	}
+func (e *rotationEditor) view(c ui.C, apply func(*rotationSelection)) {
 	if e.selected == nil {
 		return
 	}
-	if e.folders || !grid {
+	if e.folders {
 		ui.List(c, &e.list, len(e.paths), func(row ui.ListRow) {
 			path := e.paths[row.Index]
 			row.Element.Children(func() {
@@ -131,6 +96,9 @@ func (e *rotationEditor) view(c ui.C, grid bool, apply func(*rotationSelection))
 			sort.Strings(sel.Paths)
 			*e = rotationEditor{}
 			apply(sel)
+		}
+		if !e.folders && ui.Button(c, tr("清空选择")).Ghost().Disabled(len(e.selected) == 0).Clicked() {
+			clear(e.selected)
 		}
 		if ui.Button(c, tr("取消")).Ghost().Clicked() {
 			*e = rotationEditor{}

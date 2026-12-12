@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"slices"
 	"time"
@@ -281,15 +282,19 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 									})
 								})
 								if draft.Source == sourceLocal && t.gallery != nil && t.gallery.library != nil {
-									ui.Wrap(c, rotationSummary(draft))
+									if draft.Selection != nil && !draft.Selection.Folders {
+										ui.Wrap(c, fmt.Sprintf(tr("已选 %d 张壁纸，可在首页的本地目录中更改。"), len(draft.Selection.Paths)))
+									} else {
+										ui.Wrap(c, rotationSummary(draft))
+									}
 									ui.Row(c).Gap(4).Children(func() {
-										if ui.Button(c, tr("全部目录")).Outline().Clicked() {
+										if draft.Selection != nil && ui.Button(c, tr("全部目录")).Outline().Clicked() {
 											draft.Selection = nil
 											editor = rotationEditor{}
 										}
-										editor.buttons(c, t, draft, false)
+										editor.folderButton(c, t.gallery.library, draft)
 									})
-									editor.view(c, false, draft.selectLocalRotation)
+									editor.view(c, draft.selectLocalRotation)
 								}
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
 									ui.Text(c, tr("壁纸类型")).Width(96)

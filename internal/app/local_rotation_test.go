@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -134,18 +133,6 @@ func TestLocalRotationSupersededByManualApply(t *testing.T) {
 	}
 }
 
-func waitRotationRow(t *testing.T, driver *app.Driver, path string) {
-	t.Helper()
-	waitWorkspace(t, driver, func() bool {
-		for _, hit := range driver.Snapshot().Hits {
-			if hit.Label == path && !hit.IsLabel && !hit.ID.IsZero() {
-				return true
-			}
-		}
-		return false
-	})
-}
-
 func rotationSettingsDriver(t *testing.T, tray *desktopTray) *app.Driver {
 	t.Helper()
 	tray.palette = windowTheme("light").palette()
@@ -162,17 +149,13 @@ func rotationSettingsDriver(t *testing.T, tray *desktopTray) *app.Driver {
 func TestSettingsManualRotationTypes(t *testing.T) {
 	g := rotationTestGallery(t)
 	g.tray.schedule.preferences = wallpaperPreferences{Source: sourceLocal, Static: true}
-	g.library.entries["folder"] = []libraryEntry{{Path: "movie.MP4", Video: true}}
+	p := g.tray.schedule.preferences
+	p.selectLocalRotation(&rotationSelection{Paths: []string{"movie.MP4"}})
+	if err := g.tray.saveWallpaper(p); err != nil {
+		t.Fatal(err)
+	}
 	driver := rotationSettingsDriver(t, g.tray)
 	click := func(label string) { clickGalleryControl(t, driver, label, gfx.PointerButtonPrimary) }
-	click(tr("选择壁纸"))
-	waitRotationRow(t, driver, "movie.MP4")
-	click("movie.MP4")
-	click(fmt.Sprintf(tr("使用所选项（%d）"), 1))
-	p := g.library.Settings().Wallpaper
-	if p.Interval != "" || !p.Dynamic || !p.Static || p.Selection == nil {
-		t.Fatalf("settings excluded the selected video or changed the schedule: %+v", p)
-	}
 	click(tr("静态壁纸"))
 	p = g.library.Settings().Wallpaper
 	if p.Static || !p.Dynamic || p.Interval != "" {
@@ -212,46 +195,9 @@ func TestLocalRotationDoesNotRescanUnrelatedFolders(t *testing.T) {
 	}
 }
 
-func TestRotationPickerDoesNotBlockOnIndex(t *testing.T) {
-	g := rotationTestGallery(t)
-	tray := g.tray
-	tray.schedule.preferences = wallpaperPreferences{Source: sourceLocal, Static: true}
-	entries := make([]libraryEntry, 20000)
-	for i := range entries {
-		entries[i].Path = fmt.Sprintf("%05d.png", i)
-	}
-	g.library.entries["folder"] = entries
-	driver := rotationSettingsDriver(t, tray)
-	click := func(label string) { clickGalleryControl(t, driver, tr(label), gfx.PointerButtonPrimary) }
-	// 模拟正在写入索引。超时仅用于防止同步读取导致测试死锁。
-	g.library.mu.Lock()
-	timeout := time.AfterFunc(2*time.Second, g.library.mu.Unlock)
-	click("选择壁纸")
-	click("取消")
-	click("选择壁纸")
-	if !timeout.Stop() {
-		t.Fatal("opening the picker blocked the UI on the index lock")
-	}
-	g.library.mu.Unlock()
-	waitRotationRow(t, driver, entries[0].Path)
-	click(entries[0].Path)
-	click(fmt.Sprintf(tr("使用所选项（%d）"), 1))
-	sel := tray.schedule.preferences.Selection
-	if sel == nil || !slices.Equal(sel.Paths, []string{entries[0].Path}) {
-		t.Fatalf("unexpected selection: %+v", sel)
-	}
-}
-
 func TestRotationPickerRetainsMissingSelection(t *testing.T) {
-	l := &localLibrary{entries: map[string][]libraryEntry{
-		"folder": {{Path: "one.png"}, {Path: "two.png", Size: 2}},
-		"nested": {{Path: "one.png"}},
-	}}
 	p := wallpaperPreferences{Selection: &rotationSelection{Paths: []string{"one.png", "missing.png"}}}
-	editor := newRotationEditor(l, p, false, false)
-	if !slices.Equal(editor.paths, []string{"two.png", "one.png", "missing.png"}) {
-		t.Fatalf("unexpected picker rows: %v", editor.paths)
-	}
+	editor := newRotationEditor(nil, p, false)
 	editor.toggle("missing.png")
 	if len(editor.selected) != 1 || !editor.selected["one.png"] || len(p.Selection.Paths) != 2 {
 		t.Fatalf("removing stale selection changed other choices: %v", editor.selected)
@@ -319,10 +265,25 @@ func TestLocalRotationWindows(t *testing.T) {
 			if err := settings.Paint(); err != nil {
 				t.Fatal(err)
 			}
-			click(settings, tr("选择壁纸"))
-			waitRotationRow(t, settings, files[0])
-			click(settings, files[0])
-			click(settings, fmt.Sprintf(tr("使用所选项（%d）"), 1))
+			for _, hit := range settings.Snapshot().Hits {
+				if hit.Label == tr("选择壁纸") || slices.Contains(files, hit.Label) {
+					t.Fatalf("settings exposed wallpaper picker: %q", hit.Label)
+				}
+			}
+			want := fmt.Sprintf(tr("已选 %d 张壁纸，可在首页的本地目录中更改。"), 2)
+			found := false
+			for _, run := range settings.Snapshot().Texts {
+				if run.Value == want {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("missing selection summary %q", want)
+			}
+			click(main, tr("选择壁纸"))
+			click(main, tr("清空选择"))
+			click(main, tr("选择壁纸")+" 2.png")
+			click(main, fmt.Sprintf(tr("使用所选项（%d）"), 1))
 			reopened, err := openLocalLibrary(config, nil)
 			if err != nil {
 				t.Fatal(err)
