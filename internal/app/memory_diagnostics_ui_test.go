@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -19,8 +20,9 @@ func TestMemoryDiagnosticsControlsToggleAndClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	enabled, message := true, ""
+	queue := make(chan func(), 1)
 	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) {
-		memoryDiagnosticsSettings(c, &enabled, &message)
+		memoryDiagnosticsSettings(c, &enabled, &message, func(fn func()) bool { queue <- fn; return true })
 	}})
 	driver, err := app.NewDriver(ui.Configure(page, app.Config{Width: 540, Height: 580}), nil)
 	if err != nil {
@@ -32,6 +34,12 @@ func TestMemoryDiagnosticsControlsToggleAndClear(t *testing.T) {
 		t.Fatal("checkbox must allow turning diagnostics off")
 	}
 	clickGalleryControl(t, driver, "清除诊断日志", gfx.PointerButtonPrimary)
+	select {
+	case apply := <-queue:
+		apply()
+	case <-time.After(time.Second):
+		t.Fatal("clear did not post a result")
+	}
 	if !strings.Contains(message, "已清除") {
 		t.Fatalf("clear feedback: %s", message)
 	}

@@ -16,7 +16,6 @@ type processMemoryCounters struct {
 }
 
 func appendProcessMemory(fields map[string]any) {
-	fields["desktop_players"], fields["preview_players"] = activeDesktopVideoPlayers.Load(), activePreviewPlayers.Load()
 	counters := processMemoryCounters{}
 	counters.Size = uint32(unsafe.Sizeof(counters))
 	ok, _, err := getProcessMemoryInfo.Call(uintptr(windows.CurrentProcess()), uintptr(unsafe.Pointer(&counters)), uintptr(counters.Size))

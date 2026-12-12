@@ -8,7 +8,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sync/atomic"
 	"time"
 
@@ -410,9 +409,7 @@ func Run(version string) {
 	watchContext, stopWatch := context.WithCancel(context.Background())
 	defer stopWatch()
 	if err := app.RunApplication(func(application *app.Application) error {
-		if runtime.GOOS == "windows" {
-			go watchUIResponsiveness(watchContext, application.Post)
-		}
+		go watchUIResponsiveness(watchContext, application.Post)
 		g.application = application
 		openPreview := func(path string, isVideo bool) {
 			g.previewPath = path

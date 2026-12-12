@@ -257,7 +257,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 							ui.Text(c, tr("外观主题"))
 							t.themePreviews(c)
 						case "诊断":
-							memoryDiagnosticsSettings(c, &diagnosticsEnabled, &message)
+							memoryDiagnosticsSettings(c, &diagnosticsEnabled, &message, t.settingsWake.Post)
 						case "壁纸切换":
 							ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
 								ui.Checkbox(c, &enabled, tr("自动切换壁纸"))

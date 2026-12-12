@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -25,11 +26,21 @@ func startMemoryDiagnostics() func() {
 	if err != nil {
 		return func() {}
 	}
-	dir := filepath.Join(base, "Deskitty", "diagnostics")
+	return startDiagnosticWriter(filepath.Join(base, "Deskitty", "diagnostics", "memory.jsonl"))
+}
+
+type diagnosticEvent struct {
+	fields     map[string]any
+	generation uint64
+}
+
+func startDiagnosticWriter(path string) func() {
+	queue := make(chan diagnosticEvent, 64)
 	memoryDiagnostics.Lock()
-	memoryDiagnostics.path = filepath.Join(dir, "memory.jsonl")
+	memoryDiagnostics.path = path
+	memoryDiagnostics.queue = queue
 	memoryDiagnostics.Unlock()
-	stop, done := make(chan struct{}), make(chan struct{})
+	done := make(chan struct{})
 	recordMemoryDiagnostic("startup", nil)
 	go func() {
 		defer close(done)
@@ -37,33 +48,85 @@ func startMemoryDiagnostics() func() {
 		defer ticker.Stop()
 		for {
 			select {
-			case <-stop:
-				return
+			case event, ok := <-queue:
+				if !ok {
+					return
+				}
+				writeDiagnostic(path, event)
 			case <-ticker.C:
 				recordMemoryDiagnostic("sample", nil)
 			}
 		}
 	}()
-	return func() { close(stop); <-done; recordMemoryDiagnostic("shutdown", nil) }
+	return func() {
+		memoryDiagnostics.Lock()
+		memoryDiagnostics.path = ""
+		memoryDiagnostics.queue = nil
+		close(queue)
+		memoryDiagnostics.Unlock()
+		<-done
+		memoryDiagnostics.Lock()
+		enabled, generation := !memoryDiagnostics.disabled, memoryDiagnostics.generation
+		memoryDiagnostics.Unlock()
+		if enabled {
+			writeDiagnostic(path, newDiagnosticEvent("shutdown", nil, generation))
+		}
+	}
 }
 
 func recordMemoryDiagnostic(event string, fields map[string]any) {
 	memoryDiagnostics.Lock()
-	defer memoryDiagnostics.Unlock()
-	if memoryDiagnostics.path == "" || memoryDiagnostics.disabled {
+	path, queue := memoryDiagnostics.path, memoryDiagnostics.queue
+	if path == "" || memoryDiagnostics.disabled {
+		memoryDiagnostics.Unlock()
 		return
 	}
+	// 普通采样不能占满队列，留出位置记录 UI 卡死现场。
+	if queue != nil && len(queue) >= cap(queue)-1 && event != "ui_unresponsive" {
+		memoryDiagnostics.Unlock()
+		return
+	}
+	entry := newDiagnosticEvent(event, fields, memoryDiagnostics.generation)
+	if queue != nil {
+		select {
+		case queue <- entry:
+		default:
+		}
+	}
+	memoryDiagnostics.Unlock()
+	if queue == nil {
+		writeDiagnostic(path, entry)
+	}
+}
+
+func newDiagnosticEvent(event string, fields map[string]any, generation uint64) diagnosticEvent {
+	fields = maps.Clone(fields)
 	if fields == nil {
 		fields = make(map[string]any)
 	}
+	fields["time"], fields["event"], fields["pid"] = time.Now().Format(time.RFC3339Nano), event, os.Getpid()
+	if runtime.GOOS == "windows" {
+		fields["desktop_players"], fields["preview_players"] = activeDesktopVideoPlayers.Load(), activePreviewPlayers.Load()
+	}
+	return diagnosticEvent{fields, generation}
+}
+
+func writeDiagnostic(path string, event diagnosticEvent) {
+	memoryDiagnostics.files.Lock()
+	defer memoryDiagnostics.files.Unlock()
+	memoryDiagnostics.Lock()
+	stale := event.generation != memoryDiagnostics.generation
+	memoryDiagnostics.Unlock()
+	if stale {
+		return
+	}
+	fields := event.fields
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
-	fields["time"], fields["event"], fields["pid"] = time.Now().Format(time.RFC3339Nano), event, os.Getpid()
 	fields["go_heap_alloc"], fields["go_heap_inuse"] = mem.HeapAlloc, mem.HeapInuse
 	fields["go_heap_idle"], fields["go_heap_released"] = mem.HeapIdle, mem.HeapReleased
 	fields["go_sys"], fields["gc_count"], fields["goroutines"] = mem.Sys, mem.NumGC, runtime.NumGoroutine()
 	appendProcessMemory(fields)
-	path := memoryDiagnostics.path
 	if os.MkdirAll(filepath.Dir(path), 0700) != nil {
 		return
 	}

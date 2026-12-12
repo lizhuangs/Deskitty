@@ -8,8 +8,11 @@ import (
 
 var memoryDiagnostics struct {
 	sync.Mutex
-	path     string
-	disabled bool
+	path       string
+	disabled   bool
+	queue      chan diagnosticEvent
+	files      sync.Mutex
+	generation uint64
 }
 
 func setMemoryDiagnosticsEnabled(enabled bool) {
@@ -25,13 +28,18 @@ func memoryDiagnosticsLocation() string {
 }
 
 func clearMemoryDiagnostics() error {
+	memoryDiagnostics.files.Lock()
+	defer memoryDiagnostics.files.Unlock()
 	memoryDiagnostics.Lock()
-	defer memoryDiagnostics.Unlock()
-	if memoryDiagnostics.path == "" {
+	path := memoryDiagnostics.path
+	// 已排队的旧事件不能在清除后重新生成日志。
+	memoryDiagnostics.generation++
+	memoryDiagnostics.Unlock()
+	if path == "" {
 		return errors.New(tr("日志位置不可用"))
 	}
-	archives, result := diagnosticArchives(memoryDiagnostics.path)
-	paths := []string{memoryDiagnostics.path}
+	archives, result := diagnosticArchives(path)
+	paths := []string{path}
 	for _, archive := range archives {
 		paths = append(paths, archive.path)
 	}
