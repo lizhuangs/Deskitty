@@ -2,6 +2,28 @@ package app
 
 import "testing"
 
+func TestDisplayLayout(t *testing.T) {
+	layout := displayLayout()
+	if len(layout) == 0 {
+		t.Skip("no interactive display")
+	}
+	for _, rect := range layout {
+		if rect.left >= rect.right || rect.top >= rect.bottom {
+			t.Fatalf("invalid monitor bounds: %+v", rect)
+		}
+	}
+}
+
+func TestIndependentDisplayPause(t *testing.T) {
+	game := monitorRect{0, 0, 1920, 1080}
+	for _, work := range []monitorRect{{0, 0, 1920, 1040}, {-1920, 0, 0, 1040}} {
+		covered := func() bool { return coversWorkArea(game, work) }
+		if shouldPauseWallpaper(false, true, covered) != (work.left == 0) || !shouldPauseWallpaper(true, false, covered) {
+			t.Fatalf("incorrect playback policy for display %+v", work)
+		}
+	}
+}
+
 func TestOpaqueLayer(t *testing.T) {
 	if !opaqueLayer(2, 255) || opaqueLayer(2, 254) || opaqueLayer(3, 255) || opaqueLayer(0, 255) {
 		t.Fatal("only a fully opaque alpha layer without a color key should block playback")

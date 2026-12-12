@@ -159,7 +159,9 @@ func (g *gallery) startDesktopPreview(video bool, resolve func(context.Context) 
 				return
 			}
 			trial.closeLayer = layer.Close
-			ready(attachDesktopWindow(namedWindow("", title), host))
+			width, _, _ := getMetric.Call(0)
+			height, _, _ := getMetric.Call(1)
+			ready(attachDesktopWindow(namedWindow("", title), host, monitorRect{right: int32(width), bottom: int32(height)}))
 		})
 	}()
 }

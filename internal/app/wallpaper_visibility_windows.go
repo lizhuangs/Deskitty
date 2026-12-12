@@ -36,12 +36,6 @@ func desktopInactive() bool {
 	return ok != 0 && input == 0
 }
 
-func wallpaperHidden(window, host uintptr, pauseWhenCovered bool) bool {
-	return shouldPauseWallpaper(desktopInactive(), pauseWhenCovered, func() bool {
-		return wallpaperMonitorCovered(window, host)
-	})
-}
-
 func shouldPauseWallpaper(desktopInactive, pauseWhenCovered bool, covered func() bool) bool {
 	return desktopInactive || pauseWhenCovered && covered()
 }

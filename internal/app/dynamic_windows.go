@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -33,6 +34,11 @@ var (
 	windowVisible   = user32.NewProc("IsWindowVisible")
 	sendTimeout     = user32.NewProc("SendMessageTimeoutW")
 	desktopWindowID atomic.Uint64
+	enumDisplays    = user32.NewProc("EnumDisplayMonitors")
+	collectDisplay  = windows.NewCallback(func(_, _ uintptr, rect *monitorRect, monitors *[]monitorRect) uintptr {
+		*monitors = append(*monitors, *rect)
+		return 1
+	})
 )
 
 const (
@@ -131,9 +137,26 @@ func desktopHost() uintptr {
 	return findDesktopHost()
 }
 
-func attachDesktopWindow(window, host uintptr) error {
-	origin, width, height, ok := primaryArea(host)
-	if !ok || processOf(window) != uint32(os.Getpid()) || processOf(host) == 0 {
+func displayLayout() []monitorRect {
+	var monitors []monitorRect
+	ok, _, _ := enumDisplays.Call(0, 0, collectDisplay, uintptr(unsafe.Pointer(&monitors)))
+	if ok == 0 {
+		return nil
+	}
+	slices.SortFunc(monitors, func(a, b monitorRect) int {
+		if a.left != b.left {
+			return int(a.left) - int(b.left)
+		}
+		return int(a.top) - int(b.top)
+	})
+	return slices.Compact(monitors)
+}
+
+func attachDesktopWindow(window, host uintptr, rect monitorRect) error {
+	origin := nativePoint{rect.left, rect.top}
+	width, height := uintptr(rect.right-rect.left), uintptr(rect.bottom-rect.top)
+	ok, _, _ := screenToClient.Call(host, uintptr(unsafe.Pointer(&origin)))
+	if ok == 0 || processOf(window) != uint32(os.Getpid()) || processOf(host) == 0 {
 		return errors.New("invalid desktop host or playback window")
 	}
 	style, _, _ := getWindowLong.Call(window, windowStyle)
@@ -157,6 +180,9 @@ func attachDesktopWindow(window, host uintptr) error {
 }
 
 type desktopVideo struct {
+	layout          []monitorRect
+	rect            monitorRect
+	secondary       []*desktopVideo
 	window          *app.Window
 	player          *video.Player
 	handle, host    uintptr
@@ -167,7 +193,13 @@ type desktopVideo struct {
 }
 
 func (session *desktopVideo) close() {
-	if session == nil || session.closing || session.closed {
+	if session == nil {
+		return
+	}
+	for _, output := range session.secondary {
+		output.close()
+	}
+	if session.closing || session.closed {
 		return
 	}
 	session.closing = true
@@ -176,6 +208,18 @@ func (session *desktopVideo) close() {
 }
 
 func (session *desktopVideo) healthy() bool {
+	if session == nil || !slices.Equal(session.layout, displayLayout()) {
+		return false
+	}
+	for _, output := range session.secondary {
+		if !output.outputHealthy() {
+			return false
+		}
+	}
+	return session.outputHealthy()
+}
+
+func (session *desktopVideo) outputHealthy() bool {
 	if session == nil || session.window.Closed() || parentOf(session.handle) != session.host ||
 		processOf(session.handle) != uint32(os.Getpid()) || session.player.Err() != nil {
 		return false
@@ -186,7 +230,17 @@ func (session *desktopVideo) healthy() bool {
 
 func (g *gallery) updatePlaybackVisibility(session *desktopVideo) {
 	pauseWhenCovered := g.library == nil || !g.library.Settings().Wallpaper.KeepPlayingWhenCovered
-	hidden := wallpaperHidden(session.handle, session.host, pauseWhenCovered)
+	locked := desktopInactive()
+	session.updateVisibility(locked, pauseWhenCovered)
+	for _, output := range session.secondary {
+		output.updateVisibility(locked, pauseWhenCovered)
+	}
+}
+
+func (session *desktopVideo) updateVisibility(locked, pauseWhenCovered bool) {
+	hidden := shouldPauseWallpaper(locked, pauseWhenCovered, func() bool {
+		return wallpaperMonitorCovered(session.handle, session.host)
+	})
 	if hidden != session.pausedHidden {
 		if hidden {
 			session.player.Pause()
@@ -202,13 +256,35 @@ func openDesktopVideo(application *app.Application, path string) (*desktopVideo,
 	if host == 0 {
 		return nil, errors.New("Explorer background WorkerW was not found")
 	}
+	layout := displayLayout()
+	if len(layout) == 0 {
+		return nil, errors.New("no desktop displays found")
+	}
+	var session *desktopVideo
+	for _, rect := range layout {
+		output, err := openVideoOutput(application, path, host, rect)
+		if err != nil {
+			session.close()
+			return nil, err
+		}
+		if session == nil {
+			session = output
+			session.layout = layout
+		} else {
+			session.secondary = append(session.secondary, output)
+		}
+	}
+	return session, nil
+}
+
+func openVideoOutput(application *app.Application, path string, host uintptr, rect monitorRect) (*desktopVideo, error) {
 	recordMemoryDiagnostic("video_open_begin", map[string]any{"file": filepath.Base(path)})
 	player, err := video.Open(path)
 	if err != nil {
 		recordMemoryDiagnostic("video_open_failed", map[string]any{"error": err.Error()})
 		return nil, err
 	}
-	session := &desktopVideo{player: player, host: host}
+	session := &desktopVideo{player: player, host: host, rect: rect}
 	activeDesktopVideoPlayers.Add(1)
 	closePlayer := sync.OnceFunc(func() {
 		player.Close()
@@ -259,9 +335,11 @@ func openDesktopVideo(application *app.Application, path string) (*desktopVideo,
 }
 
 func (session *desktopVideo) waitAndAttach(application *app.Application, done func(error)) {
+	outputs := append([]*desktopVideo{session}, session.secondary...)
 	deadline := time.Now().Add(8 * time.Second)
 	var check func()
 	check = func() {
+		session := outputs[0]
 		switch {
 		case session.window.Closed():
 			done(errors.New("wallpaper window closed while loading"))
@@ -270,7 +348,13 @@ func (session *desktopVideo) waitAndAttach(application *app.Application, done fu
 		case session.frames != 0 && session.player.State() == video.Ready:
 			width, height := session.player.Size()
 			recordMemoryDiagnostic("video_ready", map[string]any{"handle": session.handle, "width": width, "height": height})
-			done(attachDesktopWindow(session.handle, session.host))
+			err := attachDesktopWindow(session.handle, session.host, session.rect)
+			outputs = outputs[1:]
+			if err != nil || len(outputs) == 0 {
+				done(err)
+				return
+			}
+			check()
 		case time.Now().After(deadline):
 			done(errors.New("video did not start within 8 seconds"))
 		default:
