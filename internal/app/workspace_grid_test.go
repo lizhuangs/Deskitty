@@ -72,6 +72,45 @@ func TestGridKeepsItemWhileResizing(t *testing.T) {
 	}
 }
 
+func TestGridKeepsLowerCardInShortWindow(t *testing.T) {
+	g := workspaceTestGallery(t)
+	g.tab = 1
+	feed := &g.feeds[1]
+	feed.loaded, feed.discovery.started, feed.discovery.useFeedHeroes = true, true, true
+	for i := range 200 {
+		feed.items = append(feed.items, OnlineItem{ID: fmt.Sprint(i+1), Title: fmt.Sprintf("card-%d", i), Type: 1})
+	}
+	g.cardSize.Value = gridCardSize(1869, 4)
+	driver := workspaceTestDriver(t, g)
+	if err := driver.Resize(1920, 420); err != nil {
+		t.Fatal(err)
+	}
+	paint := func() {
+		t.Helper()
+		for range 10 {
+			if err := driver.Paint(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	paint()
+	feed.lists[0].ScrollTo(10, ui.ListStart)
+	// 第 40 号素材由行首变成叠放的下图，最后再回到原来的行。
+	for _, columns := range []int{4, 3, 4} {
+		g.cardSize.Value = gridCardSize(1869, columns)
+		paint()
+		visible := false
+		for _, hit := range driver.Snapshot().Hits {
+			if hit.Label == tr("预览 ")+"card-40" && hit.Bounds.Y < 420 && hit.Bounds.Bottom() > 100 {
+				visible = true
+			}
+		}
+		if !visible {
+			t.Fatalf("card-40 outside viewport at %d columns", columns)
+		}
+	}
+}
+
 func TestGridCardSizeRoundTrip(t *testing.T) {
 	for _, available := range []float32{1, 269, 814, 1485.5, 1869, 3021, 3789, 7629} {
 		least, most := gridColumns(available, maxCardSize), gridColumns(available, minCardSize)

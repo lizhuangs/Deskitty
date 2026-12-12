@@ -128,11 +128,26 @@ func (l gridLayout) itemRow(item int) int {
 	return sort.Search(l.rows, func(row int) bool { return l.firstItem(row) > item }) - 1
 }
 
+func (l gridLayout) lowerCard(row, item int) bool {
+	index := row - l.headers
+	if index < 0 || index >= 2*l.groups || index%2 == 0 {
+		return false
+	}
+	slot := item - l.firstItem(row)
+	// 大图交替放在左端和右端，去掉它后，奇数位是下方的小图。
+	if index/2%2 == 1 {
+		slot--
+	}
+	return slot >= 0 && slot%2 == 1
+}
+
 type gridPosition struct {
 	layout   gridLayout
 	offset   float32
+	viewport float32
 	anchor   int
 	anchored bool
+	alignEnd bool
 }
 
 func (p *gridPosition) reflow(state *ui.ListState, next gridLayout, count int) bool {
@@ -155,10 +170,20 @@ func (p *gridPosition) reflow(state *ui.ListState, next gridLayout, count int) b
 			return false
 		}
 		p.anchor = old.firstItem(row)
+		if old.lowerCard(row, p.anchor+1) && p.offset-state.RowOffset(row) >= old.width*9/16 {
+			p.anchor++
+		}
 		p.anchored = true
 	}
 	// 连续缩放时复用最初的素材序号，避免每次向行首取整而逐渐漂移。
-	state.ScrollTo(next.itemRow(min(p.anchor, count-1)), ui.ListStart)
+	item := min(p.anchor, count-1)
+	row := next.itemRow(item)
+	p.alignEnd = next.lowerCard(row, item) && (2*next.width+10)*9/16+10 > p.viewport
+	if p.alignEnd {
+		state.ScrollTo(row, ui.ListEnd)
+	} else {
+		state.ScrollTo(row, ui.ListStart)
+	}
 	return true
 }
 
@@ -194,12 +219,18 @@ func (g *gallery) gridWithHeader(c ui.C, state *ui.ListState, count int, header 
 			})
 		}).Grow(1).FillWidth().AlwaysScrollbars().ScrollbarSize(workspaceScrollbarWidth).ScrollbarLabels(tr("素材列表滚动条"), "")
 		scroll := area.ScrollState()
+		position.viewport = scroll.Viewport
 		if g.lastGrid != state && !reflow {
 			scroll.ScrollTo(position.offset)
 			g.post(func() {})
 		} else {
 			if position.anchored && !reflow && scroll.Offset != position.offset {
-				target := min(scroll.Max(), state.RowOffset(layout.itemRow(position.anchor)))
+				row := layout.itemRow(position.anchor)
+				target := state.RowOffset(row)
+				if position.alignEnd {
+					target = state.RowOffset(row+1) - scroll.Viewport
+				}
+				target = min(scroll.Max(), max(0, target))
 				if scroll.Offset < target-1 || scroll.Offset > target+1 {
 					position.anchored = false
 				}
