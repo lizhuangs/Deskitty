@@ -244,7 +244,7 @@ func (g *gallery) discoveryMain(c ui.C, page *discoveryDetail, width float32) {
 		}
 		g.wallpaperFeedback(c, item.ID)
 	})
-	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
+	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item, limit: thumbnailLimit(width * c.Canvas().PixelScale())})
 }
 
 func (item *OnlineItem) qualityOptions() []string {

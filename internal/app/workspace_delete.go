@@ -78,8 +78,7 @@ func (g *gallery) performDelete() {
 				}
 				return
 			}
-			delete(g.thumbnails, target.path)
-			delete(g.thumbKeys, target.path)
+			g.removeThumbnail(target.path)
 			if g.library != nil {
 				g.syncLocal()
 			} else {

@@ -366,7 +366,7 @@ func (g *gallery) rankCoverCard(c ui.C, item OnlineItem, position int, width, he
 			}
 		})
 	})
-	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
+	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item, limit: thumbnailLimit(width * c.Canvas().PixelScale())})
 	if card.Clicked() {
 		g.openDiscoveryDetail(item)
 	}

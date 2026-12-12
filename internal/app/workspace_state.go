@@ -28,6 +28,7 @@ type onlineFeed struct {
 
 type thumbnailJob struct {
 	key, path string
+	limit     int
 	item      *OnlineItem
 	video     bool
 	manager   *DownloadManager
@@ -73,6 +74,8 @@ type workspaceState struct {
 	thumbJobs                             chan thumbnailJob
 	thumbPending                          map[string]bool
 	thumbKeys                             map[string]string
+	thumbLimits                           map[string]int
+	thumbBytes                            int64
 	thumbOrder                            []string
 	thumbVisible                          map[string]bool
 	thumbCancel                           context.CancelFunc

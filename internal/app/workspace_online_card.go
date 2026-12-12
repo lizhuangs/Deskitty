@@ -23,7 +23,7 @@ func (g *gallery) onlineCardIn(c ui.C, item OnlineItem, width float32, scope str
 		g.openDiscoveryDetail(item)
 	}
 	g.onlineCardMenu(c, card, item, scope)
-	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item})
+	g.scheduleThumbnail(thumbnailJob{key: key, path: key, item: &item, limit: thumbnailLimit(width * c.Canvas().PixelScale())})
 }
 
 func (g *gallery) onlineCardMenu(c ui.C, card ui.Box, item OnlineItem, scope string) {

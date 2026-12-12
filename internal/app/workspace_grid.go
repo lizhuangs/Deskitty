@@ -263,6 +263,6 @@ func (g *gallery) localPictureCard(c ui.C, p picture, width float32) {
 	g.card(c, g.cardIndex(p.path), p, width)
 	if g.thumbJobs != nil {
 		key := fmt.Sprintf("%s:%d:%d", p.path, p.size, p.modified)
-		g.scheduleThumbnail(thumbnailJob{key: key, path: p.path, video: p.isVideo})
+		g.scheduleThumbnail(thumbnailJob{key: key, path: p.path, video: p.isVideo, limit: thumbnailLimit(width * c.Canvas().PixelScale())})
 	}
 }
