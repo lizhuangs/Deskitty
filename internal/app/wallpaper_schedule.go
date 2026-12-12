@@ -139,13 +139,14 @@ func scheduledCandidate(items []scheduledWallpaper, previous string) scheduledWa
 }
 
 type wallpaperSchedule struct {
-	remaining   map[string]bool
-	preferences wallpaperPreferences
-	stopTimer   func()
-	cancel      context.CancelFunc
-	generation  uint64
-	busy        bool
-	last        string
+	remaining     map[string]bool
+	pendingIntent uint64
+	preferences   wallpaperPreferences
+	stopTimer     func()
+	cancel        context.CancelFunc
+	generation    uint64
+	busy          bool
+	last          string
 }
 
 func localRoundCandidate(items []scheduledWallpaper, remaining map[string]bool, previous string) (scheduledWallpaper, map[string]bool) {
@@ -170,6 +171,7 @@ func localRoundCandidate(items []scheduledWallpaper, remaining map[string]bool, 
 
 func (s *wallpaperSchedule) stop() {
 	s.generation++
+	s.pendingIntent = 0
 	if s.stopTimer != nil {
 		s.stopTimer()
 		s.stopTimer = nil
@@ -206,11 +208,29 @@ func (s *wallpaperSchedule) arm(g *gallery) {
 }
 
 func (s *wallpaperSchedule) switchNow(g *gallery) {
-	if g.stopped || g.applying {
+	if g.stopped {
 		return
 	}
 	s.stop()
 	g.intent++
+	if g.applying {
+		s.pendingIntent = g.intent
+		return
+	}
+	s.rotate(g, true)
+}
+
+func (s *wallpaperSchedule) resumePending(g *gallery) {
+	intent := s.pendingIntent
+	s.pendingIntent = 0
+	if intent == 0 || g.stopped {
+		return
+	}
+	if intent != g.intent {
+		// 后续手动操作已取代本次切换，仍需恢复定时器。
+		s.arm(g)
+		return
+	}
 	s.rotate(g, true)
 }
 
@@ -342,7 +362,7 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 				item, err = scheduledCandidate(local, previous), nil
 			}
 		}
-		g.application.Post(func() {
+		g.post(func() {
 			if generation != s.generation || g.stopped {
 				return
 			}
@@ -351,8 +371,11 @@ func (s *wallpaperSchedule) rotate(g *gallery, manual bool) {
 				if generation != s.generation || g.stopped {
 					return
 				}
-				if err == nil && g.intent == intent {
-					s.last = item.key
+				if g.intent == intent && item.key != "" && !errors.Is(err, context.Canceled) {
+					if err == nil {
+						s.last = item.key
+					}
+					// 本轮跳过应用失败的文件，下一轮再试。
 					if prefs.Source == sourceLocal {
 						s.remaining = remaining
 					}

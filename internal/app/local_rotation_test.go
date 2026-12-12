@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -10,6 +11,126 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
+
+func rotationTestGallery(t *testing.T) *gallery {
+	t.Helper()
+	l, err := openLocalLibrary(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(l.Close)
+	g := workspaceTestGallery(t)
+	g.library = l
+	g.tray = &desktopTray{gallery: g}
+	return g
+}
+
+func TestLocalRotationFailureAdvancesRound(t *testing.T) {
+	g := rotationTestGallery(t)
+	driver := workspaceTestDriver(t, g)
+	s := &g.tray.schedule
+	s.preferences = wallpaperPreferences{Source: sourceLocal, Static: true}
+	root := t.TempDir()
+	good, bad := filepath.Join(root, "good.png"), filepath.Join(root, "bad.png")
+	for _, path := range []string{good, bad} {
+		writeLibraryTestPNG(t, path)
+		if err := g.library.RegisterFile(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	good, bad = libraryTestPath(t, good), libraryTestPath(t, bad)
+	s.last = "local:" + good
+	s.remaining = map[string]bool{"local:" + bad: true}
+	g.apply = func(path string) error {
+		if path == bad {
+			return errors.New("cannot apply wallpaper")
+		}
+		return nil
+	}
+	rotate := func() {
+		s.rotate(g, false)
+		waitWorkspace(t, driver, func() bool { return !s.busy && !g.applying })
+	}
+	rotate()
+	if len(s.remaining) != 0 || s.last != "local:"+good || g.status == "" {
+		t.Fatalf("failed attempt: remaining %v, last %q, status %q", s.remaining, s.last, g.status)
+	}
+	// 下一轮即使再次遇到坏文件，也必须能继续应用正常壁纸。
+	rotate()
+	rotate()
+	if g.active != good || len(g.history.entries) != 1 {
+		t.Fatalf("rotation stalled: active %q, history %v", g.active, g.history.entries)
+	}
+}
+
+func TestLocalRotationTypes(t *testing.T) {
+	for _, tt := range []struct {
+		name                                     string
+		paths                                    []string
+		static, dynamic, wantStatic, wantDynamic bool
+	}{
+		{"static folder", nil, true, false, true, false},
+		{"dynamic folder", nil, false, true, false, true},
+		{"unset folder", nil, false, false, true, true},
+		{"photo", []string{"a.png"}, true, false, true, false},
+		{"video", []string{"B.MP4"}, false, true, false, true},
+		{"enable video", []string{"B.MP4"}, true, false, true, true},
+		{"enable photo", []string{"a.png"}, false, true, true, true},
+		{"mixed", []string{"a.png", "B.MP4"}, true, false, true, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			g := rotationTestGallery(t)
+			g.applying = true
+			g.tray.schedule.preferences = wallpaperPreferences{Static: tt.static, Dynamic: tt.dynamic}
+			sel := &rotationSelection{Paths: tt.paths}
+			if tt.paths == nil {
+				sel.Folders, sel.Paths = true, []string{"folder"}
+			}
+			g.rotateSelection(sel)
+			p := g.library.Settings().Wallpaper
+			if p.Static != tt.wantStatic || p.Dynamic != tt.wantDynamic || p.Source != sourceLocal {
+				t.Fatalf("saved preferences: %+v", p)
+			}
+		})
+	}
+}
+
+func TestLocalRotationWhileApplying(t *testing.T) {
+	g := rotationTestGallery(t)
+	driver := workspaceTestDriver(t, g)
+	g.apply = func(string) error { return nil }
+	// 驱动首次处理完成回调之前，连续提交两次选择。
+	g.requestSet("initial.png", false, g.intent)
+	root := t.TempDir()
+	var latest string
+	for _, name := range []string{"first.png", "latest.png"} {
+		path := filepath.Join(root, name)
+		writeLibraryTestPNG(t, path)
+		if err := g.library.RegisterFile(path); err != nil {
+			t.Fatal(err)
+		}
+		latest = libraryTestPath(t, path)
+		g.rotateSelection(&rotationSelection{Paths: []string{latest}})
+	}
+	waitWorkspace(t, driver, func() bool { return !g.tray.schedule.busy && !g.applying })
+	if g.active != latest || len(g.history.entries) != 1 {
+		t.Fatalf("expected only latest selection, active %q, history %v", g.active, g.history.entries)
+	}
+}
+
+func TestLocalRotationSupersededByManualApply(t *testing.T) {
+	g := rotationTestGallery(t)
+	driver := workspaceTestDriver(t, g)
+	g.apply = func(string) error { return nil }
+	g.requestSet("initial.png", false, g.intent)
+	g.rotateSelection(&rotationSelection{Folders: true, Paths: []string{"folder"}})
+	g.startLocalWallpaper("manual.png", false)
+	s := &g.tray.schedule
+	waitWorkspace(t, driver, func() bool { return !s.busy && !g.applying })
+	if g.active != "manual.png" || s.pendingIntent != 0 || s.stopTimer == nil {
+		t.Fatalf("active %q, pending %d, timer armed %t", g.active, s.pendingIntent, s.stopTimer != nil)
+	}
+}
 
 func TestLocalRotationWindows(t *testing.T) {
 	old := activeLanguage.Load()

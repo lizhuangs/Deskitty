@@ -132,6 +132,9 @@ func (g *gallery) requestSet(path string, video bool, token uint64) {
 }
 
 func (g *gallery) applyWaitingWallpaper() {
+	if g.tray != nil {
+		g.tray.schedule.resumePending(g)
+	}
 	if next := g.waitingApply; next != nil {
 		g.waitingApply = nil
 		if next.token != g.intent {

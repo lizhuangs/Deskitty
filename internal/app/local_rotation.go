@@ -114,7 +114,19 @@ func (g *gallery) rotateSelection(sel *rotationSelection) {
 	t := g.tray
 	p := t.schedule.preferences
 	p.Source, p.Selection = sourceLocal, sel
-	p.Static, p.Dynamic = true, true
+	if sel.Folders {
+		if !p.Static && !p.Dynamic {
+			p.Static, p.Dynamic = true, true
+		}
+	} else {
+		for _, path := range sel.Paths {
+			if strings.EqualFold(filepath.Ext(path), ".mp4") {
+				p.Dynamic = true
+			} else {
+				p.Static = true
+			}
+		}
+	}
 	if p.Interval == "" || p.Interval == "startup" {
 		p.Interval = "30m"
 	}
