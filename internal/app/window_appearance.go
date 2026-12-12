@@ -11,8 +11,8 @@ const windowTitlebarHeight = 44
 type windowTheme string
 
 var windowThemes = []windowTheme{
-	"light", "dark", "ocean", "forest",
-	"lavender", "sakura", "amber", "terracotta", "graphite",
+	"light", "dark", "graphite",
+	"ocean", "forest", "lavender", "sakura", "amber", "terracotta",
 	"aurora", "mint", "linen", "plum", "berry", "porcelain",
 	"blueprint", "taxicab", "cabaret", "signal", "terminal", "ultraviolet",
 }
@@ -268,39 +268,6 @@ func (t *desktopTray) windowPage(config *app.Config) ui.PageConfig {
 	return ui.PageConfig{Theme: &t.palette, View: func(c ui.C) {
 		g.page(c)
 	}}
-}
-
-func (t *desktopTray) themePreviews(c ui.C) {
-	for offset := 0; offset < len(windowThemes); offset += 3 {
-		ui.Row(c).FillWidth().Gap(8).Children(func() {
-			for i, theme := range windowThemes[offset:min(offset+3, len(windowThemes))] {
-				p := theme.palette()
-				selected := theme == t.theme
-				border := c.Theme().Border
-				if selected {
-					border = c.Theme().Foreground
-				}
-				card := ui.Column(c).Width(0).Grow(1).Radius(8).Pad(6).Gap(4).
-					Background(c.Theme().Background).Border(1, border).
-					Hit(gfx.Item(offset+i+1), theme.label())
-				card.Children(func() {
-					applyAuroraGradient(ui.Row(c).FillWidth().Height(12).Radius(3).Background(p.Muted), &p)
-					ui.Row(c).FillWidth().Height(28).Radius(4).Pad(6).Gap(5).Items(ui.Center).Background(p.Card).Children(func() {
-						ui.Spacer(c).Width(20).Height(10).Radius(3).Background(p.Primary)
-						ui.Spacer(c).Grow(1).Height(4).Radius(2).Background(p.Muted)
-					})
-					label := theme.label()
-					if selected {
-						label += " ✓"
-					}
-					ui.Text(c, label).Color(c.Theme().Foreground)
-				})
-				if card.Clicked() && !selected {
-					t.applyTheme(theme, t.saved)
-				}
-			}
-		})
-	}
 }
 
 func (t *desktopTray) applyTheme(theme windowTheme, saved *windowState) {

@@ -2,6 +2,11 @@ package app
 
 func init() {
 	registerTranslations(map[string][4]string{
+		"经典主题":    {"Classic", "經典主題", "クラシック", "클래식"},
+		"自然色彩":    {"Nature", "自然色彩", "自然の色", "자연의 색"},
+		"柔和雅致":    {"Soft tones", "柔和雅緻", "やわらかな色", "부드러운 색조"},
+		"个性科技":    {"Tech", "個性科技", "テクノロジー", "테크"},
+		"当前主题：%s": {"Current theme: %s", "目前主題：%s", "現在のテーマ：%s", "현재 테마: %s"},
 		"全屏或最大化窗口遮住桌面时暂停动态壁纸": {"Pause live wallpaper when a fullscreen or maximized window covers the desktop", "全螢幕或最大化視窗遮住桌面時暫停動態桌布", "全画面または最大化したウィンドウがデスクトップを覆うときにライブ壁紙を一時停止", "전체 화면 또는 최대화된 창이 바탕 화면을 가리면 동적 배경 화면 일시 중지"},
 		"界面语言":          {"Interface language", "介面語言", "表示言語", "표시 언어"},
 		"不启用":           {"Off", "停用", "オフ", "끄기"},

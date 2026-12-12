@@ -113,7 +113,7 @@ func (t *desktopTray) openSettings() {
 		return
 	}
 	config := app.Config{
-		Title: tr("Deskitty — 设置"), Class: desktopWindowClass, Width: 680, Height: 540,
+		Title: tr("Deskitty — 设置"), Class: desktopWindowClass, Width: 800, Height: 620,
 		Icon:     runningWindowIcon(t.logo),
 		MinWidth: 580, MinHeight: 360, Invalidator: &t.settingsWake,
 		OnClosed: func() { t.settings = nil; t.flushProxy = nil; t.settingsTab = "" },
@@ -190,38 +190,35 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 		ui.Column(c).Fill().Children(func() {
 			windowTitlebar(c, tr(title), nil)
 			ui.Row(c).Grow(1).FillWidth().Children(func() {
-				ui.Column(c).MinWidth(120).Shrink(0).FillHeight().PadSides(16, 8, 8, 8).Gap(4).Background(c.Theme().Background).Children(func() {
-					for _, name := range []string{"壁纸切换", "下载目录", "主题", "语言", "诊断", "高级", "关于"} {
-						item := ui.Row(c).FillWidth().Radius(8)
-						if t.settingsTab == name {
-							item.Background(c.Theme().Muted.Mix(c.Theme().Foreground, 0.10)).
-								Border(1, c.Theme().Muted.Mix(c.Theme().Foreground, 0.22))
-						}
-						item.Children(func() {
-							if ui.Button(c, tr(name)).Ghost().FillWidth().Clicked() && t.settingsTab != name {
-								if t.settingsTab == "高级" {
-									t.flushProxy()
-								}
-								t.settingsTab = name
-								if name == "关于" && t.update.message == "" {
-									t.checkRelease()
-								}
-							}
-						})
-					}
-				})
-				if t.settingsTab == "关于" {
+				t.settingsSidebar(c)
+				if t.settingsTab == "关于" && t.showReleaseNotes && t.update.tag != "" {
 					ui.Column(c).Width(0).Grow(1).FillHeight().Pad(16).Gap(8).Children(func() { t.about(c) })
 					return
 				}
-				ui.Scroll(c).Grow(1).FillWidth().Children(func() {
-					ui.Column(c).FillWidth().Pad(16).Gap(12).Children(func() {
+				ui.Scroll(c.Key(t.settingsTab)).Grow(1).FillWidth().Children(func() {
+					if t.settingsTab == "关于" {
+						ui.Column(c).FillWidth().MinHeight(c.Bounds().Height - windowTitlebarHeight).Pad(16).Gap(8).Children(func() { t.about(c) })
+						return
+					}
+					ui.Column(c).FillWidth().Pad(18).Gap(12).Children(func() {
+						heading := tr(t.settingsTab)
+						switch t.settingsTab {
+						case "主题":
+							heading = tr("外观主题")
+						case "语言":
+							heading = tr("界面语言")
+						case "下载目录":
+							heading = tr("壁纸下载目录")
+						}
+						settingsHeading(c, heading)
 						switch t.settingsTab {
 						case "语言":
-							ui.Text(c, tr("界面语言"))
-							ui.Column(c).FocusGroup(ui.FocusBoth).Gap(8).Children(func() {
+							settingsCard(c).FocusGroup(ui.FocusBoth).Gap(4).Children(func() {
 								for _, choice := range languageChoices {
-									ui.Radio(c, &language, choice, languageName(choice))
+									option := ui.Radio(c, &language, choice, languageName(choice)).FillWidth().Height(36).PadX(10).Radius(8)
+									if language == choice {
+										option.Background(c.Theme().Secondary)
+									}
 								}
 							})
 							if language != settings.Language {
@@ -235,35 +232,40 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 								t.settingsWake.Invalidate()
 							}
 						case "下载目录":
-							ui.Text(c, tr("壁纸下载目录"))
-							if t.gallery != nil && t.gallery.downloads != nil {
-								ui.Wrap(c, t.gallery.downloads.DownloadDir)
-								if ui.Button(c, tr("更改目录…")).Clicked() {
-									t.settingsWake.Post(func() {
-										if err := t.gallery.chooseDownloadDirectory(); err != nil {
-											message = err.Error()
-										} else {
-											message = ""
-										}
-										t.settingsWake.Invalidate()
+							settingsCard(c).Children(func() {
+								if t.gallery != nil && t.gallery.downloads != nil {
+									ui.Row(c).FillWidth().Pad(10).Radius(8).Gap(10).Items(ui.Center).Background(c.Theme().Muted).Children(func() {
+										ui.Icon(c, folderTabIcon).Size(20, 20).Color(c.Theme().Primary)
+										ui.Wrap(c, t.gallery.downloads.DownloadDir).Width(0).Grow(1)
 									})
+									if ui.Button(c, tr("更改目录…")).Clicked() {
+										t.settingsWake.Post(func() {
+											if err := t.gallery.chooseDownloadDirectory(); err != nil {
+												message = err.Error()
+											} else {
+												message = ""
+											}
+											t.settingsWake.Invalidate()
+										})
+									}
 								}
-							}
+							})
 						case "高级":
-							ui.Checkbox(c, &proxyEnabled, tr("启用更新代理"))
-							field := ui.TextField(c, &proxy, tr("代理地址"), "http://127.0.0.1:7890").FillWidth().Disabled(!proxyEnabled)
-							proxyFocused = proxyEnabled && field.GetF().Focused(field.N())
-							ui.Wrap(c, tr("支持 HTTP、HTTPS 和 SOCKS5。离开输入框后用于版本检查和安装包下载。关闭后保留代理地址。"))
+							settingsCard(c).Children(func() {
+								ui.Checkbox(c, &proxyEnabled, tr("启用更新代理"))
+								field := ui.TextField(c, &proxy, tr("代理地址"), "http://127.0.0.1:7890").FillWidth().Radius(8).Disabled(!proxyEnabled)
+								proxyFocused = proxyEnabled && field.GetF().Focused(field.N())
+								ui.Wrap(c, tr("支持 HTTP、HTTPS 和 SOCKS5。离开输入框后用于版本检查和安装包下载。关闭后保留代理地址。")).Muted()
+							})
 						case "主题":
-							ui.Text(c, tr("外观主题"))
 							t.themePreviews(c)
 						case "诊断":
 							memoryDiagnosticsSettings(c, &diagnosticsEnabled, &message, t.settingsWake.Post)
 						case "壁纸切换":
-							ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
+							settingsCard(c).Children(func() {
 								ui.Checkbox(c, &enabled, tr("自动切换壁纸"))
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-									ui.Text(c, tr("切换频率")).Width(96)
+									ui.Text(c, tr("切换频率")).Width(112).FontSize(13).Muted()
 									ui.Select(c, &draft.Interval, intervals, func(id string) string {
 										for _, option := range scheduleIntervals {
 											if option.id == id {
@@ -274,8 +276,8 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 									}).Grow(1).Label(tr("切换频率")).Disabled(!enabled)
 								})
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-									ui.Text(c, tr("壁纸来源")).Width(96)
-									ui.Row(c).FocusGroup(ui.FocusBoth).Gap(8).Children(func() {
+									ui.Text(c, tr("壁纸来源")).Width(112).FontSize(13).Muted()
+									ui.Flow(c).Width(0).Grow(1).FocusGroup(ui.FocusBoth).Gap(8).LineGap(6).Children(func() {
 										ui.Radio(c, &draft.Source, sourceOnline, tr("在线"))
 										ui.Radio(c, &draft.Source, sourceLocal, tr("本地目录"))
 										ui.Radio(c, &draft.Source, sourceAll, tr("全部"))
@@ -297,18 +299,28 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 									editor.view(c, draft.selectLocalRotation)
 								}
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-									ui.Text(c, tr("壁纸类型")).Width(96)
-									ui.Checkbox(c, &draft.Dynamic, tr("动态壁纸"))
-									ui.Checkbox(c, &draft.Static, tr("静态壁纸"))
+									ui.Text(c, tr("壁纸类型")).Width(112).FontSize(13).Muted()
+									ui.Flow(c).Width(0).Grow(1).Gap(10).LineGap(6).Children(func() {
+										ui.Checkbox(c, &draft.Dynamic, tr("动态壁纸"))
+										ui.Checkbox(c, &draft.Static, tr("静态壁纸"))
+									})
 								})
 								ui.Checkbox(c, &draft.Favorites, tr("包含在线收藏")).Disabled(!draft.includesOnline())
 							})
-							ui.Checkbox(c, &pauseWhenCovered, tr("全屏或最大化窗口遮住桌面时暂停动态壁纸"))
-							ui.Column(c).FillWidth().Pad(12).Gap(8).Radius(8).Background(c.Theme().Card).Children(func() {
-								ui.Text(c, tr("启动"))
+							settingsCard(c).Children(func() {
+								label := tr("全屏或最大化窗口遮住桌面时暂停动态壁纸")
+								ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Children(func() {
+									ui.Checkbox(c, &pauseWhenCovered, "").Label(label)
+									if ui.Wrap(c, label).Width(0).Grow(1).Hit(gfx.Item(1), label).Clicked() {
+										pauseWhenCovered = !pauseWhenCovered
+									}
+								})
+							})
+							settingsCard(c).Children(func() {
+								ui.Text(c, tr("启动")).Bold()
 								ui.Checkbox(c, &draft.Autostart, tr("登录后自动启动"))
 								ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-									ui.Text(c, tr("启动显示方式")).Width(96)
+									ui.Text(c, tr("启动显示方式")).Width(112).FontSize(13).Muted()
 									ui.Select(c, &draft.Launch, []string{"", "minimized", "tray"}, func(id string) string {
 										switch id {
 										case "minimized":

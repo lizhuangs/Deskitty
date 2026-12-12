@@ -207,8 +207,19 @@ func TestSettingsThemePreviews(t *testing.T) {
 	t.Cleanup(driver.Close)
 	clickGalleryControl(t, driver, "主题", gfx.PointerButtonPrimary)
 	for _, theme := range windowThemes {
-		if theme == "blueprint" {
-			if err := driver.Scroll(gfx.ScrollEvent{X: 450, Y: 400, DeltaY: 300, Precise: true}); err != nil {
+		// 按实际位置滚动，避免依赖主题排序和卡片高度。
+		for range 10 {
+			visible := false
+			for _, hit := range driver.Snapshot().Hits {
+				if hit.Label == theme.label() && !hit.IsLabel && hit.Bounds.Height >= 100 && hit.Bounds.Y >= windowTitlebarHeight && hit.Bounds.Y+hit.Bounds.Height <= 540 {
+					visible = true
+					break
+				}
+			}
+			if visible {
+				break
+			}
+			if err := driver.Scroll(gfx.ScrollEvent{X: 450, Y: 400, DeltaY: 180, Precise: true}); err != nil {
 				t.Fatal(err)
 			}
 		}

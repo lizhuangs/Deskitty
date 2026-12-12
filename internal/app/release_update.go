@@ -55,11 +55,15 @@ func (t *desktopTray) about(c ui.C) {
 	}
 	ui.Spacer(c).Grow(1)
 	ui.Column(c).FillWidth().Items(ui.Center).Gap(4).Children(func() {
-		ui.Image(c, logoArt(t.logo).bitmap).Size(64, 64)
+		size := float32(76)
+		if c.Bounds().Height < 500 {
+			size = 44
+		}
+		ui.Image(c, logoArt(t.logo).bitmap).Size(size, size)
 		ui.Text(c, "Deskitty").FontSize(24).Bold()
 		ui.Text(c, tr("把桌面最暖的一角留给你。")).Muted()
-		ui.Text(c, tr("作者：很拽的土豆"))
-		ui.Text(c, tr("联系邮箱：le.z@foxmail.com"))
+		ui.Text(c, tr("作者：很拽的土豆")).FontSize(13)
+		ui.Text(c, tr("联系邮箱：le.z@foxmail.com")).FontSize(13).Muted()
 		ui.Row(c).FillWidth().Center().Gap(8).Children(func() {
 			const projectURL = "https://github.com/lizhuangs/Deskitty"
 			t.aboutLink(c, tr("项目首页"), projectURL)
@@ -68,9 +72,9 @@ func (t *desktopTray) about(c ui.C) {
 	})
 	ui.Spacer(c).Grow(1)
 	var install, check bool
-	ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Pad(12).Radius(12).Background(c.Theme().Muted).Children(func() {
+	ui.Row(c).FillWidth().Items(ui.Center).Gap(8).Pad(12).Radius(12).Background(c.Theme().Card).Border(1, c.Theme().Border).Children(func() {
 		ui.Column(c).Grow(1).Gap(4).Children(func() {
-			ui.Text(c, tr("版本 ")+t.version)
+			ui.Text(c, tr("版本 ")+t.version).Bold()
 			if t.update.message != "" {
 				ui.Wrap(c, t.update.message).Muted()
 			}
