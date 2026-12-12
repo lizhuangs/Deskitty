@@ -80,13 +80,26 @@ func TestTrayRotationUsesConfiguredSources(t *testing.T) {
 	}
 }
 
-func TestTrayRotationUsesAllSourcesWhenScheduleIsOff(t *testing.T) {
-	prefs := wallpaperPreferences{Source: sourceLocal, Static: true, Favorites: true}
-	got := prefs.rotationSources(true)
-	if got != (wallpaperPreferences{Source: sourceAll, Dynamic: true, Static: true}) {
-		t.Fatalf("unexpected one-time rotation sources: %+v", got)
+func TestTrayRotationWhenScheduleIsOff(t *testing.T) {
+	for _, prefs := range []wallpaperPreferences{
+		{Source: sourceLocal, Static: true},
+		{Source: sourceLocal, Dynamic: true, Selection: &rotationSelection{Folders: true, Paths: []string{"folder"}}},
+		{Source: sourceLocal, Static: true, Selection: &rotationSelection{Paths: []string{"photo.png"}}},
+		{Source: sourceOnline, Favorites: true},
+		{Source: sourceAll, Dynamic: true, Favorites: true},
+	} {
+		if got := prefs.rotationSources(true); got != prefs {
+			t.Errorf("manual rotation changed %+v to %+v", prefs, got)
+		}
+	}
+	for _, source := range []wallpaperSource{sourceLocal, sourceOnline, sourceAll} {
+		prefs := wallpaperPreferences{Source: source}
+		if got := prefs.rotationSources(true); got.Source != source || !got.Static || !got.Dynamic || got.Interval != "" {
+			t.Errorf("unexpected defaults for %q: %+v", source, got)
+		}
 	}
 }
+
 func TestWallpaperHistoryNavigation(t *testing.T) {
 	var h wallpaperHistory
 	a := wallpaperRequest{path: "a.jpg"}

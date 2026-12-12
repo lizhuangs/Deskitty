@@ -295,8 +295,8 @@ func (s *wallpaperSchedule) navigate(g *gallery, step int) {
 }
 
 func (p wallpaperPreferences) rotationSources(manual bool) wallpaperPreferences {
-	if manual && p.Interval == "" && !(p.Source == sourceLocal && p.Selection != nil) {
-		return wallpaperPreferences{Source: sourceAll, Dynamic: true, Static: true}
+	if manual && p.Interval == "" && !p.Dynamic && !p.Static && !(p.includesOnline() && p.Favorites) {
+		p.Dynamic, p.Static = true, true
 	}
 	return p
 }
