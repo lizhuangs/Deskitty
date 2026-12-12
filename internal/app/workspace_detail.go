@@ -34,11 +34,13 @@ func (g *gallery) openDiscoveryDetail(item OnlineItem) {
 }
 
 func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
-	g.cancelDesktopPreview()
-	g.detailPage.close()
+	// 释放原生播放器可能同步触发重绘，先切换页面，避免重复处理同一次点击。
+	previous := g.detailPage
 	page := &discoveryDetail{item: item, resetScroll: true}
 	g.detailPage = page
-	if g.client == nil {
+	g.cancelDesktopPreview()
+	previous.close()
+	if g.detailPage != page || g.client == nil {
 		return
 	}
 	ctx, cancel := context.WithCancel(g.lifetime)
@@ -101,11 +103,12 @@ func (g *gallery) loadDiscoveryDetail(item OnlineItem) {
 }
 
 func (g *gallery) leaveDiscoveryDetails() {
-	g.cancelDesktopPreview()
-	g.detailPage.close()
+	previous := g.detailPage
 	g.detailPage = nil
 	g.detailTrail = nil
 	g.lastGrid = nil
+	g.cancelDesktopPreview()
+	previous.close()
 }
 
 func (g *gallery) backDiscoveryDetail() {

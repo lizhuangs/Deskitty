@@ -61,6 +61,11 @@ func (task *previewTask) finish(cleanup func()) {
 
 func (task *previewTask) close() {
 	task.mu.Lock()
+	// 原生播放器关闭时可能重入 UI，不能再次等待正在执行的 finish。
+	if task.closed {
+		task.mu.Unlock()
+		return
+	}
 	task.closed = true
 	working, cleanup := task.working, task.cleanup
 	task.mu.Unlock()

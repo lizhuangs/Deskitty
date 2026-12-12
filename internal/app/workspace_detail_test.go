@@ -10,6 +10,24 @@ import (
 	"github.com/vivaui/viva/gfx"
 )
 
+func TestDiscoveryDetailSwitchDuringPlayerCleanup(t *testing.T) {
+	g := &gallery{}
+	g.openDiscoveryDetail(OnlineItem{ID: "first"})
+	task := newPreviewTask(nil)
+	g.detailPage.playTask = task
+	task.uiPost = func(fn func()) { fn() }
+	task.loaded(func() {
+		if g.detailPage == nil || g.detailPage.item.ID != "second" {
+			t.Fatal("repaint during cleanup still sees the old page")
+		}
+		g.openDiscoveryDetail(OnlineItem{ID: "second"})
+	})
+	g.openDiscoveryDetail(OnlineItem{ID: "second"})
+	if len(g.detailTrail) != 1 || g.detailTrail[0].ID != "first" {
+		t.Fatalf("unexpected navigation history: %v", g.detailTrail)
+	}
+}
+
 func TestDiscoveryDetailNewPageStartsAtTop(t *testing.T) {
 	g := workspaceTestGallery(t)
 	g.tab = 1

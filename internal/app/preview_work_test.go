@@ -65,6 +65,26 @@ func TestPreviewWorkCleansUpOnWindowThread(t *testing.T) {
 	}
 }
 
+func TestPreviewWorkReentrantClose(t *testing.T) {
+	var cleanups, callbacks int
+	task := newPreviewTask([]func(){func() { callbacks++ }})
+	task.uiPost = func(fn func()) { fn() }
+	task.loaded(func() {
+		cleanups++
+		// 模拟原生播放器释放过程中触发窗口重绘，再次请求关闭。
+		task.close()
+	})
+	go task.close()
+	select {
+	case <-task.done:
+		if cleanups != 1 || callbacks != 1 {
+			t.Fatalf("cleanups=%d callbacks=%d", cleanups, callbacks)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("reentrant close blocked player cleanup")
+	}
+}
+
 func TestPreviewWorkDispatchesLateCleanupToWindowThread(t *testing.T) {
 	task := newPreviewTask(nil)
 	var posted []func()
