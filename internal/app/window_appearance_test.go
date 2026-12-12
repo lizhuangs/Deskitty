@@ -1,6 +1,7 @@
 package app
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -8,11 +9,11 @@ import (
 )
 
 func TestWindowThemePresets(t *testing.T) {
-	if windowTheme("").palette() != gfx.LightTheme() || windowTheme("unknown").palette() != gfx.LightTheme() {
+	if windowTheme("").palette() != windowTheme("light").palette() || windowTheme("unknown").palette() != windowTheme("light").palette() {
 		t.Fatal("missing and unknown themes should fall back to light")
 	}
-	if windowTheme("dark").palette() != gfx.DarkTheme() {
-		t.Fatal("dark preset should use the dark palette")
+	if p := windowTheme("dark").palette(); p.Background.Green >= p.Foreground.Green {
+		t.Fatal("dark preset should use a dark background")
 	}
 	seen := map[gfx.Color]bool{}
 	for _, preset := range []struct {
@@ -55,5 +56,37 @@ func TestWindowThemePersists(t *testing.T) {
 	}
 	if restored.geometry.Theme != "graphite" {
 		t.Fatalf("restored theme = %q", restored.geometry.Theme)
+	}
+}
+
+func themeContrast(a, b gfx.Color) float64 {
+	linear := func(value float32) float64 {
+		v := float64(value)
+		if v <= .04045 {
+			return v / 12.92
+		}
+		return math.Pow((v+.055)/1.055, 2.4)
+	}
+	luminance := func(c gfx.Color) float64 { return .2126*linear(c.Red) + .7152*linear(c.Green) + .0722*linear(c.Blue) }
+	x, y := luminance(a), luminance(b)
+	return (max(x, y) + .05) / (min(x, y) + .05)
+}
+
+func TestWindowThemeContrast(t *testing.T) {
+	for _, theme := range windowThemes {
+		p := theme.palette()
+		for name, pair := range map[string][2]gfx.Color{
+			"page": {p.Foreground, p.Background}, "card": {p.CardForeground, p.Card},
+			"popover": {p.PopoverForeground, p.Popover}, "primary": {p.PrimaryForeground, p.Primary},
+			"secondary": {p.SecondaryForeground, p.Secondary}, "selected": {p.SelectionForeground, p.Selection},
+			"label": {p.MutedForeground, p.Background}, "hint": {p.MutedForeground, p.Card},
+			"placeholder": {p.MutedForeground, p.Muted}, "hover": {p.Foreground, p.Hover},
+			"link": {p.Primary, p.Card}, "accent": {p.AccentForeground, p.Accent},
+			"navigation": {workspaceAccent(&p), p.Background.Mix(workspaceAccent(&p), .14)},
+		} {
+			if ratio := themeContrast(pair[0], pair[1]); ratio < 4.5 {
+				t.Errorf("%s %s contrast %.2f", theme, name, ratio)
+			}
+		}
 	}
 }

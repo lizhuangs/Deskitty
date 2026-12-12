@@ -69,38 +69,38 @@ func (theme windowTheme) palette() gfx.Theme {
 	switch theme {
 	case "blueprint":
 		palette = gfx.DarkTheme()
-		palette.Background = gfx.RGB24(0x253143)
-		palette.Card = gfx.RGB24(0x2e3b50)
-		palette.Muted = gfx.RGB24(0x39475a)
-		palette.Primary = gfx.RGB24(0x96aaca)
+		palette.Background = gfx.RGB24(0x1b293e)
+		palette.Card = gfx.RGB24(0x23344c)
+		palette.Muted = gfx.RGB24(0x30425b)
+		palette.Primary = gfx.RGB24(0x9fc5fa)
 	case "taxicab":
-		palette.Background = gfx.RGB24(0xc4c9cd)
-		palette.Card = gfx.RGB24(0xd1d5d8)
-		palette.Muted = gfx.RGB24(0xb9c0c5)
-		palette.Primary = gfx.RGB24(0x526473)
+		palette.Background = gfx.RGB24(0xe9edf1)
+		palette.Card = gfx.RGB24(0xf9fbfd)
+		palette.Muted = gfx.RGB24(0xdbe2e8)
+		palette.Primary = gfx.RGB24(0x41586d)
 	case "cabaret":
 		palette = gfx.DarkTheme()
-		palette.Background = gfx.RGB24(0x302e2b)
-		palette.Card = gfx.RGB24(0x393733)
-		palette.Muted = gfx.RGB24(0x46423d)
-		palette.Primary = gfx.RGB24(0xb5a38d)
+		palette.Background = gfx.RGB24(0x242427)
+		palette.Card = gfx.RGB24(0x302f32)
+		palette.Muted = gfx.RGB24(0x3c3938)
+		palette.Primary = gfx.RGB24(0xe0bb88)
 	case "signal":
-		palette.Background = gfx.RGB24(0xc8cec2)
-		palette.Card = gfx.RGB24(0xd6dacd)
-		palette.Muted = gfx.RGB24(0xbdc4b6)
-		palette.Primary = gfx.RGB24(0x51604e)
+		palette.Background = gfx.RGB24(0xeeeeea)
+		palette.Card = gfx.RGB24(0xfcfcf8)
+		palette.Muted = gfx.RGB24(0xe2e3dc)
+		palette.Primary = gfx.RGB24(0x384137)
 	case "terminal":
 		palette = gfx.DarkTheme()
-		palette.Background = gfx.RGB24(0x092819)
-		palette.Card = gfx.RGB24(0x103522)
-		palette.Muted = gfx.RGB24(0x17412b)
-		palette.Primary = gfx.RGB24(0x78fa87)
+		palette.Background = gfx.RGB24(0x101e1a)
+		palette.Card = gfx.RGB24(0x162b24)
+		palette.Muted = gfx.RGB24(0x20392f)
+		palette.Primary = gfx.RGB24(0x7cdda5)
 	case "ultraviolet":
 		palette = gfx.DarkTheme()
-		palette.Background = gfx.RGB24(0x462175)
-		palette.Card = gfx.RGB24(0x502c83)
-		palette.Muted = gfx.RGB24(0x60378c)
-		palette.Primary = gfx.RGB24(0xff96eb)
+		palette.Background = gfx.RGB24(0x211933)
+		palette.Card = gfx.RGB24(0x302441)
+		palette.Muted = gfx.RGB24(0x42305b)
+		palette.Primary = gfx.RGB24(0xdcabff)
 	case "aurora":
 		palette.Background = gfx.RGB24(0xeeefff)
 		palette.Card = gfx.RGB24(0xfafaff)
@@ -117,22 +117,26 @@ func (theme windowTheme) palette() gfx.Theme {
 		palette.Muted = gfx.RGB24(0xe6ddcc)
 		palette.Primary = gfx.RGB24(0x71583b)
 	case "plum":
-		palette.Background = gfx.RGB24(0xf0f5dc)
+		palette.Background = gfx.RGB24(0xf2f5e6)
 		palette.Card = gfx.RGB24(0xfcfff1)
-		palette.Muted = gfx.RGB24(0xe0eac0)
+		palette.Muted = gfx.RGB24(0xe2ebce)
 		palette.Primary = gfx.RGB24(0x52691e)
 	case "berry":
-		palette.Background = gfx.RGB24(0xf7e8ef)
+		palette.Background = gfx.RGB24(0xf4e8f0)
 		palette.Card = gfx.RGB24(0xfff8fc)
-		palette.Muted = gfx.RGB24(0xedcede)
-		palette.Primary = gfx.RGB24(0x852550)
+		palette.Muted = gfx.RGB24(0xe8d3e2)
+		palette.Primary = gfx.RGB24(0x782858)
 	case "porcelain":
 		palette.Background = gfx.RGB24(0xe6f1f0)
 		palette.Card = gfx.RGB24(0xf8fdfc)
 		palette.Muted = gfx.RGB24(0xcde1df)
 		palette.Primary = gfx.RGB24(0x386664)
 	case "dark":
-		return gfx.DarkTheme()
+		palette = gfx.DarkTheme()
+		palette.Background = gfx.RGB24(0x16191f)
+		palette.Card = gfx.RGB24(0x20242c)
+		palette.Muted = gfx.RGB24(0x2b303b)
+		palette.Primary = gfx.RGB24(0x91b9ff)
 	case "ocean":
 		palette.Background = gfx.RGB24(0xe8f3fa)
 		palette.Card = gfx.RGB24(0xf6fbff)
@@ -162,22 +166,38 @@ func (theme windowTheme) palette() gfx.Theme {
 		palette.Background = gfx.RGB24(0xf8e9e2)
 		palette.Card = gfx.RGB24(0xfff7f2)
 		palette.Muted = gfx.RGB24(0xf1d9cb)
-		palette.Primary = gfx.RGB24(0x984630)
+		palette.Primary = gfx.RGB24(0x903f2b)
 	case "graphite":
 		palette = gfx.DarkTheme()
 		palette.Background = gfx.RGB24(0x222831)
 		palette.Card = gfx.RGB24(0x2a323d)
 		palette.Muted = gfx.RGB24(0x343e4b)
 		palette.Primary = gfx.RGB24(0xaac7e5)
-		palette.PrimaryForeground = gfx.RGB24(0x1c2430)
 	default:
-		return palette
+		palette.Background = gfx.RGB24(0xf6f8fc)
+		palette.Muted = gfx.RGB24(0xeaf0f8)
+		palette.Primary = gfx.RGB24(0x204bc3)
 	}
+	// 浅色强调按钮使用深色文字，同步设置文本选区和弹层的前景色。
+	if palette.Background.Green < palette.Foreground.Green {
+		palette.Foreground = gfx.RGB24(0xf4f6fb)
+		palette.PrimaryForeground = gfx.RGB24(0x101722)
+	} else {
+		palette.Foreground = gfx.RGB24(0x202735)
+		palette.PrimaryForeground = gfx.RGB24(0xffffff)
+	}
+	palette.MutedForeground = palette.Foreground.Mix(palette.Muted, .23)
+	palette.CardForeground = palette.Foreground
+	palette.CardElevated = palette.Card.Mix(palette.Foreground, .035)
 	palette.Popover = palette.Card
-	palette.Secondary = palette.Muted
-	palette.Accent = palette.Muted
-	palette.Hover = palette.Muted
-	palette.Border = palette.Muted
+	palette.PopoverForeground = palette.Foreground
+	palette.Secondary = palette.Card.Mix(palette.Primary, .10)
+	palette.SecondaryForeground = palette.Foreground
+	palette.Accent = palette.Card.Mix(palette.Primary, .16)
+	palette.AccentForeground = palette.Foreground
+	palette.Hover = palette.Card.Mix(palette.Primary, .08)
+	palette.Border = palette.Card.Mix(palette.Foreground, .18)
+	palette.Input = palette.Card.Mix(palette.Foreground, .27)
 	palette.Ring = palette.Primary
 	palette.Selection = palette.Primary
 	palette.SelectionForeground = palette.PrimaryForeground
