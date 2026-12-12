@@ -1,6 +1,8 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -65,6 +67,24 @@ func TestTrayRotationUsesAllSourcesWhenScheduleIsOff(t *testing.T) {
 		t.Fatalf("unexpected one-time rotation sources: %+v", got)
 	}
 }
+
+func TestWallpaperHistorySkipsMissing(t *testing.T) {
+	dir := t.TempDir()
+	valid := filepath.Join(dir, "valid.jpg")
+	if err := os.WriteFile(valid, []byte("image"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []int{-1, 1} {
+		h := wallpaperHistory{entries: []wallpaperEntry{
+			{path: valid}, {path: dir}, {path: "current"}, {path: filepath.Join(dir, "missing")}, {path: valid},
+		}, index: 2}
+		h.skipMissing(step)
+		if h.entries[h.index].path != "current" || h.entries[h.index+step].path != valid {
+			t.Fatalf("wrong target for step %d: %+v", step, h)
+		}
+	}
+}
+
 func TestWallpaperHistoryNavigation(t *testing.T) {
 	var h wallpaperHistory
 	a := wallpaperRequest{path: "a.jpg"}

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log"
 	"math/rand/v2"
+	"os"
+	"slices"
 	"time"
 )
 
@@ -197,6 +199,20 @@ func (h *wallpaperHistory) applied(req wallpaperRequest) {
 	h.index = len(h.entries) - 1
 }
 
+func (h *wallpaperHistory) skipMissing(step int) {
+	for h.canMove(step) {
+		i := h.index + step
+		info, err := os.Stat(h.entries[i].path)
+		if err == nil && info.Mode().IsRegular() || err != nil && !errors.Is(err, os.ErrNotExist) {
+			return
+		}
+		h.entries = slices.Delete(h.entries, i, i+1)
+		if step < 0 {
+			h.index--
+		}
+	}
+}
+
 func (s *wallpaperSchedule) navigate(g *gallery, step int) {
 	if g.stopped || g.applying {
 		return
@@ -209,6 +225,33 @@ func (s *wallpaperSchedule) navigate(g *gallery, step int) {
 	}
 	s.stop()
 	g.intent++
+	generation, intent := s.generation, g.intent
+	history := g.history
+	history.entries = slices.Clone(history.entries)
+	// 历史可能指向网络盘，避免文件检查阻塞托盘。
+	go func() {
+		history.skipMissing(step)
+		g.post(func() {
+			if generation != s.generation {
+				return
+			}
+			if intent != g.intent || g.applying {
+				s.arm(g)
+				return
+			}
+			g.history = history
+			if history.canMove(step) {
+				s.applyHistory(g, step)
+			} else if step > 0 {
+				s.rotate(g, true)
+			} else {
+				s.arm(g)
+			}
+		})
+	}()
+}
+
+func (s *wallpaperSchedule) applyHistory(g *gallery, step int) {
 	entry := g.history.entries[g.history.index+step]
 	generation := s.generation
 	g.applyWallpaperRequest(wallpaperRequest{
