@@ -21,7 +21,7 @@ type DownloadManager struct {
 	client                *OnlineClient
 	CacheDir, DownloadDir string
 	mu                    *sync.Mutex
-	cacheMu               *sync.Mutex
+	cacheMu               *cacheState
 	tasks                 map[string]*downloadTask
 	pins                  map[string]int
 	slots                 chan struct{}
@@ -36,7 +36,7 @@ func NewDownloadManager(c *OnlineClient, cacheDir, downloadDir string) *Download
 		downloadDir = filepath.Join(defaultPicturesDirectory(), "Wallpapers")
 	}
 	return &DownloadManager{client: c, CacheDir: cacheDir, DownloadDir: downloadDir,
-		mu: &sync.Mutex{}, cacheMu: &sync.Mutex{}, pins: make(map[string]int),
+		mu: &sync.Mutex{}, cacheMu: &cacheState{}, pins: make(map[string]int),
 		tasks: make(map[string]*downloadTask), slots: make(chan struct{}, 2)}
 }
 
@@ -164,9 +164,6 @@ func (m *DownloadManager) Fetch(ctx context.Context, item OnlineItem, purpose st
 	}
 }
 func (m *DownloadManager) fetch(ctx context.Context, item OnlineItem, purpose string, progress func(int64, int64)) (string, error) {
-	if purpose != "full" {
-		m.TrimCache(512 << 20)
-	}
 	select {
 	case m.slots <- struct{}{}:
 		defer func() { <-m.slots }()
@@ -208,7 +205,11 @@ func (m *DownloadManager) fetch(ctx context.Context, item OnlineItem, purpose st
 	if purpose == "full" {
 		name = fullFileName(item)
 	}
-	return downloadMedia(ctx, m.client.HTTP, url, m.folder(item, purpose), name, item.Type == 1 && purpose != "cover", progress)
+	path, err := downloadMedia(ctx, m.client.HTTP, url, m.folder(item, purpose), name, item.Type == 1 && purpose != "cover", progress)
+	if err == nil && purpose != "full" {
+		m.trimMediaCache()
+	}
+	return path, err
 }
 
 func fullWallpaperURL(detail, item OnlineItem) string {

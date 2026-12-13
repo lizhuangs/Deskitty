@@ -36,6 +36,7 @@ func (g *gallery) initializeWorkspace() {
 	}
 	g.client = NewOnlineClient()
 	g.downloads = NewDownloadManager(g.client, "", settings.DownloadDirectory)
+	go g.downloads.trimMediaCache()
 	g.downloadsState = make(map[string]downloadStatus)
 	g.startThumbnails()
 	if library != nil {

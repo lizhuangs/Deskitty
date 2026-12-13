@@ -36,7 +36,6 @@ func (m *DownloadManager) detailBitmap(ctx context.Context, detail, card OnlineI
 		path = m.existing(card, purpose)
 	}
 	if path == "" {
-		m.TrimCache(512 << 20)
 		seen := make(map[string]bool)
 		lastErr := errors.New("detail image URL unavailable")
 		for _, candidate := range []string{
@@ -60,6 +59,7 @@ func (m *DownloadManager) detailBitmap(ctx context.Context, detail, card OnlineI
 		if lastErr != nil {
 			return gfx.Bitmap{}, lastErr
 		}
+		m.trimMediaCache()
 	}
 	if err := ctx.Err(); err != nil {
 		return gfx.Bitmap{}, err
