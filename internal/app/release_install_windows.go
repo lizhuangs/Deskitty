@@ -56,3 +56,8 @@ func installerWaitCommand(system string, parent windows.Handle, path, dir string
 		"DESKITTY_EXIT_TIMEOUT="+tr("Deskitty 未能在 60 秒内退出。请从托盘退出后重试。"), "DESKITTY_UPDATE_FAILED="+tr("Deskitty 更新失败"))
 	return cmd
 }
+
+func matchesInstaller(name, version string) bool {
+	return name == "Deskitty-"+version+"-windows-amd64.exe" ||
+		name == "Deskitty-Setup-v"+version+"-x64.exe" || name == installerName
+}

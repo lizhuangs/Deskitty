@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"slices"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 const minimizeRetryDelay = 50 * time.Millisecond
 
 type desktopTray struct {
+	restartPath      string
 	logo             string
 	logoChoice       string
 	showReleaseNotes bool
@@ -51,24 +53,41 @@ func (t *desktopTray) register() {
 				t.openMain()
 			}
 		},
-		Menu: func() []app.MenuItem {
-			return []app.MenuItem{
-				{Title: tr("显示主窗口"), OnSelect: t.openMain},
-				{Title: tr("上一张"), Disabled: !t.gallery.history.canMove(-1), OnSelect: func() { t.schedule.navigate(t.gallery, -1) }},
-				{Title: tr("下一张"), OnSelect: func() { t.schedule.navigate(t.gallery, 1) }},
-				{Title: tr("设置…"), OnSelect: t.openSettings},
-				{Title: tr("检查更新"), OnSelect: func() { t.openAbout(true) }},
-				{Title: tr("关于"), OnSelect: func() { t.openAbout(false) }},
-				{Separator: true},
-				{Title: tr("退出"), OnSelect: application.Quit},
-			}
-		},
+		Menu: t.menu,
 	})
 	if err != nil {
 		log.Printf("Create system tray: %v", err)
 		return
 	}
 	t.item = icon
+}
+
+func (t *desktopTray) menu() []app.MenuItem {
+	application := t.gallery.application
+	return []app.MenuItem{
+		{Title: tr("显示主窗口"), OnSelect: t.openMain},
+		{Title: tr("上一张"), Disabled: !t.gallery.history.canMove(-1), OnSelect: func() { t.schedule.navigate(t.gallery, -1) }},
+		{Title: tr("下一张"), OnSelect: func() { t.schedule.navigate(t.gallery, 1) }},
+		{Title: tr("设置…"), OnSelect: t.openSettings},
+		{Title: tr("重启"), Disabled: t.update.busy, OnSelect: t.restart},
+		{Title: tr("检查更新"), OnSelect: func() { t.openAbout(true) }},
+		{Title: tr("关于"), OnSelect: func() { t.openAbout(false) }},
+		{Separator: true},
+		{Title: tr("退出"), OnSelect: application.Quit},
+	}
+}
+
+func (t *desktopTray) restart() {
+	if t.update.busy {
+		return
+	}
+	path, err := os.Executable()
+	if err != nil {
+		log.Printf("Resolve executable for restart: %v", err)
+		return
+	}
+	t.restartPath = path
+	t.gallery.application.Quit()
 }
 
 func (t *desktopTray) openMain() {

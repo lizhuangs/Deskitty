@@ -20,6 +20,12 @@ deskitty
 也可以在应用菜单中打开 Deskitty。安装时由 apt 解析 FFmpeg、Vulkan、文本渲染和桌面服务依赖。
 确认版本：`deskitty --version`。直接浏览目录：`deskitty --directory "$HOME/Pictures"`。
 
+## 检查更新
+
+在「设置 → 关于」检查更新。支持应用内安装的版本在 Deepin amd64 上使用 `pkexec`、`apt-get` 和 `dpkg-deb`。点击「下载并安装更新」后，程序先校验 GitHub 安装包，再请求系统授权。系统授权由桌面环境处理，应用不读取密码。安装命令返回后清理临时安装包及空目录。安装成功后自动重启 Deskitty。取消授权或安装失败时原进程继续运行，可重试或手动下载。通过系统安装器或命令行升级不会触发此流程，可在支持「重启」的版本中从托盘手动重启。
+
+0.0.14 和 0.1.1 的 Linux 客户端均未内置该安装流程，首次需要从 [GitHub Releases](https://github.com/lizhuangs/Deskitty/releases) 手动安装包含修复的版本。
+
 ## 使用
 
 1. 在「本地目录」点击「选择目录…」，递归添加素材；多个目录合并保留，退出后自动记忆。

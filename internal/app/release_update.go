@@ -40,6 +40,21 @@ type releaseUpdate struct {
 	progress     downloadProgress
 }
 
+func installerMessage(tag string) string {
+	if runtime.GOOS == "linux" {
+		return fmt.Sprintf(tr("发现新版本 %s。授权安装成功后将自动重启 Deskitty。"), tag)
+	}
+	return fmt.Sprintf(tr("发现新版本 %s。确认安装后将关闭 Deskitty 并覆盖当前版本。"), tag)
+}
+
+func (t *desktopTray) installerStarted() {
+	if runtime.GOOS == "linux" {
+		// DEB 已安装到固定路径，旧进程可能来自其他目录或已被替换。
+		t.restartPath = "/usr/bin/deskitty"
+	}
+	t.gallery.application.Quit()
+}
+
 func (t *desktopTray) about(c ui.C) {
 	if t.showReleaseNotes && t.update.tag != "" {
 		ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
@@ -78,7 +93,7 @@ func (t *desktopTray) about(c ui.C) {
 			if t.update.message != "" {
 				ui.Wrap(c, t.update.message).Muted()
 			}
-			if t.update.downloadPage != "" {
+			if t.update.downloadPage != "" && t.update.asset.URL == "" {
 				check = ui.Button(c, tr("检查更新")).Ghost().Disabled(t.update.busy).Clicked()
 			}
 		})
@@ -93,6 +108,9 @@ func (t *desktopTray) about(c ui.C) {
 			switch {
 			case t.update.asset.URL != "":
 				install = ui.Button(c, tr("下载并安装更新")).Disabled(t.update.busy).Clicked()
+				if !t.update.busy && t.update.progress.total > 0 {
+					t.aboutLink(c, tr("点击下载"), t.update.asset.URL)
+				}
 			case t.update.downloadPage != "":
 				t.aboutLink(c, tr("点击下载"), t.update.downloadPage)
 			default:
@@ -123,13 +141,21 @@ func (t *desktopTray) about(c ui.C) {
 				})
 			}
 			if err == nil {
+				if runtime.GOOS == "linux" {
+					t.gallery.application.Post(func() {
+						t.update.message = tr("请在系统提示中授权安装更新。")
+						t.settingsWake.Invalidate()
+					})
+				}
 				err = startInstaller(path)
 				if err == nil {
-					t.gallery.application.Quit()
+					t.gallery.application.Post(t.installerStarted)
 					return
 				}
-				err = fmt.Errorf(tr("启动更新助手失败：%w"), err)
-				os.RemoveAll(filepath.Dir(path))
+				if runtime.GOOS != "linux" {
+					err = fmt.Errorf(tr("启动更新助手失败：%w"), err)
+					os.RemoveAll(filepath.Dir(path))
+				}
 			}
 			t.gallery.application.Post(func() {
 				t.update.busy = false
@@ -189,6 +215,9 @@ func (t *desktopTray) aboutLink(c ui.C, label, target string) {
 }
 
 func (t *desktopTray) checkRelease() {
+	if t.update.busy {
+		return
+	}
 	t.update = releaseUpdate{busy: true, message: tr("正在检查最新版本…")}
 	proxy := t.updateProxy()
 	go func() {
@@ -260,17 +289,16 @@ func latestRelease(client *http.Client, current string) releaseUpdate {
 	}
 	result.message = fmt.Sprintf(tr("发现新版本 %s，可前往 GitHub Releases 下载。"), info.Tag)
 	result.downloadPage = releasesURL + "/tag/" + info.Tag
-	versionedInstaller := "Deskitty-" + latest + "-windows-amd64.exe"
-	previousInstaller := "Deskitty-Setup-v" + latest + "-x64.exe"
 	for _, asset := range info.Assets {
-		if runtime.GOOS == "windows" && (asset.Name == versionedInstaller || asset.Name == previousInstaller || asset.Name == installerName) && asset.URL == "https://github.com/lizhuangs/Deskitty/releases/download/"+info.Tag+"/"+asset.Name {
-			if _, valid := asset.installerDigest(); !valid {
-				continue
-			}
-			result.asset = asset
-			result.message = fmt.Sprintf(tr("发现新版本 %s。确认安装后将关闭 Deskitty 并覆盖当前版本。"), info.Tag)
-			break
+		if asset.URL != releasesURL+"/download/"+info.Tag+"/"+asset.Name || !matchesInstaller(asset.Name, latest) {
+			continue
 		}
+		if _, valid := asset.installerDigest(); !valid {
+			continue
+		}
+		result.asset = asset
+		result.message = installerMessage(info.Tag)
+		break
 	}
 	return result
 }

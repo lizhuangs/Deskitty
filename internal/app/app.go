@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync/atomic"
 	"time"
@@ -362,6 +363,19 @@ func Run(version string) {
 	if release == nil {
 		return
 	}
+	tray := &desktopTray{version: version}
+	// 先注册重启，确保退出清理和单实例锁释放后再启动新进程。
+	defer func() {
+		if tray.restartPath == "" {
+			return
+		}
+		cmd := exec.Command(tray.restartPath, os.Args[1:]...)
+		if err := cmd.Start(); err != nil {
+			log.Printf("Restart Deskitty: %v", err)
+			return
+		}
+		_ = cmd.Process.Release()
+	}()
 	defer release()
 	cleanup, err := initializePlatform()
 	if err != nil {
@@ -372,7 +386,7 @@ func Run(version string) {
 	stopDiagnostics := startMemoryDiagnostics()
 	defer stopDiagnostics()
 	g := &gallery{cardSize: ui.SliderState{Value: 60}, apply: applyStaticWallpaper}
-	tray := &desktopTray{gallery: g, version: version}
+	tray.gallery = g
 	g.tray = tray
 	defer func() {
 		g.stopped = true

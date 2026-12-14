@@ -342,3 +342,56 @@ func TestSettingsProxyAppliesOnBlur(t *testing.T) {
 		t.Fatal("disabling proxy must apply immediately and preserve the address")
 	}
 }
+
+func TestAboutInstallerActions(t *testing.T) {
+	old := activeLanguage.Load()
+	t.Cleanup(func() { activeLanguage.Store(old) })
+	for _, language := range languageChoices[1:] {
+		t.Run(language, func(t *testing.T) {
+			setLanguage(language)
+			const target = releasesURL + "/download/v0.1.1/Deskitty-0.1.1-linux-amd64.deb"
+			tray := &desktopTray{settingsTab: "关于", version: "0.0.14", update: releaseUpdate{
+				tag: "v0.1.1", downloadPage: releasesURL + "/tag/v0.1.1", asset: releaseAsset{URL: target},
+				message: installerMessage("v0.1.1"),
+			}}
+			driver, err := app.NewDriver(ui.Configure(ui.NewPage(tray.settingsPage("设置")), app.Config{Width: 580, Height: 480}), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer driver.Close()
+			for _, hit := range driver.Snapshot().Hits {
+				if hit.Label == tr("下载并安装更新") && hit.Role == gfx.RoleButton && hit.Bounds.Width > 0 &&
+					hit.Bounds.X+hit.Bounds.Width <= 580 && hit.Bounds.Y+hit.Bounds.Height <= 480 {
+					return
+				}
+			}
+			t.Fatal("installer action outside the window")
+		})
+	}
+}
+
+func TestTrayRestart(t *testing.T) {
+	old := activeLanguage.Load()
+	t.Cleanup(func() { activeLanguage.Store(old) })
+	for _, language := range languageChoices[1:] {
+		t.Run(language, func(t *testing.T) {
+			setLanguage(language)
+			tray := &desktopTray{gallery: &gallery{}}
+			menu := tray.menu()
+			for i, item := range menu {
+				if item.Title != tr("重启") {
+					continue
+				}
+				if item.Disabled || i+1 >= len(menu) || menu[i+1].Title != tr("检查更新") {
+					t.Fatal("restart should be enabled immediately above check for updates")
+				}
+				item.OnSelect()
+				if tray.restartPath == "" {
+					t.Fatal("restart executable not selected")
+				}
+				return
+			}
+			t.Fatal("missing restart action")
+		})
+	}
+}

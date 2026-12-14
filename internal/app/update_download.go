@@ -87,7 +87,11 @@ func downloadInstaller(client *http.Client, asset releaseAsset, report func(down
 			os.RemoveAll(dir)
 		}
 	}()
-	path = filepath.Join(dir, installerName)
+	name := installerName
+	if strings.HasSuffix(asset.Name, ".deb") {
+		name = filepath.Base(asset.Name)
+	}
+	path = filepath.Join(dir, name)
 	f, err := os.Create(path)
 	if err != nil {
 		return "", err
