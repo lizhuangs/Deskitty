@@ -4,6 +4,7 @@
 
 | 现象 | 适用范围 | 排查记录 |
 |---|---|---|
+| 发现新版后只能反复检查、Gitee 上传报 Broken pipe | Linux、GitHub Actions | [发布同步与客户端更新](#发布同步与客户端更新) |
 | 轮换后壁纸副本重复，浏览后封面或预览缓存持续增长 | 跨平台逻辑，Windows 已验证 | [壁纸副本与媒体缓存增长](#壁纸副本与媒体缓存增长) |
 | 切换主题后按钮文字或输入提示看不清 | 跨平台配色，Windows 已验证 | [主题文字对比度不足](#主题文字对比度不足) |
 | 进入动态或静态壁纸详情时主图先铺满再缩小 | Windows 已验证 | [推荐加载时主图缩小](#推荐加载时主图缩小) |
@@ -38,3 +39,13 @@ Windows amd64 已通过 `go test ./...` 和 `go build ./...`。可用 `go test .
 在 Windows amd64 上运行 `go test ./internal/app -run TestDetailPreviewBoundsWhileLoadingRecommendations`，检查五种语言下推荐返回前后的主图位置和尺寸，以及缩窄窗口后的单栏宽度。测试使用 UI 驱动，原生视频播放时的视觉效果仍需真机确认。
 
 [返回项目文档索引](../README.md)
+
+## 发布同步与客户端更新
+
+在提交 `c5c8da2`（v0.1.1）的[发布任务](https://github.com/lizhuangs/Deskitty/actions/runs/49116398210)中，GitHub 已发布三端安装包和 SHA256SUMS.txt。Gitee 同步已校验 Windows 和 Linux，上传 macOS 时连接中断，日志在 `scripts/sync-gitee.ps1` 的 POST 请求处显示 `Broken pipe`。仅凭该日志无法判断哪一端关闭了连接。
+
+客户端从 GitHub 查询版本。Linux 0.0.14 只有 Windows 安装包匹配逻辑，点击「检查更新」会再次查询同一版本。修复后，Deepin amd64 匹配带版本号的 DEB，验证来源、大小、SHA-256 和包内字段后再请求授权。缺少摘要或仅能取得标签时保留手动下载入口。
+
+- 在已安装旧版的 Deepin 上运行 `DESKITTY_TEST_DEB_UPDATE=1 bash scripts/go-linux.sh test -count=1 -v ./internal/app -run TestReleaseLiveDebUpgrade`。已通过真实下载和 APT 模拟升级（0.0.14 → 0.1.1），不调用管理员授权。
+- 运行 `go test ./internal/app -run 'TestRelease|TestAbout|TestDownloadInstaller'` 验证版本选择、五语操作入口和摘要校验。
+- Gitee 的重试先查询同名附件。模拟验证了断连后服务端已保存、未保存及已有附件三种情况。2026-12-14 使用原标签脚本[重跑失败任务](https://github.com/lizhuangs/Deskitty/actions/runs/49116398210/attempts/2)，已补齐 macOS 附件并通过三端 SHA-256 校验。新脚本的自动重试仅经本地模拟验证。

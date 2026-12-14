@@ -23,14 +23,14 @@
 
 推送正式标签后，发布工作流会读取从上一个可达正式版本到当前标签的提交标题和正文，按功能、修复、性能和其他改进生成中文 Release 说明。首个版本从仓库历史起点生成。提交正文可以补充操作入口、行为变化和平台限制，这些细节也会出现在用户看到的说明中。「关于」页在检查版本时读取同一份 GitHub Release 正文。
 
-在仓库根目录确认 GitHub 远程名为 `github`，地址为 `git@github.com:lizhuangs/Deskitty.git`。当前仓库的 `origin` 指向 Gitee，以下发布命令显式使用 `github`。
+在仓库根目录用 `git remote -v` 确认 GitHub 远程地址为 `git@github.com:lizhuangs/Deskitty.git`。以下命令假设 GitHub 远程名为 `origin`，Gitee 远程名为 `gitee`。
 
-1. 用 `git push github HEAD:main` 将待发布提交推送到 GitHub，在 [Actions](https://github.com/lizhuangs/Deskitty/actions) 中确认该提交的构建通过。
+1. 用 `git push origin HEAD:main` 将待发布提交推送到 GitHub，在 [Actions](https://github.com/lizhuangs/Deskitty/actions) 中确认该提交的构建通过。
 2. 将示例版本号替换为实际版本号，确保当前 `HEAD` 就是通过验证的提交，再创建并推送标签。
 
    ~~~powershell
    git tag -a v0.0.2 -m "Deskitty v0.0.2"
-   git push github refs/tags/v0.0.2
+   git push origin refs/tags/v0.0.2
    ~~~
 
 3. 打开对应标签的 Actions 运行，确认 Windows、Linux、macOS Apple Silicon 以及 `release` 任务均通过。随后在 [Releases](https://github.com/lizhuangs/Deskitty/releases) 检查三个安装包与 `SHA256SUMS.txt`。
@@ -64,7 +64,7 @@ GitHub 使用带版本号的安装包文件名。上传到 Gitee 时，同步脚
 
 ### 重试与核验
 
-上传中断时，在 Actions 中重跑失败任务，或手动运行 **Sync release to Gitee**，输入已发布的完整标签，例如 `v0.0.14`。任务会复用已有附件、补传缺项并重新校验。遇到标签或附件内容冲突，先核对两端发行版；令牌失效时，更新同名 Secret 后重跑。
+上传中断时，脚本会先重新查询附件再按需补传，首次失败后每隔 5 秒重试，最多重试 20 次。每个文件最多上传 21 次，最后再查询一次。权限等不可重试的 HTTP 错误会立即终止。若仍未完成，在 Actions 中重跑失败任务，或手动运行 **Sync release to Gitee**，输入已发布的完整标签，例如 `v0.0.14`。任务会复用已有附件、补传缺项并重新校验。遇到标签或附件内容冲突，先核对两端发行版；令牌失效时，更新同名 Secret 后重跑。
 
 `v0.0.14` 首次补传时，Windows 使用本机下载的 EXE，Linux 和 macOS 从 GitHub 下载，三个文件均按 GitHub 公布的摘要校验后上传。随后用同一标签实测了 Actions 重跑，成功识别并回读验证全部已有附件。[Actions 验证记录](https://github.com/lizhuangs/Deskitty/actions/runs/48327101565) · [Gitee 发行版](https://gitee.com/lizhuang/Deskitty/releases/tag/v0.0.14)
 

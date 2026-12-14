@@ -38,14 +38,38 @@ if ($status -eq 404 -or !$release) {
 }
 if (!$release.id) { throw 'Missing Gitee release ID.' }
 $url = "$base/$($release.id)/attach_files"
-$existing = Invoke-RestMethod $url -Headers $headers
+function Sync-ReleaseAttachment {
+    param([System.IO.FileInfo]$File)
+    # 上传断连时服务端可能已经落盘。每次重试前先查询，避免重复上传。
+    $maxAttempts = 1 + 20
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+        try {
+            $existing = Invoke-RestMethod $url -Headers $headers -OperationTimeoutSeconds 90
+            $matchesByName = @($existing | Where-Object name -CEQ $File.Name)
+            if ($matchesByName.Count) { return $matchesByName }
+            Write-Host "Uploading $($File.Name) (attempt $attempt/$maxAttempts)"
+            return Invoke-RestMethod $url -Headers $headers -Method Post -Form @{ file = $File } -OperationTimeoutSeconds 1200
+        } catch {
+            $code = [int]$_.Exception.Response.StatusCode
+            if ($code -ge 400 -and $code -lt 500 -and $code -notin 408,409,429) {
+                throw "Gitee sync failed for $($File.Name) (HTTP $code, attempt $attempt)."
+            }
+            if ($attempt -eq $maxAttempts) { break }
+            Write-Warning "Gitee request interrupted for $($File.Name) (HTTP $code). Rechecking attachments."
+            Start-Sleep -Seconds 5
+        }
+    }
+    # 最后一次 POST 也可能已成功，只查询确认，不再上传。
+    $existing = Invoke-RestMethod $url -Headers $headers -OperationTimeoutSeconds 90
+    $matchesByName = @($existing | Where-Object name -CEQ $File.Name)
+    if ($matchesByName.Count) { return $matchesByName }
+    throw "Gitee upload did not complete for $($File.Name)."
+}
+
 foreach ($suffix in 'windows-amd64.exe','linux-amd64.deb','macos-arm64.dmg') {
     $sourcePath = Join-Path $Directory "Deskitty-$($Tag.Substring(1))-$suffix"
     $file = Copy-Item -LiteralPath $sourcePath -Destination (Join-Path $Directory "Deskitty-$suffix") -PassThru
-    $attachment = @($existing | Where-Object name -CEQ $file.Name)
-    if (!$attachment.Count) {
-        $attachment = @(Invoke-RestMethod $url -Headers $headers -Method Post -Form @{ file = $file })
-    }
+    $attachment = @(Sync-ReleaseAttachment -File $file)
     if ($attachment.Count -ne 1 -or $attachment[0].size -ne $file.Length) {
         throw "Unexpected Gitee attachment for $($file.Name)."
     }
