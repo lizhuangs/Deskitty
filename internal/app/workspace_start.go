@@ -20,8 +20,8 @@ func (g *gallery) initializeWorkspace() {
 	} else {
 		g.library = library
 	}
+	g.tab = workspaceTabs[0].tab
 	if library != nil {
-		g.tab = max(0, min(2, settings.LastTab))
 		g.filter = max(0, min(2, settings.Filter))
 		g.cardSize.Value = max(minCardSize, min(maxCardSize, settings.CardSize))
 		g.gridPrefs = settings.GridColumns
@@ -42,9 +42,7 @@ func (g *gallery) initializeWorkspace() {
 	if library != nil {
 		library.Start(g.lifetime)
 	}
-	if g.tab != 0 {
-		g.loadOnline(g.tab, false)
-	}
+	g.loadOnline(g.tab, false)
 	g.watchPreferences()
 }
 
@@ -75,7 +73,6 @@ func (g *gallery) closeWorkspace() {
 	if g.library != nil {
 		g.prefsGeneration.Add(1)
 		_ = g.library.UpdatePreferences(func(s *appSettings) {
-			s.LastTab = g.tab
 			s.Filter = g.filter
 			s.CardSize = g.cardSize.Value
 			s.GridColumns = g.gridPrefs

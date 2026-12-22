@@ -51,7 +51,23 @@ func (g *gallery) workspacePage(c ui.C) {
 	}
 	leading, trailing := c.TitlebarInsets()
 	width := c.Bounds().Width - leading - trailing
-	inlineNav, inlineSearch := width >= 630, width >= 850
+	// 预留两侧内边距、品牌图标及间距、设置按钮和拖动区域。
+	reserved := float32(28+29+36+6*10+12) + c.Canvas().TextWidthWeight("Deskitty", 16, 700)
+	for _, entry := range workspaceTabs {
+		weight := float32(500)
+		if g.tab == entry.tab && g.searchPage == nil {
+			weight = 700
+		}
+		reserved += 44 + c.Canvas().TextWidthWeight(tr(entry.label), 14, weight)
+	}
+	searchWidth := min(float32(210), width-reserved)
+	tabPadding := float32(10)
+	if searchWidth < 150 {
+		tabPadding = 6
+		searchWidth += 2 * (10 - tabPadding) * float32(len(workspaceTabs))
+	}
+	inlineNav := width >= 630
+	inlineSearch := inlineNav && searchWidth >= 112
 	ui.Column(c).Fill().Children(func() {
 		bar := ui.Row(c).FillWidth().Height(windowTitlebarHeight).Shrink(0).PadSides(0, trailing+8, 0, leading+20).Gap(10).Items(ui.Center)
 		applyAuroraGradient(bar, c.Theme()).Children(func() {
@@ -60,11 +76,11 @@ func (g *gallery) workspacePage(c ui.C) {
 				ui.Text(c, "Deskitty").FontSize(16).Bold()
 			})
 			if inlineNav {
-				g.workspaceTabs(c)
+				g.workspaceTabs(c, tabPadding)
 			}
 			ui.Row(c).Grow(1).Height(windowTitlebarHeight).MovesWindow()
 			if inlineSearch {
-				g.searchInputBar(c)
+				g.searchInputBar(c, searchWidth)
 			}
 			if g.openSettings != nil && ui.Button(c, tr("设置")).IconOnly().Icon(settingsIcon).Ghost().Size(36, 36).Tooltip(tr("设置")).Clicked() {
 				g.application.Post(g.openSettings)
@@ -72,12 +88,12 @@ func (g *gallery) workspacePage(c ui.C) {
 		})
 		ui.Column(c).Fill().PadSides(8, 20, 12, 20).Gap(12).Children(func() {
 			if !inlineNav {
-				ui.Flow(c).FillWidth().Gap(6).LineGap(4).Children(func() { g.workspaceTabs(c) })
+				ui.Flow(c).FillWidth().Gap(6).LineGap(4).Children(func() { g.workspaceTabs(c, 10) })
 			}
 			if !inlineSearch {
 				ui.Row(c).FillWidth().Gap(6).Children(func() {
 					ui.Spacer(c).Grow(1)
-					g.searchInputBar(c)
+					g.searchInputBar(c, min(float32(210), c.Bounds().Width-40))
 				})
 			}
 			g.workspaceContent(c)
@@ -91,12 +107,14 @@ func (g *gallery) workspacePage(c ui.C) {
 	}
 }
 
-func (g *gallery) workspaceTabs(c ui.C) {
-	for _, entry := range []struct {
-		label string
-		tab   int
-	}{{tr("动态壁纸"), 1}, {tr("静态壁纸"), 2}, {tr("本地目录"), 0}} {
-		button := ui.Button(c, entry.label).Ghost().FontSize(14).PadX(10).Radius(10)
+var workspaceTabs = [...]struct {
+	label string
+	tab   int
+}{{"动态壁纸", 1}, {"静态壁纸", 2}, {"本地目录", 0}}
+
+func (g *gallery) workspaceTabs(c ui.C, padding float32) {
+	for _, entry := range workspaceTabs {
+		button := ui.Button(c, tr(entry.label)).Ghost().FontSize(14).PadX(padding).Radius(10)
 		button.Color(c.Theme().Foreground.Mix(c.Theme().Background, .20))
 		switch entry.tab {
 		case 0:

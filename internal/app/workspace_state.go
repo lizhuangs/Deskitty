@@ -121,7 +121,6 @@ func (g *gallery) switchTab(tab int) {
 	g.lastGrid = nil
 	g.directoryPickerOpen, g.displayOpen = false, false
 	g.tab = tab
-	g.persistPreferences()
 	if tab != 0 && !g.feeds[tab].loaded {
 		g.loadOnline(tab, false)
 	}

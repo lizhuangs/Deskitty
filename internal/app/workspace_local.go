@@ -29,6 +29,7 @@ func (g *gallery) syncLocal() {
 }
 
 func (g *gallery) selectLocalDirectory(path string) {
+	g.switchTab(0)
 	if g.library == nil {
 		g.scan(path)
 		return
@@ -65,13 +66,12 @@ func (g *gallery) persistPreferences() {
 	}
 	generation := g.prefsGeneration.Add(1)
 	columns := g.gridPrefs
-	tab, filter, size, ascending, scope := g.tab, g.filter, g.cardSize.Value, g.ascending, g.localScope
+	filter, size, ascending, scope := g.filter, g.cardSize.Value, g.ascending, g.localScope
 	go func() {
 		err := g.library.UpdatePreferences(func(s *appSettings) {
 			if generation != g.prefsGeneration.Load() {
 				return
 			}
-			s.LastTab = tab
 			s.Filter = filter
 			s.CardSize = size
 			s.GridColumns = columns

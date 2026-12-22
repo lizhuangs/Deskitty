@@ -28,7 +28,6 @@ type appSettings struct {
 	Version             int                  `json:"version"`
 	Directories         []libraryDirectory   `json:"directories"`
 	LatestDirectory     string               `json:"latest_directory"`
-	LastTab             int                  `json:"last_tab"`
 	Filter              int                  `json:"filter"`
 	Ascending           bool                 `json:"ascending"`
 	LocalScope          string               `json:"local_scope"`

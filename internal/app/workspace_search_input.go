@@ -97,24 +97,28 @@ func (g *gallery) updateSuggestions(query string) {
 	})
 }
 
-func (g *gallery) searchInputBar(c ui.C) {
+func (g *gallery) searchInputBar(c ui.C, width float32) {
 	border := c.Theme().Muted
 	if g.searchBox.field.ID != (gfx.ID{}) && c.Canvas().Focused() == g.searchBox.field.ID {
 		border = workspaceAccent(c.Theme())
 	}
-	ui.Row(c).Width(min(float32(210), c.Bounds().Width/2)).Radius(18).PadX(3).Items(ui.Center).
+	ui.Row(c).Width(width).Radius(18).PadX(3).Items(ui.Center).
 		Background(c.Theme().Muted).Border(1, border).Children(func() {
-		g.searchControls(c)
+		g.searchControls(c, width)
 	})
 }
 
-func (g *gallery) searchControls(c ui.C) {
+func (g *gallery) searchControls(c ui.C, width float32) {
 	s := &g.searchBox
 	if s.editor == nil {
 		s.editor = text.NewEditor("")
 		s.field.Bind(s.editor)
 	}
-	field := ui.TextField(c.Key("wallpaper-search"), &s.field, tr("壁纸搜索"), tr("搜索想要的壁纸")).
+	placeholder := tr("搜索想要的壁纸")
+	if c.Canvas().TextWidth(placeholder, 14) > width-64 {
+		placeholder = tr("搜索")
+	}
+	field := ui.TextField(c.Key("wallpaper-search"), &s.field, tr("壁纸搜索"), placeholder).
 		Width(0).Grow(1).Radius(16).Background(c.Theme().Muted).Border(0, c.Theme().Muted).Shadow(gfx.ShadowNone)
 	value := s.field.Text()
 	_, composing := s.editor.Composition()

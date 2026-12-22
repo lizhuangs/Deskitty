@@ -79,7 +79,11 @@ func TestThumbnailFallbackScanUsesCache(t *testing.T) {
 		writeLibraryTestPNG(t, filepath.Join(dir, fmt.Sprintf("%03d.png", i)))
 	}
 	g.cacheThumbnail("online:kept", gfx.Bitmap{Pix: make([]byte, 16)})
+	g.tab = 1
 	g.selectLocalDirectory(dir)
+	if g.tab != 0 {
+		t.Fatal("explicit directory should open the local tab")
+	}
 	if g.thumbnails["online:kept"].Pix == nil {
 		t.Fatal("fallback scan discarded the shared thumbnail cache")
 	}

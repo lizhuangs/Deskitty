@@ -79,14 +79,14 @@ func TestLocalLibraryMergeAndRestore(t *testing.T) {
 	if len(l.Snapshot("")) != 2 {
 		t.Fatal("overlapping directories must deduplicate")
 	}
-	if err := l.UpdatePreferences(func(s *appSettings) { s.LastTab = 2; s.CardSize = 240 }); err != nil {
+	if err := l.UpdatePreferences(func(s *appSettings) { s.Filter = 2; s.CardSize = 240 }); err != nil {
 		t.Fatal(err)
 	}
 	restored, err := openLocalLibrary(config, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(restored.Snapshot("")) != 2 || restored.Settings().LatestDirectory != child || restored.Settings().LastTab != 2 {
+	if len(restored.Snapshot("")) != 2 || restored.Settings().LatestDirectory != child || restored.Settings().Filter != 2 {
 		t.Fatal("configuration and index must restore")
 	}
 	if err := l.RemoveDirectory(root); err != nil {

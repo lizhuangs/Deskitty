@@ -59,8 +59,8 @@ func TestNativeWorkspaceOnlineBrowsing(t *testing.T) {
 			window := nativeTestWindow(x, "Deskitty online acceptance")
 			switch phase {
 			case 0:
-				if err := nativeTestClick(x, window, &canvas, "动态壁纸"); err != nil {
-					finish(err)
+				if g.tab != 1 {
+					finish(fmt.Errorf("startup tab = %d, want dynamic", g.tab))
 					return
 				}
 				phase++

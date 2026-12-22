@@ -88,8 +88,28 @@ func TestWorkspaceLocalizedNavigation(t *testing.T) {
 		t.Run(test.tag, func(t *testing.T) {
 			setLanguage(test.tag)
 			g := workspaceTestGallery(t)
+			g.openSettings = func() {}
 			g.feeds[2].loaded = true
 			driver := workspaceTestDriver(t, g)
+			// 模拟 920 宽的窗口扣除系统按钮后的标题栏。
+			if err := driver.Resize(782, 640); err != nil {
+				t.Fatal(err)
+			}
+			var local, search, settings gfx.Rect
+			for _, hit := range driver.Snapshot().Hits {
+				switch hit.Label {
+				case test.local:
+					local = hit.Bounds
+				case tr("壁纸搜索"):
+					search = hit.Bounds
+				case tr("设置"):
+					settings = hit.Bounds
+				}
+			}
+			if local.Width == 0 || search.Width < 70 || search.Y >= windowTitlebarHeight ||
+				local.X+local.Width > search.X || search.X+search.Width > settings.X || settings.X+settings.Width > 782 {
+				t.Fatalf("titlebar layout: local=%v search=%v settings=%v", local, search, settings)
+			}
 			clickGalleryControl(t, driver, test.static, gfx.PointerButtonPrimary)
 			if g.tab != 2 {
 				t.Fatalf("static wallpaper tab = %d", g.tab)
