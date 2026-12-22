@@ -4,6 +4,7 @@
 
 | 现象 | 适用范围 | 排查记录 |
 |---|---|---|
+| 选择仅托盘后登录仍弹出主窗口 | Deepin | [登录时重复启动](#登录时重复启动) |
 | 发现新版后只能反复检查、Gitee 上传报 Broken pipe | Linux、GitHub Actions | [发布同步与客户端更新](#发布同步与客户端更新) |
 | 轮换后壁纸副本重复，浏览后封面或预览缓存持续增长 | 跨平台逻辑，Windows 已验证 | [壁纸副本与媒体缓存增长](#壁纸副本与媒体缓存增长) |
 | 切换主题后按钮文字或输入提示看不清 | 跨平台配色，Windows 已验证 | [主题文字对比度不足](#主题文字对比度不足) |
@@ -15,6 +16,14 @@
 | 滚动两次却请求多批推荐数据 | 跨平台 | [Viva 推荐分页回归测试](viva-pagination.md) |
 
 维护记录时，请写明复现条件、判断根因的证据、修复方法、回归测试命令和对应的 Git 提交。相同问题优先补充原文，并标明验证过的平台。
+
+## 登录时重复启动
+
+如果手动从完全退出状态启动能进入托盘，登录桌面却弹出主窗口，先用 `journalctl --user -b | grep -i deskitty` 检查登录时是否同时拉起了 `deskitty` 和 `deskitty-login`。本机日志显示两者在同一秒启动，且 `~/.config/autostart/` 下两个入口均指向同一个程序。第二次启动会请求已有实例显示主窗口。
+
+提交 `e664d24` 在注册和迁移登录项时识别 Deepin 已启用的同一程序入口，保留系统生成的 `deskitty.desktop`，仅清理符合程序模板的重复 `deskitty-login.desktop`。如需关闭保留的系统入口，在 Deepin 启动管理中操作。若登录时只有一个进程，还应检查日志中的 `Create system tray`，托盘不可用时程序会显示主窗口。
+
+运行 `go test ./internal/app ./internal/desktopinstance -run 'TestDeepinLoginStartup|TestDesktopInstanceActivatesExistingProcess'` 验证去重和单实例唤起。仍需在真实桌面重新登录，确认只有一次启动、托盘图标可点击且主窗口保持隐藏。
 
 ## 壁纸副本与媒体缓存增长
 
