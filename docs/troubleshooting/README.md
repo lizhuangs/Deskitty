@@ -5,7 +5,7 @@
 | 现象 | 适用范围 | 排查记录 |
 |---|---|---|
 | 选择仅托盘后登录仍弹出主窗口 | Deepin | [登录时重复启动](#登录时重复启动) |
-| macOS 未取得运行器，发布步骤被跳过 | GitHub Actions | [运行器分配失败](#运行器分配失败) |
+| Windows、Linux 或 macOS 未取得运行器，发布步骤被跳过 | GitHub Actions | [运行器分配失败](#运行器分配失败) |
 | 发现新版后只能反复检查、Gitee 上传报 Broken pipe | Linux、GitHub Actions | [发布同步与客户端更新](#发布同步与客户端更新) |
 | 轮换后壁纸副本重复，浏览后封面或预览缓存持续增长 | 跨平台逻辑，Windows 已验证 | [壁纸副本与媒体缓存增长](#壁纸副本与媒体缓存增长) |
 | 切换主题后按钮文字或输入提示看不清 | 跨平台配色，Windows 已验证 | [主题文字对比度不足](#主题文字对比度不足) |
@@ -64,4 +64,4 @@ Windows amd64 已通过 `go test ./...` 和 `go build ./...`。可用 `go test .
 
 [v0.1.3](https://github.com/lizhuangs/Deskitty/actions/runs/51126456605/attempts/1) 和 [v0.1.4](https://github.com/lizhuangs/Deskitty/actions/runs/51396481663/attempts/1) 的 macOS 任务没有执行步骤，结论为 cancelled。检查注解包含 `The job was not acquired by Runner` 和 `capacity constraints`。Windows 和 Linux 已完成，发布任务因依赖未满足而跳过。
 
-从默认分支的 [自动重试工作流](../../.github/workflows/retry.yml) 检查判定结果。使用 `python3 -B -m unittest discover -s scripts -p test_retry_actions.py` 回归等待时间、次数和手动重跑优先级。本地已用上述历史记录验证识别结果，实际调度取决于 GitHub 运行器容量。
+从默认分支的 [自动重试工作流](../../.github/workflows/retry.yml) 检查判定结果。使用 `python3 -B -m unittest discover -s scripts -p test_retry_actions.py` 回归等待时间、次数和手动重跑优先级。[v0.1.4 第 4 次运行](https://github.com/lizhuangs/Deskitty/actions/runs/51396481663/attempts/4)由自动重试触发并发布成功。原策略（`a265bb5`）仅识别 macOS 运行器分配失败。Windows、Ubuntu 的同类故障已用模拟注解验证。

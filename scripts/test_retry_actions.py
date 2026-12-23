@@ -6,14 +6,14 @@ import retry_actions as retry
 
 class RetryActionsTest(unittest.TestCase):
     def test_capacity_and_network_schedules(self):
-        capacity = {"name": "macos", "labels": ["macos-15"], "steps": [],
-                    "conclusion": "cancelled"}
+        cases = []
+        for name, label in (("macos", "macos-15"), ("windows", "windows-2025"),
+                            ("linux", "ubuntu-24.04"), ("gitee / sync", "ubuntu-24.04")):
+            job = {"name": name, "labels": [label], "steps": [], "conclusion": "cancelled"}
+            cases.append((job, "The job was not acquired by Runner of type hosted", "", 20, 300))
         network = {"name": "linux", "conclusion": "failure",
                    "steps": [{"name": "Install video test dependencies", "conclusion": "failure"}]}
-        cases = [
-            (capacity, "The job was not acquired by Runner of type hosted", "", 20, 300),
-            (network, "", "E: Failed to fetch https://packages.microsoft.com/noble  403  Forbidden", 5, 60),
-        ]
+        cases.append((network, "", "E: Failed to fetch https://packages.microsoft.com/noble  403  Forbidden", 5, 60))
         for job, note, log, limit, delay in cases:
             with self.subTest(job=job["name"]):
                 cause = retry.classify(job, note, log)

@@ -6,7 +6,8 @@ import re
 import subprocess
 import time
 
-CAPACITY = "macOS capacity"
+CAPACITY = "runner capacity"
+RUNNER_PREFIXES = ("macos-", "windows-", "ubuntu-")
 NETWORK = "network"
 POLICY = {CAPACITY: (20, 300), NETWORK: (5, 60)}
 WORKFLOWS = {".github/workflows/release.yml", ".github/workflows/test.yml"}
@@ -27,11 +28,11 @@ DEPENDENCY = re.compile(
 
 
 def classify(job, annotations, log):
-    if job["name"].startswith("gitee"):
-        return None  # 同步脚本已有独立重试预算。
-    if not job["steps"] and any(x.startswith("macos-") for x in job["labels"]):
+    if not job["steps"] and any(x.startswith(RUNNER_PREFIXES) for x in job["labels"]):
         if re.search(r"not acquired by Runner|capacity constraints", annotations, re.I):
             return CAPACITY
+    if job["name"].startswith("gitee"):
+        return None  # 运行器已分配后，附件上传由同步脚本自行重试。
     if job["conclusion"] != "failure":
         return None
     failed = [s["name"] for s in job["steps"] if s["conclusion"] == "failure"]
