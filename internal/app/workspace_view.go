@@ -45,6 +45,7 @@ var imageTabIcon = gfx.Icon{ViewBox: 24, Stroke: 1.7, Commands: []gfx.PathComman
 }}
 
 func (g *gallery) workspacePage(c ui.C) {
+	g.shortcutTarget = nil
 	// 拖动期间保留经过的布局，反向拖回时直接复用已解码的封面。
 	if !g.resizingCards() || g.thumbBytes > thumbnailBudget {
 		clear(g.thumbVisible)
@@ -101,6 +102,7 @@ func (g *gallery) workspacePage(c ui.C) {
 	})
 	g.deleteDialog(c)
 	g.drawWallpaperInfo(c)
+	g.workspaceShortcuts(c)
 	g.dispatchThumbnails()
 	if g.thumbBytes > thumbnailBudget {
 		g.trimThumbnails(thumbnailBudget)

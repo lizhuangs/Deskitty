@@ -20,6 +20,8 @@ import (
 )
 
 type gallery struct {
+	shortcuts      shortcutBindings
+	shortcutTarget *OnlineItem
 	tray           *desktopTray
 	rotationEditor rotationEditor
 	workspaceState

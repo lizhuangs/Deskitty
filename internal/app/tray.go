@@ -161,6 +161,7 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 		settings = t.gallery.library.Settings()
 	}
 	proxy := settings.UpdateProxy
+	shortcuts := shortcutEditor{bindings: settings.Shortcuts.normalized(), recording: shortcutNone}
 	language := settings.Language
 	proxyEnabled := proxy != "" && !settings.UpdateProxyDisabled
 	draft := t.schedule.preferences
@@ -210,6 +211,10 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 			windowTitlebar(c, tr(title), nil)
 			ui.Row(c).Grow(1).FillWidth().Children(func() {
 				t.settingsSidebar(c)
+				if t.settingsTab != "快捷键" {
+					shortcuts.recording = shortcutNone
+					shortcuts.message = ""
+				}
 				if t.settingsTab == "关于" && t.showReleaseNotes && t.update.tag != "" {
 					ui.Column(c).Width(0).Grow(1).FillHeight().Pad(16).Gap(8).Children(func() { t.about(c) })
 					return
@@ -231,6 +236,8 @@ func (t *desktopTray) settingsPage(title string) ui.PageConfig {
 						}
 						settingsHeading(c, heading)
 						switch t.settingsTab {
+						case "快捷键":
+							shortcuts.view(c, t)
 						case "语言":
 							settingsCard(c).FocusGroup(ui.FocusBoth).Gap(4).Children(func() {
 								for _, choice := range languageChoices {

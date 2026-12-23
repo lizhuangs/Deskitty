@@ -21,6 +21,7 @@ type gridPreferences struct {
 }
 
 type appSettings struct {
+	Shortcuts           shortcutBindings     `json:"shortcuts,omitzero"`
 	Language            string               `json:"language,omitempty"`
 	Logo                string               `json:"logo,omitempty"`
 	UpdateProxy         string               `json:"update_proxy,omitempty"`

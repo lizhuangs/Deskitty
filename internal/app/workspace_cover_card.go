@@ -16,15 +16,6 @@ func coverShade(c ui.C, height float32) {
 	})
 }
 
-func coverActive(c ui.C, ids ...gfx.ID) bool {
-	for _, id := range ids {
-		if id == c.Canvas().Hovered() || id == c.Canvas().Focused() {
-			return true
-		}
-	}
-	return false
-}
-
 var playBadgeIcon = gfx.Icon{ViewBox: 24, Commands: []gfx.PathCommand{
 	gfx.MoveTo(6, 3), gfx.LineTo(21, 12), gfx.LineTo(6, 21), gfx.ClosePath(),
 }}
@@ -58,7 +49,7 @@ func (g *gallery) coverCard(c ui.C, key string, cardID gfx.ID, title string, wid
 	}
 	card := wallpaperPanel(c.Key(key), width, height, radius, c.Theme().Background).Background(c.Theme().Muted).Hit(cardID, tr("预览 ")+title)
 	favoriteID := gfx.Item(g.cardIndex("favorite:"+key) + 1)
-	active := coverActive(c, cardID, applyID, favoriteID, gfx.Item(g.cardIndex("preview:"+key)+1))
+	active := g.cardActive(c, item, cardID, applyID, favoriteID, gfx.Item(g.cardIndex("preview:"+key)+1))
 	var target float32
 	if active {
 		card.Shadow(gfx.ShadowSM)

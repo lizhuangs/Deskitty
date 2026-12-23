@@ -17,7 +17,7 @@ func TestSettingsPageLayouts(t *testing.T) {
 	t.Cleanup(func() { activeLanguage.Store(previous) })
 	for _, lang := range []string{"zh-Hans", "en", "zh-Hant", "ja", "ko"} {
 		setLanguage(lang)
-		for _, tab := range []string{"壁纸切换", "下载目录", "主题", "语言", "诊断", "高级", "关于"} {
+		for _, tab := range []string{"壁纸切换", "下载目录", "主题", "语言", "快捷键", "诊断", "高级", "关于"} {
 			for _, width := range []int{580, 800} {
 				height := 620
 				theme := windowTheme("light")

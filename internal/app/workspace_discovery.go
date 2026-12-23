@@ -328,7 +328,7 @@ func (h *discoveryHome) carouselControls(c ui.C, count int, height float32, hero
 	}
 	const arrowSize = 32
 	var opacity float32
-	if coverActive(c, heroID) {
+	if heroID == c.Canvas().Hovered() || heroID == c.Canvas().Focused() {
 		opacity = 1
 	}
 	visible := ui.Look{}.Opacity(1)
@@ -382,6 +382,8 @@ func (g *gallery) drawRankCard(c ui.C, item OnlineItem, position int, width, hei
 	badge, ink, number := rankColors(c.Theme(), position)
 	key := "online:" + item.ID
 	id := gfx.Item(g.cardIndex("rank:"+item.ID) + 1)
+	applyID := gfx.Item(g.cardIndex("apply:rank:"+item.ID) + 1)
+	active := g.cardActive(c, &item, id, applyID, gfx.Item(g.cardIndex("preview:rank:"+item.ID)+1))
 	bitmap := g.thumbnails[key]
 	bg := c.Theme().Card
 	var card ui.Box
@@ -389,7 +391,7 @@ func (g *gallery) drawRankCard(c ui.C, item OnlineItem, position int, width, hei
 		card = wallpaperPanel(c.Key("rank:"+item.ID), width, height, 12, c.Theme().Card).Background(ui.RGB(43, 48, 60))
 	} else {
 		card = ui.Row(c.Key("rank:"+item.ID)).Size(width, height).Items(ui.Center).Gap(8).PadX(5).Radius(8)
-		if coverActive(c, id, gfx.Item(g.cardIndex("preview:rank:"+item.ID)+1)) {
+		if active {
 			bg = c.Theme().Muted
 			card.Background(bg)
 		}
@@ -422,7 +424,7 @@ func (g *gallery) drawRankCard(c ui.C, item OnlineItem, position int, width, hei
 		ui.Text(c, fmt.Sprintf("TOP %d", position)).Absolute().Left(10).Top(8).PadX(7).PadY(3).Radius(6).FontSize(12).Bold().Background(badge).Color(ink)
 		ui.Row(c).Absolute().Left(0).Bottom(0).Width(width).Pad(8).Gap(6).Items(ui.Center).Children(func() {
 			ui.Text(c, item.Title).Width(0).FontSize(15).Color(ui.RGB(255, 255, 255)).Bold().Ellipsis().Grow(1)
-			button, buttonWidth := coverApplyButton(c, gfx.Item(g.cardIndex("apply:rank:"+item.ID)+1), width-40, 26)
+			button, buttonWidth := coverApplyButton(c, applyID, width-40, 26)
 			if opacity == 1 && c.Canvas().TextWidthWeight(item.Title, 15, 700) > width-buttonWidth-22 {
 				card.Tooltip(item.Title)
 			}

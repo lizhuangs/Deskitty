@@ -15,6 +15,7 @@ func (g *gallery) initializeWorkspace() {
 		settings = library.Settings()
 	}
 	setLanguage(settings.Language)
+	g.shortcuts = settings.Shortcuts.normalized()
 	if err != nil {
 		g.status = tr("读取素材库失败：") + err.Error()
 	} else {

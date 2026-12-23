@@ -43,19 +43,21 @@ func (t *desktopTray) settingsSidebar(c ui.C) {
 		name string
 		icon gfx.Icon
 	}{
-		{"壁纸切换", rotationIcon}, {"下载目录", folderTabIcon}, {"主题", layoutIcon}, {"语言", languageIcon}, {"诊断", diagnosticsIcon}, {"高级", settingsIcon}, {"关于", brandIcon},
+		{"壁纸切换", rotationIcon}, {"下载目录", folderTabIcon}, {"主题", layoutIcon}, {"语言", languageIcon},
+		{"快捷键", keyboardIcon}, {"诊断", diagnosticsIcon}, {"高级", settingsIcon}, {"关于", brandIcon},
 	}
 	width := float32(140)
 	for _, entry := range entries {
 		width = max(width, c.Canvas().TextWidthWeight(tr(entry.name), 14, 600)+64)
 	}
 	p := c.Theme()
+	height := min(float32(36), (c.Bounds().Height-windowTitlebarHeight-22-4*float32(len(entries)-1))/float32(len(entries)))
 	ui.Column(c).Width(width).Shrink(0).FillHeight().PadSides(14, 8, 8, 8).Gap(4).Background(p.Card).Children(func() {
 		for _, entry := range entries {
 			name, label := entry.name, tr(entry.name)
 			selected := t.settingsTab == name
 			color := p.Foreground
-			button := ui.Button(c.Key(name), "").Label(label).Ghost().FillWidth().Height(36).Radius(9).Pad(0)
+			button := ui.Button(c.Key(name), "").Label(label).Ghost().FillWidth().Height(height).Radius(9).Pad(0)
 			settingsChoice(c, button, selected)
 			if selected {
 				color = workspaceAccent(p)

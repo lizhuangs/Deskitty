@@ -55,7 +55,7 @@ func TestSettingsSidebarFitsAllLanguages(t *testing.T) {
 			if !visible {
 				t.Fatal("language options outside the window")
 			}
-			for _, key := range []string{"壁纸切换", "下载目录", "主题", "语言", "诊断", "高级", "关于"} {
+			for _, key := range []string{"壁纸切换", "下载目录", "主题", "语言", "快捷键", "诊断", "高级", "关于"} {
 				label := tr(key)
 				var width float32
 				for _, hit := range snapshot.Hits {
