@@ -35,6 +35,15 @@
 
 3. 打开对应标签的 Actions 运行，确认 Windows、Linux、macOS Apple Silicon 以及 `release` 任务均通过。随后在 [Releases](https://github.com/lizhuangs/Deskitty/releases) 检查三个安装包与 `SHA256SUMS.txt`。
 
+## 自动重试
+
+[自动重试工作流](../../.github/workflows/retry.yml)监听本仓库推送触发的 Build and release 和 Cross-platform tests。工作流失败且全部失败项都符合重试条件时，调用 GitHub 的 `rerun-failed-jobs`，复用成功任务的产物。无需配置额外的令牌。
+
+- macOS 任务未取得运行器，且 GitHub 注解确认容量不足或分配失败时，等待 5 分钟，最多重试 20 次。
+- 依赖下载或网络传输出现可识别的临时错误时，等待 1 分钟，最多重试 5 次。
+- 两种情况同时出现时，采用较长等待时间。按原运行 ID 和原因分别计数，手动重跑同类失败也计入上限。等待结束前已有新一轮运行时跳过。
+- 编译或测试失败、手动取消、无法确认原因、PR 及手动触发的工作流不自动重跑。Gitee 上传使用同步脚本自己的重试策略。
+
 ## 同步到 Gitee
 
 在 GitHub 仓库的 Settings → Secrets and variables → Actions 中保存仓库 Secret `GITEE_TOKEN`。令牌所属 Gitee 账号需要有权推送标签、创建发行版和上传附件。令牌轮换时更新同名 Secret。

@@ -5,6 +5,7 @@
 | 现象 | 适用范围 | 排查记录 |
 |---|---|---|
 | 选择仅托盘后登录仍弹出主窗口 | Deepin | [登录时重复启动](#登录时重复启动) |
+| macOS 未取得运行器，发布步骤被跳过 | GitHub Actions | [运行器分配失败](#运行器分配失败) |
 | 发现新版后只能反复检查、Gitee 上传报 Broken pipe | Linux、GitHub Actions | [发布同步与客户端更新](#发布同步与客户端更新) |
 | 轮换后壁纸副本重复，浏览后封面或预览缓存持续增长 | 跨平台逻辑，Windows 已验证 | [壁纸副本与媒体缓存增长](#壁纸副本与媒体缓存增长) |
 | 切换主题后按钮文字或输入提示看不清 | 跨平台配色，Windows 已验证 | [主题文字对比度不足](#主题文字对比度不足) |
@@ -58,3 +59,9 @@ Windows amd64 已通过 `go test ./...` 和 `go build ./...`。可用 `go test .
 - 在已安装旧版的 Deepin 上运行 `DESKITTY_TEST_DEB_UPDATE=1 bash scripts/go-linux.sh test -count=1 -v ./internal/app -run TestReleaseLiveDebUpgrade`。已通过真实下载和 APT 模拟升级（0.0.14 → 0.1.1），不调用管理员授权。
 - 运行 `go test ./internal/app -run 'TestRelease|TestAbout|TestDownloadInstaller'` 验证版本选择、五语操作入口和摘要校验。
 - Gitee 的重试先查询同名附件。模拟验证了断连后服务端已保存、未保存及已有附件三种情况。2026-12-14 使用原标签脚本[重跑失败任务](https://github.com/lizhuangs/Deskitty/actions/runs/49116398210/attempts/2)，已补齐 macOS 附件并通过三端 SHA-256 校验。新脚本的自动重试仅经本地模拟验证。
+
+## 运行器分配失败
+
+[v0.1.3](https://github.com/lizhuangs/Deskitty/actions/runs/51126456605/attempts/1) 和 [v0.1.4](https://github.com/lizhuangs/Deskitty/actions/runs/51396481663/attempts/1) 的 macOS 任务没有执行步骤，结论为 cancelled。检查注解包含 `The job was not acquired by Runner` 和 `capacity constraints`。Windows 和 Linux 已完成，发布任务因依赖未满足而跳过。
+
+从默认分支的 [自动重试工作流](../../.github/workflows/retry.yml) 检查判定结果。使用 `python3 -B -m unittest discover -s scripts -p test_retry_actions.py` 回归等待时间、次数和手动重跑优先级。本地已用上述历史记录验证识别结果，实际调度取决于 GitHub 运行器容量。
