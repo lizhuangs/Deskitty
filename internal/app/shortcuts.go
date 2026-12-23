@@ -23,6 +23,9 @@ const (
 
 type shortcutBindings [shortcutCount]string
 
+// 空值表示旧配置未指定快捷键，显式清除需与空值区分。
+const shortcutDisabled = "disabled"
+
 var defaultShortcuts = shortcutBindings{"Ctrl+D", "Ctrl+P", "Ctrl+Enter", "Esc"}
 
 // 设置页和主窗口共用同一组可识别的按键，避免绑定普通打字键。
@@ -48,6 +51,9 @@ var shortcutChoices = func() map[string]keymap.Chord {
 
 func (b shortcutBindings) normalized() shortcutBindings {
 	for i, name := range b {
+		if name == shortcutDisabled {
+			continue
+		}
 		if _, ok := shortcutChoices[name]; !ok || slices.Contains(b[:i], name) {
 			return defaultShortcuts
 		}
@@ -61,6 +67,9 @@ func (g *gallery) workspaceShortcuts(c ui.C) {
 		return
 	}
 	for i, name := range g.shortcuts.normalized() {
+		if name == shortcutDisabled {
+			continue
+		}
 		chord := shortcutChoices[name]
 		if ui.Shortcut(c.Key(name), chord.Modifiers, chord.Name()) {
 			g.runShortcut(shortcutAction(i))
@@ -97,7 +106,11 @@ func (e *shortcutEditor) save(t *desktopTray, next shortcutBindings) {
 }
 
 func (e *shortcutEditor) view(c ui.C, t *desktopTray) {
-	if e.recording != shortcutNone {
+	if e.recording != shortcutNone && (ui.Shortcut(c, 0, "backspace") || ui.Shortcut(c, 0, "delete")) {
+		next := e.bindings
+		next[e.recording] = shortcutDisabled
+		e.save(t, next)
+	} else if e.recording != shortcutNone {
 		for name, chord := range shortcutChoices {
 			if !ui.Shortcut(c.Key(name), chord.Modifiers, chord.Name()) {
 				continue
@@ -120,6 +133,8 @@ func (e *shortcutEditor) view(c ui.C, t *desktopTray) {
 				text := e.bindings[i]
 				if active {
 					text = tr("取消")
+				} else if text == shortcutDisabled {
+					text = tr("未绑定")
 				}
 				button := ui.Button(c.Key(label), text).Width(148).Height(32).Radius(8)
 				if !active {
@@ -139,8 +154,9 @@ func (e *shortcutEditor) view(c ui.C, t *desktopTray) {
 		ui.Wrap(c, e.message).FillWidth()
 	}
 	if e.recording == shortcutNone {
-		ui.Wrap(c, tr("点击快捷键进行修改。")).FillWidth().Muted()
+		ui.Wrap(c, tr("点击快捷键后，按新组合修改，按 Backspace 或 Del 清除。")).FillWidth().Muted()
 	} else {
+		ui.Wrap(c, tr("按 Backspace 或 Del 清除当前快捷键。")).FillWidth()
 		ui.Wrap(c, tr("请按 Esc、F1–F12，或 Ctrl / Ctrl+Shift 加字母、数字或 Enter。")).FillWidth()
 	}
 	if ui.Button(c, tr("恢复默认快捷键")).Radius(8).Clicked() {
