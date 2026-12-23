@@ -10,6 +10,7 @@
 
 ## 开发与验证
 
+- [OMX 中文使用手册与 Deskitty 实例](development/omx-guide.md)
 - [界面国际化](development/internationalization.md)
 - [本地素材库与在线壁纸验证](development/local-online-validation.md)
 - [Deepin 使用说明](development/linux-usage.md) · [Linux 验证记录](development/linux-validation.md)
