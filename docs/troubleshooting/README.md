@@ -4,6 +4,7 @@
 
 | 现象 | 适用范围 | 排查记录 |
 |---|---|---|
+| 仅托盘模式下登录和完全退出后重开都弹出首页 | Linux X11 | [无合成器时仅托盘启动](#无合成器时仅托盘启动) |
 | 选择仅托盘后登录仍弹出主窗口 | Deepin | [登录时重复启动](#登录时重复启动) |
 | Windows、Linux 或 macOS 未取得运行器，发布步骤被跳过 | GitHub Actions | [运行器分配失败](#运行器分配失败) |
 | 发现新版后只能反复检查、Gitee 上传报 Broken pipe | Linux、GitHub Actions | [发布同步与客户端更新](#发布同步与客户端更新) |
@@ -17,6 +18,14 @@
 | 滚动两次却请求多批推荐数据 | 跨平台 | [Viva 推荐分页回归测试](viva-pagination.md) |
 
 维护记录时，请写明复现条件、判断根因的证据、修复方法、回归测试命令和对应的 Git 提交。相同问题优先补充原文，并标明验证过的平台。
+
+## 无合成器时仅托盘启动
+
+Deepin 25 X11 上，若登录和手动冷启动都弹出首页，运行 `journalctl --user -b -g 'Start tray-only mode|Create system tray'`。0.1.4 实测三次均记录 `platform: a transparent drag preview is unsupported`。当时 X11 的 `_NET_WM_CM_S0` 没有所有者，Viva 无法创建透明预览窗口，程序随即回退到显示首页。
+
+提交 `e9c2cd1` 改用无需合成器的通知窗口维持 Linux 事件循环。由于 Hide 异步执行，`scripts/go-linux.sh` 还会跳过专用窗口类 `deskitty-tray-keeper` 的首次映射。直接运行未打补丁的 Go 构建无法保证后台窗口从未映射。
+
+运行 `DESKITTY_TEST_TRAY=1 xvfb-run -a bash scripts/go-linux.sh test ./internal/app -run TestTrayKeeperWithoutCompositor -count=1 -timeout 20s`。已用无合成器的 Xvfb 和独立配置验证完整程序，冷启动只有未映射的后台窗口，再次启动可打开首页。真实桌面重新登录和点击托盘图标仍需验证。
 
 ## 登录时重复启动
 
