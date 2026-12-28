@@ -4,6 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
 )
 
 func TestDeepinLoginStartup(t *testing.T) {
@@ -57,5 +60,31 @@ func TestDeepinLoginStartup(t *testing.T) {
 				t.Fatalf("custom login entry changed: %s, %v", got, err)
 			}
 		})
+	}
+}
+
+func TestTrayKeeperWithoutCompositor(t *testing.T) {
+	config := trayKeeperConfig(new(app.Invalidator), new(app.Invalidator))
+	if config.Transparent || config.WindowMode != app.WindowNotification || config.Class != "deskitty-tray-keeper" {
+		t.Fatalf("tray keeper: mode=%d transparent=%t class=%q", config.WindowMode, config.Transparent, config.Class)
+	}
+	if os.Getenv("DESKITTY_TEST_TRAY") != "1" {
+		return
+	}
+	var ready bool
+	err := app.RunApplication(func(application *app.Application) error {
+		keeper, err := application.OpenWindow(config, new(gfx.Canvas))
+		if err != nil {
+			return err
+		}
+		keeper.Hide()
+		application.Post(func() {
+			ready = keeper.Hidden() && !keeper.Closed()
+			application.Quit()
+		})
+		return nil
+	})
+	if err != nil || !ready {
+		t.Fatalf("tray keeper ready=%t, err=%v", ready, err)
 	}
 }

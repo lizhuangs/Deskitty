@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 	"time"
 
@@ -324,6 +325,23 @@ func showImage(c ui.C, bitmap gfx.Bitmap, maxWidth, maxHeight float32) {
 	ui.Image(c, bitmap).Width(width * scale).Height(height * scale)
 }
 
+func trayKeeperConfig(wake, mainWake *app.Invalidator) app.Config {
+	config := app.Config{
+		Title: "Deskitty background", Class: desktopWindowClass, Width: 1, Height: 1,
+		Invalidator: wake, OnWake: func() { mainWake.Invalidate() },
+	}
+	if runtime.GOOS == "linux" {
+		// 通知窗口不抢焦点、不进任务栏，也无需 X11 合成器。
+		// scripts/go-linux.sh 按专用窗口类跳过首次映射。
+		config.Class = "deskitty-tray-keeper"
+		config.WindowMode = app.WindowNotification
+	} else {
+		config.WindowMode = app.WindowNotification - 1
+		config.Transparent = true
+	}
+	return config
+}
+
 // Run 解析启动参数并运行桌面应用。
 func Run(version string) {
 	showVersion := flag.Bool("version", false, "Print application version")
@@ -496,12 +514,8 @@ func Run(version string) {
 		}
 		launch := tray.schedule.preferences.Launch
 		if launch == "tray" && tray.item != nil {
-			// 使用透明的预览窗口维持事件循环，主窗口按需创建。
-			keeper, err := application.OpenWindow(app.Config{
-				Title: "Deskitty background", Class: desktopWindowClass, Width: 1, Height: 1,
-				WindowMode: app.WindowNotification - 1, Transparent: true,
-				Invalidator: &g.wake, OnWake: func() { mainWake.Invalidate() },
-			}, new(gfx.Canvas))
+			// 维持事件循环，主窗口按需创建。
+			keeper, err := application.OpenWindow(trayKeeperConfig(&g.wake, mainWake), new(gfx.Canvas))
 			if err == nil {
 				keeper.Hide()
 				config.Invalidator = mainWake

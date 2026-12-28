@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 为固定版本 Viva 应用 Linux 多窗口事件公平调度补丁。
+# 为固定版本 Viva 应用 Linux 多窗口调度和托盘启动补丁。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 go_bin="${GO_BIN:-go}"
@@ -39,6 +39,14 @@ new = '''\t\t\t// Bound each window's dispatch time so continuous video frames c
 if text.count(old) != 1:
     raise SystemExit('Viva event loop changed; review the fairness patch')
 path.chmod(0o644)
+text = text.replace(old, new)
+# Hide 在事件循环里异步执行，后台窗口从创建起就应保持未映射。
+old = '\tapi.mapWindow(connection, win.id)'
+new = '''\tif config.Class != "deskitty-tray-keeper" {
+\t\tapi.mapWindow(connection, win.id)
+\t}'''
+if text.count(old) != 1:
+    raise SystemExit('Viva X11 window mapping changed; review the tray keeper patch')
 path.write_text(text.replace(old, new))
 mod = (root / 'go.mod').read_text()
 lines = mod.splitlines()
